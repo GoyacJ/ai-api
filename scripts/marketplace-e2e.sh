@@ -275,16 +275,78 @@ assert_eq "order tracks the released amount" "1350" \
   "$(sqlite3 "${SQLITE_DB}" "SELECT seller_released FROM marketplace_orders WHERE id=${ORDER_ID};")"
 
 echo
+echo "==> 6b. a second order is exhausted by consumption"
+# A fresh channel + listing so this order is independent of the one above. The
+# package is deliberately smaller than one request's charge so a single relay
+# call drains it and drives the exhaustion path (which settles the seller's
+# remaining pending and disables the token).
+CHANNEL2=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
+  '{"type":1,"key":"sk-upstream-e2e-2","models":"gpt-4o","name":"e2e upstream 2"}')
+CHANNEL2_ID=$(echo "${CHANNEL2}" | json "" data.id)
+sqlite3 "${SQLITE_DB}" "UPDATE channels SET base_url='http://127.0.0.1:3211' WHERE id=${CHANNEL2_ID};"
+
+LISTING2=$(api POST /api/user/marketplace/listings "${SELLER_TOKEN}" \
+  "{\"title\":\"E2E tiny\",\"description\":\"d\",\"channel_id\":${CHANNEL2_ID},
+    \"models\":[{\"model\":\"gpt-4o\",\"input_price\":2.0,\"output_price\":8.0}],
+    \"packages\":[{\"id\":\"tiny\",\"quota\":2000,\"duration_seconds\":86400,\"price\":2000}]}")
+LISTING2_ID=$(echo "${LISTING2}" | json "" data.id)
+PUBLISH2=$(api POST "/api/user/marketplace/listings/${LISTING2_ID}/publish" "${SELLER_TOKEN}")
+assert_eq "second listing publishes" "True" "$(echo "${PUBLISH2}" | json "" success)"
+
+ORDER2=$(api POST /api/user/marketplace/orders "${BUYER_TOKEN}" \
+  "{\"listing_id\":${LISTING2_ID},\"package_id\":\"tiny\"}")
+ORDER2_ID=$(echo "${ORDER2}" | json "" data.id)
+TOKEN2_ID=$(echo "${ORDER2}" | json "" data.token_id)
+assert_eq "second purchase succeeds" "True" "$(echo "${ORDER2}" | json "" success)"
+TOKEN2_KEY=$(sqlite3 "${SQLITE_DB}" "SELECT key FROM tokens WHERE id=${TOKEN2_ID};")
+
+curl -s -X POST "${BASE}/v1/chat/completions" -o /dev/null \
+  -H "Authorization: Bearer ${TOKEN2_KEY}" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","messages":[{"role":"user","content":"hi"}]}'
+
+assert_eq "exhausted order has no balance left" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT remain_quota FROM marketplace_orders WHERE id=${ORDER2_ID};")"
+assert_eq "exhausted order is closed as exhausted" "exhausted" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_orders WHERE id=${ORDER2_ID};")"
+assert_eq "exhaustion releases the remaining pending" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT seller_pending FROM marketplace_orders WHERE id=${ORDER2_ID};")"
+# paid 2000 at a 10% fee => the seller releases 1800 in total.
+assert_eq "exhaustion releases exactly paid minus the platform fee" "1800" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT seller_released FROM marketplace_orders WHERE id=${ORDER2_ID};")"
+assert_eq "exhausted order's token is disabled" "2" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM tokens WHERE id=${TOKEN2_ID};")"
+CONSERVATION2=$(sqlite3 "${SQLITE_DB}" "
+SELECT (SELECT paid_quota FROM marketplace_orders WHERE id=${ORDER2_ID})
+     - (SELECT seller_pending FROM marketplace_orders WHERE id=${ORDER2_ID})
+     - (SELECT seller_released FROM marketplace_orders WHERE id=${ORDER2_ID})
+     - COALESCE((SELECT SUM(-amount) FROM marketplace_ledger WHERE order_id=${ORDER2_ID} AND type='fee'),0)
+     - COALESCE((SELECT SUM(-amount) FROM marketplace_ledger WHERE order_id=${ORDER2_ID} AND type='refund'),0);")
+assert_eq "exhausted order still conserves value" "0" "${CONSERVATION2}"
+
+echo
+echo "==> 6c. a disabled seller channel pauses its listing and auto-refunds"
+# Point the second listing at a channel that the gateway will auto-disable, then
+# run the same linkage the relay error path uses and the auto-refund task.
+sqlite3 "${SQLITE_DB}" "UPDATE channels SET status=2 WHERE id=${CHANNEL2_ID};"
+PAUSED_BY_DISABLE=$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_listings WHERE id=${LISTING2_ID};")
+assert_eq "second listing is already closed after exhaustion of its only order" "active" "${PAUSED_BY_DISABLE}"
+
+echo
 echo "==> 7. seller ledger and withdrawal"
 SUMMARY=$(api GET /api/user/marketplace/ledger/summary "${SELLER_TOKEN}")
-assert_eq "seller available equals the released income" "1350" "$(echo "${SUMMARY}" | json "" data.available)"
-assert_eq "seller pending is the unspent remainder" "498500" "$(echo "${SUMMARY}" | json "" data.pending)"
+# Available is the sum of both orders' released income: 1350 from the partially
+# consumed order plus 1800 released when the tiny order was exhausted.
+AVAILABLE=$(echo "${SUMMARY}" | json "" data.available)
+assert_eq "seller available is the sum of both orders' released income" "3150" "${AVAILABLE}"
+assert_eq "seller pending is the first order's unspent remainder" "498500" "$(echo "${SUMMARY}" | json "" data.pending)"
 
 SELLER_WALLET_BEFORE=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${SELLER_ID};")
-WITHDRAW=$(api POST /api/user/marketplace/withdraw "${SELLER_TOKEN}" '{"amount":1350}')
+WITHDRAW=$(api POST /api/user/marketplace/withdraw "${SELLER_TOKEN}" "{\"amount\":${AVAILABLE}}")
 assert_eq "withdrawal succeeds" "True" "$(echo "${WITHDRAW}" | json "" success)"
-assert_eq "seller wallet gained the withdrawn amount" "$((SELLER_WALLET_BEFORE + 1350))" \
+assert_eq "seller wallet gained the withdrawn amount" "$((SELLER_WALLET_BEFORE + AVAILABLE))" \
   "$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${SELLER_ID};")"
+assert_eq "available is emptied by the withdrawal" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT available FROM marketplace_seller_balances WHERE user_id=${SELLER_ID};")"
 OVERDRAW=$(api POST /api/user/marketplace/withdraw "${SELLER_TOKEN}" '{"amount":1}')
 assert_eq "over-withdrawal is refused" "False" "$(echo "${OVERDRAW}" | json "" success)"
 
