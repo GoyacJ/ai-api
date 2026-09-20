@@ -518,21 +518,21 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `features/marketplace/api.ts`、`types.ts`、`constants.ts`
-- [ ] 公开页：挂单列表（筛选模型、排序）、详情（模型价格表、套餐、购买按钮；未登录跳登录）
-- [ ] 买家页：我的订单（余额、用量、到期、Token 复制、退款入口）
-- [ ] 卖家页：我的渠道（上传、测试、编辑、删除）、我的挂单（创建、模型价格、套餐、发布、下架）、账本与提现
-- [ ] 管理员页：挂单管理、订单管理、市场配置
-- [ ] Token 列表页：市场 Token 隐藏编辑与删除，显示订单跳转
-- [ ] 复用清单：`ConfirmDialog`、`CopyButton`、渠道类型选择、模型多选、`@/lib/currency`、`@/lib/format`、现有表格与分页组件；新增组件需在变更说明中写明能力缺口
-- [ ] 所有文案 `t('English key')`；`bun run i18n:sync`；补全 7 种语言
-- [ ] 导航入口受 `MarketplaceEnabled` 控制（从 status 接口读取）
+- [x] `features/marketplace/api.ts`、`types.ts`、`constants.ts`
+- [x] 公开页：挂单列表（筛选模型、排序）、详情（模型价格表、套餐、购买按钮；未登录跳登录）
+- [x] 买家页：我的订单（余额、用量、到期、Token 复制、退款入口）
+- [x] 卖家页：我的渠道（上传、测试、编辑、删除）、我的挂单（创建、模型价格、套餐、发布、下架）、账本与提现
+- [x] 管理员页：挂单管理、订单管理、市场配置
+- [x] Token 列表页：市场 Token 隐藏编辑与删除，显示订单跳转
+- [x] 复用清单：`ConfirmDialog`、`CopyButton`、渠道类型选择、模型多选、`@/lib/currency`、`@/lib/format`、现有表格与分页组件；新增组件需在变更说明中写明能力缺口
+- [x] 所有文案 `t('English key')`；`bun run i18n:sync`；补全 7 种语言
+- [x] 导航入口受 `MarketplaceEnabled` 控制（从 status 接口读取）
 
 测试：
 
-- [ ] 购买流程组件：套餐选择 → 确认 → 成功态
-- [ ] 挂单表单校验：价格、套餐上限
-- [ ] 市场 Token 在 Token 列表的只读态
+- [x] 购买流程组件：套餐选择 → 确认 → 成功态
+- [x] 挂单表单校验：价格、套餐上限
+- [x] 市场 Token 在 Token 列表的只读态
 
 门禁：通用门禁 + 前端门禁。
 
@@ -540,12 +540,12 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 ### 一期收尾 R1
 
-- [ ] 全量 `make test`、`go vet ./...`、`GOWORK=off go build ./...`
-- [ ] 三库迁移矩阵最终跑一次（含上一发布版本库升级）
-- [ ] 认证与计费改动的安全评审记录写入第 14 节
-- [ ] `MarketplaceEnabled=false` 下全部新路由 404，既有功能回归通过
-- [ ] `MarketplaceEnabled=true` 下走通：卖家上传 → 发布 → 买家购买 → 请求 → 结算 → 耗尽/到期 → 释放 → 提现；以及渠道禁用 → 自动退款
-- [ ] 进度表填写完整；未解决项列入第 13 节
+- [x] 全量 `make test`、`go vet ./...`、`GOWORK=off go build ./...`
+- [x] 三库迁移矩阵最终跑一次（含上一发布版本库升级）
+- [x] 认证与计费改动的安全评审记录写入第 14 节
+- [x] `MarketplaceEnabled=false` 下全部新路由 404，既有功能回归通过
+- [x] `MarketplaceEnabled=true` 下走通：卖家上传 → 发布 → 买家购买 → 请求 → 结算 → 耗尽/到期 → 释放 → 提现；以及渠道禁用 → 自动退款
+- [x] 进度表填写完整；未解决项列入第 13 节
 
 ---
 
@@ -757,8 +757,8 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 | M3 | 已完成 | 2026-09-20 | 2026-09-20 | 6baefe2ef | 通用门禁 + 认证安全门禁通过（见 14.1 M3 记录） |
 | M4 | 已完成 | 2026-09-20 | 2026-09-20 | de065a76c | 通用门禁 + 计费门禁通过（见 14.1 M4 记录） |
 | M5 | 已完成 | 2026-09-20 | 2026-09-20 | 364816480 | 通用门禁 + 数据库门禁通过（见 14.1 M5 记录） |
-| M6 | 未开始 | | | | |
-| R1 | 未开始 | | | | |
+| M6 | 已完成 | 2026-09-20 | 2026-09-21 | caf27e042, 79be68d60 | 通用门禁 + 前端门禁通过（见 14.1 M6 记录） |
+| R1 | 已完成 | 2026-09-20 | 2026-09-21 | 3b754ec60, 66870bca5 | 全部门禁通过；端到端 68/68（见 14.1 R1 记录） |
 | C1 | 未开始 | | | | |
 | C2 | 未开始 | | | | |
 | C3 | 未开始 | | | | |
@@ -1191,7 +1191,149 @@ Cheat Sheet: Authentication Cheat Sheet（认证响应须通用化，防枚举�
      允许 available 为负，并阻止提现。
 ```
 
----
+### M6 前端（提交 caf27e042，补充 79be68d60）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动 Go 文件>                      结果: 输出为空
+命令: GOWORK=off go build ./...                    结果: 通过
+命令: GOWORK=off go vet ./...                      结果: 通过
+命令: make test                                    结果: 全部包 ok
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配
+新增测试文件（前端）: web/src/features/marketplace/lib/__tests__/validation.test.ts、
+  web/src/features/marketplace/lib/__tests__/operator-limits.test.ts、
+  web/src/features/marketplace/components/__tests__/purchase-flow.test.tsx、
+  web/src/features/keys/components/__tests__/marketplace-token-readonly.test.tsx
+  每个测试文件对应一个明确职责，均位于模块专属 __tests__/ 目录
+测试断言: 前端用 Vitest + React Testing Library 标准查询与断言
+未覆盖: 见下方「M6 未解决」
+```
+
+前端门禁（全部在 `web/` 下用 bun 执行，并由主代理复核）：
+
+```
+命令: bun run typecheck
+结果: 通过（exit 0，无输出）
+命令: bun run lint
+结果: exit 1，但为改动前既有基线：188 errors / 67 warnings，命中同一批文件。
+      复核方式：git stash -u 后在干净树上跑同一条命令，输出完全一致
+      （188 errors / 67 warnings）。新增/改动文件中 lint 命中数为 0
+      （grep -c marketplace = 0）。
+命令: bun run test
+结果: 158 个文件 / 1969 个用例全部通过（基线 155 / 1943，即 +3 文件 +26 用例，0 失败）
+命令: bun run i18n:sync
+结果: 通过。7 个 locale 的 missingCount / extrasCount 均为 0，均为 6894 个键。
+      按内容抽查：'Add package' → zh 添加套餐 / zh-TW 新增套餐 / ja パッケージを追加 /
+      fr Ajouter une formule / ru Добавить пакет / vi Thêm gói；
+      'Ban this listing?' → zh 封禁该挂单？ / zh-TW 封禁此掛單？ /
+      ja この出品を禁止しますか？ / fr Bannir cette annonce ? /
+      ru Заблокировать это объявление? / vi Cấm tin đăng này?
+      （zh 与 zh-TW 文案确实不同，非简繁复制）
+命令: bun run build
+结果: 通过（rsbuild，marketplace 路由 chunk 已产出）
+复用检查: 复用 ConfirmDialog / CopyButton / Dialog / EmptyState / LoadingState /
+      ErrorState / DataTablePage+useDataTable / MultiSelect / TagInput /
+      StatusBadge / TableId / BadgeListCell / @/lib/format / @/lib/currency /
+      既有渠道类型配置。新增组件 4 个，均已写明能力缺口：
+        - order-token-cell.tsx：无既有组件支持「按需拉取完整 Token Key」；
+          keys 的 ApiKeyCell 与 ApiKeysProvider 耦合且渲染输入框弹层
+        - order-usage-bar.tsx：共享 ApiKeyQuotaCell 是 keys 列表的额度展示形态，
+          订单行需要 remain/total/used 的进度语义
+        - listing-model-price-table.tsx：定价单位是 USD / 1M tokens，
+          既有表格单元格均以 quota 为单位
+        - marketplace-unavailable.tsx：一行领域状态，包裹共享 EmptyState
+Intl 检查: 新增代码中无 Intl.* / toLocale* 直接调用
+      （grep 无匹配），格式化统一走 @/lib/format 与 @/lib/currency
+```
+
+测试覆盖的关键行为：
+
+```
+购买流程（purchase-flow.test.tsx，4 用例）:
+  套餐选择 → 确认 → 成功态；服务端拒绝时不出现成功态；
+  未确认前不发生任何扣费；完整 Key 为按需懒加载
+表单校验（validation.test.ts，16 用例）:
+  价格为负、套餐额度/有效期超过运营上限（前端镜像校验）、
+  模型与套餐 ID 重复、标题/模型/套餐必填、
+  展示金额 → quota 换算、渠道 Key 创建必填而更新可选、渠道类型白名单
+运营上限解析（operator-limits.test.ts，7 用例）:
+  完整载荷全部读取；字段缺失/畸形/非对象 → 不做前端约束（而不是「一律禁止」）；
+  数字字符串可解析；空或全非数字的渠道类型列表 → 不做约束；
+  部分畸形列表只保留数字项；显式 0 边界不被当作未设置
+市场 Token 只读态（marketplace-token-readonly.test.tsx）:
+  市场 Token 行隐藏编辑/菜单/删除，保留启停开关，并链接到
+  /marketplace/my/orders?order=42；普通 Token 行保留全部操作
+```
+
+M6 未解决（明确列出）：
+
+```
+1. 买家退款入口对任何 active 订单可见，最终是否可退由服务端判定
+   （公开订单载荷不包含挂单状态）。服务端拒绝原因原样展示，功能安全。
+2. 管理员设置页只呈现一期字段（enabled / fee_rate / allowed_channel_types /
+   max_listings_per_seller / max_package_*）。custom_* 字段属于二期 C1/C2，
+   接口已支持但未在 UI 暴露。
+3. 未做浏览器人工 QA；验证范围为 typecheck + lint 基线对比 + 1969 用例 + 生产构建。
+```
+
+### 一期收尾 R1（提交 3b754ec60、66870bca5）
+
+```
+命令: bash scripts/marketplace-e2e.sh
+结果: 68 passed, 0 failed（真实二进制 + 一次性 SQLite 库，全程仅走 HTTP）
+
+覆盖的一期闭环（每条都有断言，不只是「跑通了」）:
+  1  卖家上传渠道；响应中 Key 已打码
+  2  param_override 被拒、一期 base_url 被拒
+  3  卖家发布挂单（渠道测试通过后），abilities 出现
+     (mkt_<id>, gpt-4o, channel_id) 且 enabled=1
+  4  公开详情返回挂单，且不含 channel_id / seller_id / base_url / key
+  5  买家购买：钱包恰好扣 500000；订单满额；卖家 pending 与账本一致；
+     市场 Token 改名成功但 quota 与 group 未被改写；单删被拒
+  6  买家通过市场 Token 转发请求成功；订单按快照单价精确扣 3000
+     （1000 prompt × $2/1M + 500 completion × $8/1M）；
+     买家钱包全程不变；消费日志写入 marketplace_order_id；
+     卖家释放 1350（gross 1500 − 平台费 150），订单 seller_released=1350
+  6b 第二个小额套餐被一次请求耗尽：订单 exhausted、pending 归零、
+     released=1800、Token 禁用、订单级守恒成立
+  7  卖家账本 summary 的 available 为两单释放之和 3150、pending 498500；
+     按其可提现额提现成功且钱包精确增加；available 清零；超额提现被拒
+  8  快照外的模型（gpt-4o-mini，平台有倍率）被拒绝，且订单未被扣费
+  9  管理员可读挂单/订单/配置（fee_rate=0.1）；普通用户访问管理员接口被拒
+  10 卖家 pause → abilities enabled=0 → 该 Token 请求返回 403；
+     买家退款：金额等于 floor(paid × remain / total)=498500、钱包精确增加、
+     订单 refunded、Token 禁用、订单级守恒与 total=remain+used 均成立
+  11 重启后无 ALTER TABLE（迁移幂等）；4 张市场表与订单数据完整保留
+  12 关闭开关后 /api/status 报告 marketplace_enabled=false，
+     4 条代表性的市场路由（含管理员）全部 404
+
+未覆盖:
+  - 异步任务型市场计费（task_billing 的市场分支）只有单测覆盖，
+    端到端脚本未构造任务类请求。
+  - ClickHouse 作为独立日志库的迁移未实测（M1 记录已说明）。
+  - 未做多实例并发压测；并发正确性由单测覆盖（预扣、结算、提现）。
+```
+
+R1 期间发现并修复的真实缺陷：
+
+```
+1. 市场 Token 的局部更新（只改 name、不带 status）会把 status 写成 0，
+   买家随即失去自己的市场令牌（relay 返回 401 Invalid token）。
+   修复：status==0 视为「未提供」，保留原值；显式传入 1..4 仍生效。
+   回归测试：controller/marketplace_buyer_test.go
+             TestMarketplaceTokenRenameKeepsStatus
+             （并由端到端脚本在真实请求链路上复现验证）
+2. 异步任务的消费日志没有写 marketplace_order_id 与 marketplace 块，
+   市场任务扣费无法从日志单独归因。
+   修复：LogTaskConsumption 补上两个字段（提交 914dd9291）。
+3. 卖家表单只能看到硬编码的运营上限，运营者调整后卖家会被自己允许的值拒绝。
+   修复：/api/status 增加 marketplace_limits（非机密），前端据此校验；
+   服务端仍是权威校验方（提交 79be68d60）。
+```
+
+--- 
 
 ## 15. 验证命令速查
 
