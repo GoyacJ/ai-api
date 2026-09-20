@@ -427,22 +427,22 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `GET /api/marketplace/listings`、`/:id`：只返回 active；响应结构不包含 `channel_id` 以外任何渠道信息
-- [ ] `POST /orders`：事务内 `lockForUpdate` 买家 → 校验挂单 active、套餐存在、买家 ≠ 卖家 → `DecreaseUserQuota(buyer, price)` → 建订单（快照、`remain_quota = quota`、`expired_time = now + duration`）→ 建 Token（`Group = mkt_<id>`、`ExpiredTime`、`RemainQuota`、`ModelLimitsEnabled = true`、`ModelLimits`、`MarketplaceOrderId`）→ 账本 `pending` → 提交
-- [ ] 订单列表 / 详情（Token 打码，可一次性显示完整 Key 的接口单独限频）
-- [ ] `middleware/auth.go`：`token.MarketplaceOrderId != 0` 分支：查订单（带缓存）→ `status = active` 且未过期 → `UsingGroup = token.Group`；否则 403，消息不泄露订单归属
-- [ ] 订单缓存：`pkg/cachex` HybridCache，TTL 60s，订单状态变更时失效
-- [ ] `controller/token.go`：`MarketplaceOrderId != 0` 的 Token 在更新接口只允许 `name`、`status`；删除接口拒绝（订单结束后由系统处理）
-- [ ] `GET /api/user/token` 列表中市场 Token 带标识字段，前端据此隐藏编辑
+- [x] `GET /api/marketplace/listings`、`/:id`：只返回 active；响应结构不包含 `channel_id` 以外任何渠道信息
+- [x] `POST /orders`：事务内 `lockForUpdate` 买家 → 校验挂单 active、套餐存在、买家 ≠ 卖家 → `DecreaseUserQuota(buyer, price)` → 建订单（快照、`remain_quota = quota`、`expired_time = now + duration`）→ 建 Token（`Group = mkt_<id>`、`ExpiredTime`、`RemainQuota`、`ModelLimitsEnabled = true`、`ModelLimits`、`MarketplaceOrderId`）→ 账本 `pending` → 提交
+- [x] 订单列表 / 详情（Token 打码，可一次性显示完整 Key 的接口单独限频）
+- [x] `middleware/auth.go`：`token.MarketplaceOrderId != 0` 分支：查订单（带缓存）→ `status = active` 且未过期 → `UsingGroup = token.Group`；否则 403，消息不泄露订单归属
+- [x] 订单缓存：`pkg/cachex` HybridCache，TTL 60s，订单状态变更时失效
+- [x] `controller/token.go`：`MarketplaceOrderId != 0` 的 Token 在更新接口只允许 `name`、`status`；删除接口拒绝（订单结束后由系统处理）
+- [x] `GET /api/user/token` 列表中市场 Token 带标识字段，前端据此隐藏编辑
 
 测试（扩展 `middleware/auth_test.go` 或现有等价文件；`controller/marketplace_buyer_test.go` 单文件）：
 
-- [ ] 市场 Token 请求挂单内模型放行；请求挂单外模型被 `ModelLimits` 拒绝
-- [ ] 订单过期 / refunded / 挂单 paused 后请求 403
-- [ ] 市场 Token 不在 `GetUserUsableGroups` 中仍放行；普通 Token 使用 `mkt_` 前缀分组仍被拒绝
-- [ ] 用户禁用后市场 Token 拒绝（既有检查未被绕过）
-- [ ] 买家余额不足购买失败，无订单无 Token 残留
-- [ ] 买家修改市场 Token 的 quota / group 被拒绝
+- [x] 市场 Token 请求挂单内模型放行；请求挂单外模型被 `ModelLimits` 拒绝
+- [x] 订单过期 / refunded / 挂单 paused 后请求 403
+- [x] 市场 Token 不在 `GetUserUsableGroups` 中仍放行；普通 Token 使用 `mkt_` 前缀分组仍被拒绝
+- [x] 用户禁用后市场 Token 拒绝（既有检查未被绕过）
+- [x] 买家余额不足购买失败，无订单无 Token 残留
+- [x] 买家修改市场 Token 的 quota / group 被拒绝
 
 门禁：通用门禁 + 认证安全门禁。
 
@@ -754,7 +754,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 |---|---|---|---|---|---|
 | M1 | 已完成 | 2026-09-20 | 2026-09-20 | ce329c832 | 通用门禁 + 数据库门禁全部通过（见下方 M1 记录） |
 | M2 | 已完成 | 2026-09-20 | 2026-09-20 | bdd163879 | 通用门禁通过（见 14.1 M2 记录） |
-| M3 | 未开始 | | | | |
+| M3 | 已完成 | 2026-09-20 | 2026-09-20 | 6baefe2ef | 通用门禁 + 认证安全门禁通过（见 14.1 M3 记录） |
 | M4 | 未开始 | | | | |
 | M5 | 未开始 | | | | |
 | M6 | 未开始 | | | | |
@@ -895,8 +895,81 @@ ClickHouse 日志库: 未运行（本机无 ClickHouse 实例）。代码已按
   pause 后同一行 enabled=false、渠道禁用、挂单 paused 且 paused_time 非 0
 - 有 active 订单时挂单不可删除；订单结束后可删除并禁用渠道
 - 普通用户经 /api/channel/:id 管理员路由被拒（回归）
-- 路由层：MarketplaceEnabled=false 时 11 条市场路由全部 404；
+- 路由层：MarketplaceEnabled=false 时 20 条市场路由全部 404；
   开启且未认证时不返回 200（认证仍生效）
+```
+
+### M3 买家购买与市场 Token（提交 6baefe2ef）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>                         结果: 输出为空
+命令: GOWORK=off go build ./...                   结果: 通过
+命令: GOWORK=off go vet ./...                     结果: 通过
+命令: make test                                   结果: 全部包 ok（含新增测试）
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配（全部经 common.* 包装）
+命令: rg -n 'default:true' <改动文件>              结果: 无匹配
+新增测试文件: controller/marketplace_buyer_test.go、middleware/marketplace_auth_test.go
+            （各 1 个；路由回归测试扩展已有 router/marketplace_router_test.go）
+测试断言: testify/require + testify/assert
+未覆盖: 无
+```
+
+认证安全门禁（OWASP）：
+
+```
+OWASP 参考: ASVS 5.0
+  V8.2.1 功能级访问需显式权限；V8.2.2 数据级访问需显式权限（IDOR/BOLA）；
+  V8.2.3 字段级访问需显式权限（BOPLA）；V8.3.1 授权在可信服务端强制执行；
+  V8.3.2 授权依据的取值变更须立即生效；
+  V7.2.1 会话令牌校验在可信后端服务完成；V7.2.3 令牌由 CSPRNG 生成；
+  V7.4.1 会话终止后不得再使用；
+  V6.3.8 失败认证不得泄露用户是否存在
+Cheat Sheet: Authentication Cheat Sheet（认证响应须通用化，防枚举）；
+             Session Management Cheat Sheet
+
+检查项（逐条确认 auth.go 市场放行分支）:
+  [x] 用户状态：userCache.Status != enabled 时仍在放行分支之前 403（既有检查）
+  [x] Token 状态：ValidateUserToken 仍在校验 disabled/expired/exhausted（既有检查）
+  [x] Token 过期：token.ExpiredTime 检查仍在校验，市场 Token 带显式 ExpiredTime
+  [x] IP 白名单：allowIps 检查仍在校验，未被市场分支影响（既有检查）
+  [x] 模型限制：市场 Token 强制 ModelLimitsEnabled=true，ModelLimits=挂单模型集合，
+      且 SetupContextForToken 照常写入 token_model_limit / token_model_limit_enabled
+  [x] 市场分支只跳过「用户可用分组」与「分组倍率」两项校验；原因是市场分组
+      mkt_<id> 既不在 GetUserUsableGroups 内，也不在 GroupRatio 内，而路由依赖
+      该分组命中 abilities。这两项跳过不放松任何身份或配额控制
+  [x] 放行附加条件：订单 status=active 且 expired_time>now 且所属挂单 status=active
+  [x] 失败消息统一为「市场令牌不可用」，不含订单 ID、挂单 ID、卖家或存在性信息
+  [x] 普通 Token 冒用 mkt_ 前缀分组仍走原分支并被拒绝（测试覆盖）
+  [x] 买家不可修改市场 Token 的 quota/group/expired_time/model_limits/unlimited_quota；
+      单删与批量删都被拒绝；改名与启停允许
+  [x] 市场 Token Key 由 common.GenerateKey（CSPRNG）生成；响应只返回 MaskTokenKey
+  [x] 跨用户读取订单返回 404，不泄露存在性
+  [x] 购买在事务内完成；失败时退回钱包预扣，无订单/Token/账本残留
+  [x] 审计：发布/下架/删除挂单写 AuditCategoryOperation；审计内容不含渠道 Key 或 Token Key
+测试: middleware/marketplace_auth_test.go
+      TestMarketplaceTokenAuthAllowsActiveOrder（放行 + UsingGroup=mkt_<id>）
+      TestMarketplaceTokenAuthRejectsUnusableOrders（expired order / expired token /
+        refunded / exhausted，且断言消息不含 order、listing）
+      TestMarketplaceTokenAuthRejectsPausedListing
+      TestMarketplaceTokenAuthRejectsDisabledUser
+      TestMarketplaceTokenAuthRejectsDisabledToken
+      TestOrdinaryTokenCannotUseMarketplaceGroup
+      TestMarketplaceTokenAuthEnforcesModelLimits
+      controller/marketplace_buyer_test.go
+      TestPurchaseMarketplaceOrderCreatesOrderTokenAndLedger
+      TestPurchaseMarketplaceOrderInsufficientQuotaLeavesNoTrace
+      TestPurchaseMarketplaceOrderRejectsOwnListingAndInactiveListing
+      TestMarketplaceTokenIsImmutableFromTokenApi
+      TestMarketplaceTokenCannotBeDeletedByBuyer
+      TestMarketplacePublicEndpointsHideNonActiveListings
+未解决:
+  1. 挂单暂停时鉴权分支每个请求都回源读取挂单状态（订单状态本身有 60s 缓存）。
+     功能正确但存在额外查询；后续可加挂单状态缓存。
+  2. ASVS 6.3.3（MFA）与 7.5.3（高敏感操作二次认证）由平台既有账号体系承担，
+     本次变更未新增也未削弱；提现接口的 UserCriticalRateLimit 在 M5 落地。
 ```
 
 ---
