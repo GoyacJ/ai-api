@@ -2,8 +2,10 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 )
 
@@ -71,6 +73,77 @@ func (w *WalletFunding) Refund() error {
 	// IncreaseUserQuota 是 quota += N 的非幂等操作，不能重试，否则会多退额度。
 	// 订阅的 RefundSubscriptionPreConsume 有 requestId 幂等保护所以可以重试。
 	return model.IncreaseUserQuota(w.userId, w.consumed, false)
+}
+
+// ---------------------------------------------------------------------------
+// OrderFunding — 市场订单资金来源实现
+// ---------------------------------------------------------------------------
+
+// ErrInsufficientMarketplaceOrderQuota 订单余额不足，未发生任何扣减。
+var ErrInsufficientMarketplaceOrderQuota = errors.New("marketplace order quota insufficient")
+
+// OrderFunding 从市场订单余额预扣与结算，完全不触碰买家钱包（D2）。
+type OrderFunding struct {
+	orderId int
+	// consumed 是实际预扣成功的额度，用于退款时精确回退。
+	consumed int
+	// shortfall 记录补扣时订单余额不足的部分，供调用方记 warn 与审计。
+	shortfall int
+}
+
+func (o *OrderFunding) Source() string { return BillingSourceMarketplace }
+
+func (o *OrderFunding) PreConsume(amount int) error {
+	if amount <= 0 {
+		return nil
+	}
+	consumed, err := model.TryConsumeMarketplaceOrderQuota(o.orderId, amount)
+	if err != nil {
+		return err
+	}
+	if !consumed {
+		return ErrInsufficientMarketplaceOrderQuota
+	}
+	o.consumed = amount
+	return nil
+}
+
+// Settle 按差额调整订单余额：delta > 0 补扣，delta < 0 退还。
+// 补扣时余额不足只扣到 0 并记录 shortfall，订单余额不会变成负数。
+func (o *OrderFunding) Settle(delta int) error {
+	if delta == 0 {
+		return nil
+	}
+	applied, shortfall, err := model.SettleMarketplaceOrderQuota(o.orderId, delta)
+	if err != nil {
+		return err
+	}
+	if shortfall > 0 {
+		o.shortfall += shortfall
+		common.SysLog(fmt.Sprintf(
+			"marketplace order %d settlement short by %d quota; the order balance was clamped to zero",
+			o.orderId, shortfall,
+		))
+	}
+	o.consumed += applied
+	return nil
+}
+
+func (o *OrderFunding) Refund() error {
+	if o.consumed <= 0 {
+		return nil
+	}
+	// 只退回本会话实际扣减的部分，避免把已结算的用量退回去。
+	if _, _, err := model.SettleMarketplaceOrderQuota(o.orderId, -o.consumed); err != nil {
+		return err
+	}
+	o.consumed = 0
+	return nil
+}
+
+// Shortfall 返回本次请求因订单余额不足而未能收取的额度。
+func (o *OrderFunding) Shortfall() int {
+	return o.shortfall
 }
 
 // ---------------------------------------------------------------------------

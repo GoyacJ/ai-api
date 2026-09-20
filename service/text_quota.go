@@ -262,6 +262,14 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 	summary.CacheCreationTokens1h = usage.ClaudeCacheCreation1hTokens
 	summary.ImageTokens = usage.PromptTokensDetails.ImageTokens
 	summary.AudioTokens = usage.PromptTokensDetails.AudioTokens
+
+	// 市场订单按订单快照定价，不使用平台倍率，也不给缓存/音频/图片折扣（D5/D6）。
+	// 这里必须早于任何平台倍率分支返回，避免快照价格被平台逻辑覆盖。
+	if relayInfo.MarketplaceOrderId != 0 {
+		summary.Quota = marketplaceTextQuota(relayInfo, &summary)
+		return summary
+	}
+
 	legacyClaudeDerived := isLegacyClaudeDerivedOpenAIUsage(relayInfo, usage)
 	isOpenRouterClaudeBilling := relayInfo.ChannelMeta != nil &&
 		relayInfo.ChannelType == constant.ChannelTypeOpenRouter &&
@@ -419,7 +427,13 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 			tieredUsedVars = billingexpr.UsedVarsByHash(snap.ExprString, snap.ExprHash)
 		}
 		tieredTokens = BuildTieredTokenParams(billingUsage, summary.IsClaudeUsageSemantic, tieredUsedVars)
-		tieredOk, tieredQuota, tieredRes := TryTieredSettle(relayInfo, tieredTokens)
+		// 市场订单永远按快照单价结算，即使该模型在平台上配置了分层表达式也
+		// 不生效（D5）。ModelPriceHelper 不再为市场订单建立 tiered 快照，这里
+		// 再做一次显式短路，避免以后有人误把快照带进来。
+		tieredOk, tieredQuota, tieredRes := false, 0, (*billingexpr.TieredResult)(nil)
+		if relayInfo.MarketplaceOrderId == 0 {
+			tieredOk, tieredQuota, tieredRes = TryTieredSettle(relayInfo, tieredTokens)
+		}
 		if tieredOk {
 			tieredBillingApplied = true
 			tieredResult = tieredRes
@@ -459,6 +473,13 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 
 	if err := SettleBilling(ctx, relayInfo, summary.Quota); err != nil {
 		logger.LogError(ctx, "error settling billing: "+err.Error())
+	}
+
+	// 市场订单结算完成后按实际消耗释放卖家收入（7.3）。
+	if relayInfo.MarketplaceOrderId != 0 {
+		if err := SettleMarketplaceSeller(relayInfo.MarketplaceOrderId, summary.Quota); err != nil {
+			logger.LogError(ctx, "error settling marketplace seller income: "+err.Error())
+		}
 	}
 
 	logModel := summary.ModelName
@@ -534,18 +555,19 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	attachQuotaSaturation(ctx, relayInfo, other)
 
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
-		ChannelId:        relayInfo.ChannelId,
-		PromptTokens:     summary.PromptTokens,
-		CompletionTokens: summary.CompletionTokens,
-		ModelName:        logModel,
-		TokenName:        summary.TokenName,
-		Quota:            summary.Quota,
-		Content:          logContent,
-		TokenId:          relayInfo.TokenId,
-		UseTimeSeconds:   int(summary.UseTimeSeconds),
-		IsStream:         relayInfo.IsStream,
-		Group:            relayInfo.UsingGroup,
-		Other:            other,
+		MarketplaceOrderId: relayInfo.MarketplaceOrderId,
+		ChannelId:          relayInfo.ChannelId,
+		PromptTokens:       summary.PromptTokens,
+		CompletionTokens:   summary.CompletionTokens,
+		ModelName:          logModel,
+		TokenName:          summary.TokenName,
+		Quota:              summary.Quota,
+		Content:            logContent,
+		TokenId:            relayInfo.TokenId,
+		UseTimeSeconds:     int(summary.UseTimeSeconds),
+		IsStream:           relayInfo.IsStream,
+		Group:              relayInfo.UsingGroup,
+		Other:              other,
 	})
 	relayInfo.PerformanceOutputTokens = int64(summary.CompletionTokens)
 }

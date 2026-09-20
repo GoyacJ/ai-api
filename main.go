@@ -135,6 +135,10 @@ func main() {
 	// Subscription quota reset task (daily/weekly/monthly/custom)
 	service.StartSubscriptionQuotaResetTask()
 
+	// Marketplace order expiry: close orders past expired_time, release the
+	// seller's remaining pending income and disable the marketplace token.
+	service.StartMarketplaceOrderExpireTask()
+
 	// Report this process as a system instance so the System Info page can show
 	// all currently alive nodes in multi-instance deployments.
 	service.StartSystemInstanceReporter()

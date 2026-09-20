@@ -80,6 +80,13 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 			info.BillingModelName = matched
 		}
 	}
+	// Marketplace orders price from their own snapshot and never use platform
+	// model ratios, group ratios, or tiered expressions (D5/D6). This branch must
+	// stay ahead of the tiered check so a model that happens to have a platform
+	// tiered expression cannot change what a marketplace buyer pays.
+	if info != nil && info.MarketplaceOrderId != 0 {
+		return modelPriceHelperMarketplace(c, info, promptTokens, meta)
+	}
 	billingModelName := info.GetBillingModelName()
 	modelPrice, usePrice := ratio_setting.GetModelPrice(billingModelName, false)
 

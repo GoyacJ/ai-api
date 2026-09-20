@@ -336,6 +336,9 @@ type RecordConsumeLogParams struct {
 	IsStream         bool      `json:"is_stream"`
 	Group            string    `json:"group"`
 	Other            *LogOther `json:"other"`
+	// MarketplaceOrderId links a consume log to the marketplace order that paid
+	// for it. 0 for ordinary platform requests.
+	MarketplaceOrderId int `json:"marketplace_order_id"`
 }
 
 func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
@@ -377,9 +380,10 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			}
 			return ""
 		}(),
-		RequestId:         requestId,
-		UpstreamRequestId: upstreamRequestId,
-		Other:             otherStr,
+		RequestId:          requestId,
+		UpstreamRequestId:  upstreamRequestId,
+		MarketplaceOrderId: params.MarketplaceOrderId,
+		Other:              otherStr,
 	}
 	err := createLog(log)
 	if err != nil {
@@ -412,6 +416,9 @@ type RecordTaskBillingLogParams struct {
 	Group     string
 	Other     *LogOther
 	NodeName  string // 任务发起节点；为空时回退当前节点
+	// MarketplaceOrderId links a task billing log to the marketplace order that
+	// funded it. 0 for ordinary platform tasks.
+	MarketplaceOrderId int
 }
 
 func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
@@ -427,18 +434,19 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	}
 	createdAt := common.GetTimestamp()
 	log := &Log{
-		UserId:    params.UserId,
-		Username:  username,
-		CreatedAt: createdAt,
-		Type:      params.LogType,
-		Content:   params.Content,
-		TokenName: tokenName,
-		ModelName: params.ModelName,
-		Quota:     params.Quota,
-		ChannelId: params.ChannelId,
-		TokenId:   params.TokenId,
-		Group:     params.Group,
-		Other:     params.Other.JSONString(),
+		UserId:             params.UserId,
+		Username:           username,
+		CreatedAt:          createdAt,
+		Type:               params.LogType,
+		Content:            params.Content,
+		TokenName:          tokenName,
+		ModelName:          params.ModelName,
+		Quota:              params.Quota,
+		ChannelId:          params.ChannelId,
+		TokenId:            params.TokenId,
+		Group:              params.Group,
+		MarketplaceOrderId: params.MarketplaceOrderId,
+		Other:              params.Other.JSONString(),
 	}
 	err := createLog(log)
 	if err != nil {

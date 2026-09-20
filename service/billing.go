@@ -13,6 +13,9 @@ import (
 const (
 	BillingSourceWallet       = "wallet"
 	BillingSourceSubscription = "subscription"
+	// BillingSourceMarketplace funds a request from a marketplace order balance
+	// instead of the buyer's wallet or an active subscription (D2).
+	BillingSourceMarketplace = "marketplace"
 )
 
 // PreConsumeBilling 根据用户计费偏好创建 BillingSession 并执行预扣费。

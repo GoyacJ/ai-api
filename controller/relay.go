@@ -617,6 +617,8 @@ func executeTaskSubmissionWith(
 	task.PrivateData.BillingSource = relayInfo.BillingSource
 	task.PrivateData.SubscriptionId = relayInfo.SubscriptionId
 	task.PrivateData.TokenId = relayInfo.TokenId
+	// 市场订单任务在轮询结算阶段必须回到订单余额，因此订单 ID 要随任务持久化。
+	task.PrivateData.MarketplaceOrderId = relayInfo.MarketplaceOrderId
 	task.PrivateData.NodeName = common.NodeName
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
 		ModelPrice:      relayInfo.PriceData.ModelPrice,

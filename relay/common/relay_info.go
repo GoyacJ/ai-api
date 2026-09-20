@@ -167,6 +167,18 @@ type RelayInfo struct {
 
 	PriceData hosttypes.PriceData
 
+	// MarketplaceOrderId / MarketplaceListingId / MarketplaceSellerId identify
+	// the marketplace order funding this request. A non-zero order id means the
+	// request is priced from the order snapshot and funded by the order balance
+	// instead of the platform wallet (D2/D5).
+	MarketplaceOrderId   int
+	MarketplaceListingId int
+	MarketplaceSellerId  int
+	// MarketplaceInputPrice / MarketplaceOutputPrice are the snapshot USD prices
+	// per 1M tokens used for this request, surfaced on the consume log.
+	MarketplaceInputPrice  float64
+	MarketplaceOutputPrice float64
+
 	// QuotaClamp is set (non-nil) when a quota conversion saturated at the
 	// supported single-request bound (or NaN fallback) while computing this request's charge.
 	// It is surfaced onto the consume/task log's admin_info for auditing.
@@ -641,6 +653,10 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 	if ok {
 		info.UserSetting = userSetting
 	}
+
+	// The marketplace billing branch is keyed off the order id that TokenAuth
+	// resolved and stored on the request context.
+	info.MarketplaceOrderId = common.GetContextKeyInt(c, constant.ContextKeyMarketplaceOrderId)
 
 	return info
 }

@@ -1,0 +1,236 @@
+package service
+
+import (
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/model"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
+
+	"github.com/bytedance/gopkg/util/gopool"
+	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
+)
+
+// marketplaceTextQuota 按订单快照的单价计算本次请求的额度：
+// prompt tokens 按 input_price，completion tokens 按 output_price。
+//
+// 缓存、图片、音频、推理 token 全部按普通输入 token 计价，不给任何折扣（D6）；
+// 也不使用分组倍率（D5）。所有 quota 换算经 common.QuotaFromDecimalChecked。
+func marketplaceTextQuota(relayInfo *relaycommon.RelayInfo, summary *textQuotaSummary) int {
+	inputRate := decimal.NewFromFloat(
+		relayInfo.MarketplaceInputPrice / 1_000_000 * common.QuotaPerUnit,
+	)
+	outputRate := decimal.NewFromFloat(
+		relayInfo.MarketplaceOutputPrice / 1_000_000 * common.QuotaPerUnit,
+	)
+	prompt := decimal.NewFromInt(int64(max(summary.PromptTokens, 0))).Mul(inputRate)
+	completion := decimal.NewFromInt(int64(max(summary.CompletionTokens, 0))).Mul(outputRate)
+	quota, clamp := common.QuotaFromDecimalChecked(prompt.Add(completion))
+	noteQuotaClamp(relayInfo, clamp)
+	if quota < 0 {
+		// 防御性兜底：负额度会变成贷记，绝不能进入结算。
+		return 0
+	}
+	return quota
+}
+
+// SettleMarketplaceSeller 在买家用量结算后释放卖家收入。
+//
+// 按 7.3：
+//
+//	gross_i   = floor(paid_quota × used_i / total_quota)
+//	release_i = floor(gross_i × (1 − fee_rate))
+//	fee_i     = gross_i − release_i
+//
+// 释放与手续费在同一事务内写入账本流水并更新卖家余额：pending 减少 gross_i，
+// available 增加 release_i，毛利中未释放的部分即平台手续费。
+//
+// 订单行在整个计算期间持有 FOR UPDATE 锁，因此并发的两次结算不会各自用陈旧
+// 快照重复释放同一笔收入。订单余额耗尽时，同一事务内按同一费率一次结清剩余
+// pending、置订单为 exhausted 并禁用市场 Token。
+//
+// usedQuota 可以为负：任务型计费在失败退款或差额下修时传入负值，此时按同一
+// 公式反向冲回已释放的卖家收入（见 reverseMarketplaceSellerIncome）。
+func SettleMarketplaceSeller(orderId int, usedQuota int) error {
+	if orderId <= 0 || usedQuota == 0 {
+		return nil
+	}
+	return model.DB.Transaction(func(tx *gorm.DB) error {
+		order, err := model.LockMarketplaceOrder(tx, orderId)
+		if err != nil {
+			return err
+		}
+		// 已关闭的订单其收入已经结清，不再按用量调整（退款另有专门路径）。
+		if order.Status != constant.MarketplaceOrderStatusActive {
+			return nil
+		}
+		if usedQuota < 0 {
+			return reverseMarketplaceSellerIncome(tx, order, -usedQuota)
+		}
+
+		gross, err := model.MarketplaceGrossForUsage(order.PaidQuota, order.TotalQuota, int64(usedQuota))
+		if err != nil {
+			return err
+		}
+		// 释放额不能超过订单剩余 pending：跨多个请求累计的 gross 不会超过 paid，
+		// 因此正常情况下这里的截断不会触发，仅作为防御。
+		if gross > order.SellerPending {
+			gross = order.SellerPending
+		}
+		release, fee, err := model.MarketplaceSplitGross(gross, order.FeeRate)
+		if err != nil {
+			return err
+		}
+		if err := releaseMarketplaceIncome(tx, order, release, fee); err != nil {
+			return err
+		}
+		if order.RemainQuota <= 0 {
+			return closeMarketplaceOrder(tx, order, constant.MarketplaceOrderStatusExhausted)
+		}
+		return nil
+	})
+}
+
+// releaseMarketplaceIncome 在已持有订单行锁的事务内扣减 pending、写入
+// release/fee 流水并累加累计释放额。
+func releaseMarketplaceIncome(tx *gorm.DB, order *model.MarketplaceOrder, release int64, fee int64) error {
+	if release <= 0 && fee <= 0 {
+		return nil
+	}
+	if err := model.AddMarketplaceSellerReleased(tx, order.Id, -(release + fee), release); err != nil {
+		return err
+	}
+	if release > 0 {
+		if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
+			UserId: order.SellerId, OrderId: order.Id,
+			Type: constant.MarketplaceLedgerTypeRelease, Amount: -release,
+		}); err != nil {
+			return err
+		}
+	}
+	if fee > 0 {
+		if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
+			UserId: order.SellerId, OrderId: order.Id,
+			Type: constant.MarketplaceLedgerTypeFee, Amount: -fee,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// reverseMarketplaceSellerIncome 在任务失败退款或差额下修时冲回已释放的卖家收入。
+//
+// 冲回必须与正向释放严格对称，否则 settle(+u) 后 settle(−u) 无法回到原状态：
+// gross 用同一公式由 reversedQuota 重新算出，再受「本订单尚未归属卖家的额度池」
+// paid − pending 约束。这个上界同时覆盖了两侧：它不允许冲回从未释放过的收入
+// （released 为 0 时是 no-op），也不允许重复冲回同一笔手续费。
+//
+// release 另受累计释放额限制并向下取整，差额由 fee 吸收，因此
+// paid = pending + released + Σfee 始终成立，released 与 pending 都不会变负。
+//
+// 冲回从 available 扣，不足时允许 available 变负：这样卖家无法通过
+// 「先提现、再让任务失败」套取已释放的收入，而负余额会让后续提现被拒绝（7.4）。
+// 调用方必须已持有订单行锁。
+func reverseMarketplaceSellerIncome(tx *gorm.DB, order *model.MarketplaceOrder, reversedQuota int) error {
+	gross, err := model.MarketplaceGrossForUsage(order.PaidQuota, order.TotalQuota, int64(reversedQuota))
+	if err != nil {
+		return err
+	}
+	if pool := order.PaidQuota - order.SellerPending; gross > pool {
+		gross = pool
+	}
+	if gross <= 0 {
+		return nil
+	}
+	release, _, err := model.MarketplaceSplitGross(gross, order.FeeRate)
+	if err != nil {
+		return err
+	}
+	if release > order.SellerReleased {
+		release = order.SellerReleased
+	}
+	fee := gross - release
+	if err := model.AddMarketplaceSellerReleased(tx, order.Id, gross, -release); err != nil {
+		return err
+	}
+	if release > 0 {
+		if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
+			UserId: order.SellerId, OrderId: order.Id,
+			Type: constant.MarketplaceLedgerTypeRelease, Amount: release,
+		}); err != nil {
+			return err
+		}
+	}
+	if fee > 0 {
+		if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
+			UserId: order.SellerId, OrderId: order.Id,
+			Type: constant.MarketplaceLedgerTypeFee, Amount: fee,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// closeMarketplaceOrder 结清订单：按同一费率释放剩余 pending，置终态并禁用市场 Token。
+// 调用方必须已持有订单行锁，且在调用前已释放过本轮用量对应的收入。
+//
+// pending 必须重新读取：调用方在本次事务里已经扣减过一轮 release/fee，
+// 用事务开头读到的快照会把这部分再释放一次（pending 变负、released 翻倍）。
+func closeMarketplaceOrder(tx *gorm.DB, order *model.MarketplaceOrder, status string) error {
+	current, err := model.LockMarketplaceOrder(tx, order.Id)
+	if err != nil {
+		return err
+	}
+	remaining := max(current.SellerPending, 0)
+	release, fee, err := model.MarketplaceSplitGross(remaining, current.FeeRate)
+	if err != nil {
+		return err
+	}
+	if err := releaseMarketplaceIncome(tx, current, release, fee); err != nil {
+		return err
+	}
+	if err := model.SetMarketplaceOrderStatus(tx, current.Id, current.TokenId, status); err != nil {
+		return err
+	}
+	// 让调用方看到结清后的余额，避免后续逻辑使用陈旧快照。
+	order.SellerPending = 0
+	order.SellerReleased = current.SellerReleased + release
+	order.Status = status
+	return nil
+}
+
+// CheckAndSendMarketplaceOrderQuotaNotify 在订单余额首次跌破 10% 时给买家发一次通知。
+// 市场订单不发送钱包余额通知，因为买家钱包在购买后不再变化（D2）。
+func CheckAndSendMarketplaceOrderQuotaNotify(relayInfo *relaycommon.RelayInfo) {
+	if relayInfo == nil || relayInfo.MarketplaceOrderId == 0 {
+		return
+	}
+	order, err := model.GetMarketplaceOrderById(relayInfo.MarketplaceOrderId)
+	if err != nil || order.TotalQuota <= 0 {
+		return
+	}
+	if order.RemainQuota*10 > order.TotalQuota {
+		return
+	}
+	// 只在跨过阈值的那个请求上通知：本次扣费前还在阈值之上。
+	if order.RemainQuota+int64(relayInfo.FinalPreConsumedQuota)*10 > order.TotalQuota {
+		return
+	}
+	remaining := order.RemainQuota
+	userEmail := relayInfo.UserEmail
+	userSetting := relayInfo.UserSetting
+	buyerId := order.BuyerId
+	gopool.Go(func() {
+		prompt := "您的市场订单额度即将用尽"
+		content := "{{value}}，剩余额度：{{value}}，请及时购买新的套餐。"
+		values := []any{prompt, logger.FormatQuota(int(remaining))}
+		if err := NotifyUser(buyerId, userEmail, userSetting,
+			dto.NewNotify(dto.NotifyTypeQuotaExceed, prompt, content, values)); err != nil {
+			common.SysError("failed to send marketplace quota notify: " + err.Error())
+		}
+	})
+}

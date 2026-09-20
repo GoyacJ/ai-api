@@ -104,8 +104,16 @@ func taskIsSubscription(task *model.Task) bool {
 	return task.PrivateData.BillingSource == BillingSourceSubscription && task.PrivateData.SubscriptionId > 0
 }
 
-// taskAdjustFunding 调整任务的资金来源（钱包或订阅），delta > 0 表示扣费，delta < 0 表示退还。
+// taskAdjustFunding 调整任务的资金来源，delta > 0 表示扣费，delta < 0 表示退还。
+// 市场订单任务回到订单余额，绝不动买家钱包或订阅（D2）。
 func taskAdjustFunding(task *model.Task, delta int) error {
+	if task.PrivateData.MarketplaceOrderId != 0 {
+		if delta == 0 {
+			return nil
+		}
+		_, _, err := model.SettleMarketplaceOrderQuota(task.PrivateData.MarketplaceOrderId, delta)
+		return err
+	}
 	if taskIsSubscription(task) {
 		return model.PostConsumeUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(delta))
 	}
@@ -232,23 +240,31 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 	model.UpdateUserUsedQuota(task.UserId, -quota)
 	model.UpdateChannelUsedQuota(task.ChannelId, -quota)
 
-	// 4. 记录日志
+	// 4. 市场订单任务按实际消耗冲回卖家收入（7.3）。
+	if task.PrivateData.MarketplaceOrderId != 0 {
+		if err := SettleMarketplaceSeller(task.PrivateData.MarketplaceOrderId, -quota); err != nil {
+			logger.LogError(ctx, fmt.Sprintf("市场任务退款时冲回卖家收入失败 task %s: %s", task.TaskID, err.Error()))
+		}
+	}
+
+	// 5. 记录日志
 	other := taskBillingOther(task)
 	other.SetPublic("task_id", task.TaskID)
 	other.SetPublic("reason", reason)
 	model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{
-		UserId:    task.UserId,
-		LogType:   model.LogTypeRefund,
-		Content:   "",
-		ChannelId: task.ChannelId,
-		ModelName: taskModelName(task),
-		Quota:     quota,
-		TokenId:   task.PrivateData.TokenId,
-		Group:     task.Group,
-		Other:     other,
+		UserId:             task.UserId,
+		LogType:            model.LogTypeRefund,
+		Content:            "",
+		ChannelId:          task.ChannelId,
+		ModelName:          taskModelName(task),
+		Quota:              quota,
+		TokenId:            task.PrivateData.TokenId,
+		MarketplaceOrderId: task.PrivateData.MarketplaceOrderId,
+		Group:              task.Group,
+		Other:              other,
 	})
 
-	// 5. 资金退款完成后再清除持久化标记。
+	// 6. 资金退款完成后再清除持久化标记。
 	// 回写失败必须显式告警，避免漏掉潜在的重复退款风险。
 	task.Quota = 0
 	if err := task.UpdateQuota(); err != nil {
@@ -300,6 +316,13 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 	model.UpdateUserUsedQuota(task.UserId, quotaDelta)
 	model.UpdateChannelUsedQuota(task.ChannelId, quotaDelta)
 
+	// 市场订单任务按最终用量释放/冲回卖家收入（7.3）。
+	if task.PrivateData.MarketplaceOrderId != 0 {
+		if err := SettleMarketplaceSeller(task.PrivateData.MarketplaceOrderId, quotaDelta); err != nil {
+			logger.LogError(ctx, fmt.Sprintf("市场任务差额结算卖家收入失败 task %s: %s", task.TaskID, err.Error()))
+		}
+	}
+
 	var logType int
 	var logQuota int
 	if quotaDelta > 0 {
@@ -317,16 +340,17 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		attachQuotaSaturationToOther(other, clamp)
 	}
 	model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{
-		UserId:    task.UserId,
-		LogType:   logType,
-		Content:   reason,
-		ChannelId: task.ChannelId,
-		ModelName: taskModelName(task),
-		Quota:     logQuota,
-		TokenId:   task.PrivateData.TokenId,
-		Group:     task.Group,
-		Other:     other,
-		NodeName:  task.PrivateData.NodeName,
+		UserId:             task.UserId,
+		LogType:            logType,
+		Content:            reason,
+		ChannelId:          task.ChannelId,
+		ModelName:          taskModelName(task),
+		Quota:              logQuota,
+		TokenId:            task.PrivateData.TokenId,
+		MarketplaceOrderId: task.PrivateData.MarketplaceOrderId,
+		Group:              task.Group,
+		Other:              other,
+		NodeName:           task.PrivateData.NodeName,
 	})
 }
 

@@ -425,7 +425,13 @@ func PostConsumeQuota(relayInfo *relaycommon.RelayInfo, quota int, preConsumedQu
 func postConsumeQuotaWithResult(relayInfo *relaycommon.RelayInfo, quota int, preConsumedQuota int, sendEmail bool) (result postConsumeQuotaResult, err error) {
 
 	// 1) Consume from wallet quota OR subscription item
-	if relayInfo != nil && relayInfo.BillingSource == BillingSourceSubscription {
+	if relayInfo != nil && relayInfo.BillingSource == BillingSourceMarketplace {
+		// 市场订单由订单余额出资，只调 SettleMarketplaceOrderQuota，全程不触碰
+		// 买家钱包或订阅（D2）。这里的 quota 是差额；订单余额兜底不够时不会变成负数。
+		if _, _, settleErr := model.SettleMarketplaceOrderQuota(relayInfo.MarketplaceOrderId, quota); settleErr != nil {
+			return result, settleErr
+		}
+	} else if relayInfo != nil && relayInfo.BillingSource == BillingSourceSubscription {
 		if relayInfo.SubscriptionId == 0 {
 			return result, errors.New("subscription id is missing")
 		}
@@ -471,6 +477,12 @@ func postConsumeQuotaWithResult(relayInfo *relaycommon.RelayInfo, quota int, pre
 }
 
 func checkAndSendQuotaNotify(relayInfo *relaycommon.RelayInfo, quota int, preConsumedQuota int) {
+	if relayInfo != nil && relayInfo.MarketplaceOrderId != 0 {
+		// 市场订单的买家钱包在购买后不再变化，钱包余额通知没有意义；
+		// 改为在订单余额跌破阈值时通知（见 CheckAndSendMarketplaceOrderQuotaNotify）。
+		CheckAndSendMarketplaceOrderQuotaNotify(relayInfo)
+		return
+	}
 	gopool.Go(func() {
 		userSetting := relayInfo.UserSetting
 		threshold := common.QuotaRemindThreshold

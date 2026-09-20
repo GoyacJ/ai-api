@@ -130,7 +130,25 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	appendBillingInfo(relayInfo, other)
 	appendParamOverrideInfo(relayInfo, other)
 	appendStreamStatus(relayInfo, other)
+	AppendMarketplaceLogInfo(relayInfo, other)
 	return other
+}
+
+// AppendMarketplaceLogInfo records the marketplace context of a request as a
+// top-level "marketplace" key. It is deliberately not nested under admin_info:
+// both the buyer and the seller need to see which listing, order and unit prices
+// a charge came from.
+func AppendMarketplaceLogInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
+	if relayInfo == nil || other == nil || relayInfo.MarketplaceOrderId == 0 {
+		return
+	}
+	other.SetPublic("marketplace", map[string]any{
+		"listing_id":        relayInfo.MarketplaceListingId,
+		"order_id":          relayInfo.MarketplaceOrderId,
+		"seller_id":         relayInfo.MarketplaceSellerId,
+		"unit_input_price":  relayInfo.MarketplaceInputPrice,
+		"unit_output_price": relayInfo.MarketplaceOutputPrice,
+	})
 }
 
 func AppendResponseModelLogInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {

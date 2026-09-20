@@ -229,7 +229,8 @@ func FindPackage(packages []MarketplacePackage, id string) (MarketplacePackage, 
 var ErrMarketplaceOrderQuotaInsufficient = errors.New("marketplace order quota insufficient")
 
 // TryConsumeMarketplaceOrderQuota 在事务内锁定订单行并扣减 amount。
-// 余额不足时不做任何修改并返回 (false, nil)。
+// 订单已关闭或余额不足时不做任何修改并返回 (false, nil)，让调用方把它映射为
+// 「额度不足」而不是数据库错误。
 func TryConsumeMarketplaceOrderQuota(orderId int, amount int) (bool, error) {
 	if amount < 0 {
 		return false, errors.New("amount 不能为负数")
@@ -241,7 +242,7 @@ func TryConsumeMarketplaceOrderQuota(orderId int, amount int) (bool, error) {
 			return err
 		}
 		if order.Status != constant.MarketplaceOrderStatusActive {
-			return fmt.Errorf("订单 %d 状态为 %s，不可扣费", orderId, order.Status)
+			return nil
 		}
 		if order.RemainQuota < int64(amount) {
 			return nil
@@ -648,4 +649,42 @@ func MarketplaceRefundAmount(paidQuota int64, remainQuota int64, totalQuota int6
 		return paidQuota, nil
 	}
 	return int64(value), nil
+}
+
+// LockMarketplaceOrder 在事务内锁定订单行并返回最新快照。
+// 结清与退款等需要基于最新 pending / remain 计算的路径必须先调用它，
+// 否则并发结算会用陈旧快照重复释放或重复退款。
+func LockMarketplaceOrder(tx *gorm.DB, orderId int) (*MarketplaceOrder, error) {
+	var order MarketplaceOrder
+	if err := lockForUpdate(tx).Where("id = ?", orderId).First(&order).Error; err != nil {
+		return nil, err
+	}
+	return &order, nil
+}
+
+// SetMarketplaceOrderStatus 更新订单状态与关闭时间；若不是 active → 终态，
+// 同时禁用其市场 Token。
+func SetMarketplaceOrderStatus(tx *gorm.DB, orderId int, tokenId int, status string) error {
+	if err := tx.Model(&MarketplaceOrder{}).Where("id = ?", orderId).
+		Updates(map[string]any{
+			"status":      status,
+			"closed_time": common.GetTimestamp(),
+		}).Error; err != nil {
+		return err
+	}
+	if tokenId > 0 {
+		return tx.Model(&Token{}).Where("id = ?", tokenId).
+			Update("status", common.TokenStatusDisabled).Error
+	}
+	return nil
+}
+
+// AddMarketplaceSellerReleased 累加订单的累计释放额并同步 pending。
+// pendingDelta 为负（扣减），releasedDelta 为正（累加）。
+func AddMarketplaceSellerReleased(tx *gorm.DB, orderId int, pendingDelta int64, releasedDelta int64) error {
+	return tx.Model(&MarketplaceOrder{}).Where("id = ?", orderId).
+		Updates(map[string]any{
+			"seller_pending":  gorm.Expr("seller_pending + ?", pendingDelta),
+			"seller_released": gorm.Expr("seller_released + ?", releasedDelta),
+		}).Error
 }
