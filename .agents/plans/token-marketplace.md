@@ -366,23 +366,23 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `Channel` 加 `OwnerUserId`、`TrustLevel`；`Token` 加 `MarketplaceOrderId`；`Log` 加 `MarketplaceOrderId`
-- [ ] `model/marketplace.go`：`MarketplaceListing`、`MarketplaceOrder`、`MarketplaceLedger`、`MarketplaceSellerBalance` 结构体及 `TableName`
-- [ ] `model/main.go` 的 `AutoMigrate` 加四张表；日志库迁移包含 `Log` 新列
-- [ ] 订单扣减：`TryConsumeMarketplaceOrderQuota(orderId, amount) (bool, error)`，`lockForUpdate`
-- [ ] 订单结算：`SettleMarketplaceOrderQuota(orderId, delta) error`
-- [ ] 账本写入：`AppendMarketplaceLedger(tx, entry)`，事务内先锁余额行
-- [ ] 查询：挂单列表（公开 / 卖家 / 管理员）、订单列表（买家 / 卖家 / 管理员）、流水分页
-- [ ] `setting/marketplace_setting/`：配置结构、默认值、注册
-- [ ] `constant/marketplace.go`：状态常量、分组前缀 `mkt_`、账本类型常量
-- [ ] `ListingModels` / `ListingPackages` 的 JSON 解析与校验：价格 ≥ 0、quota 与 duration 与 price 在配置上限内、模型名非空去重
+- [x] `Channel` 加 `OwnerUserId`、`TrustLevel`；`Token` 加 `MarketplaceOrderId`；`Log` 加 `MarketplaceOrderId`
+- [x] `model/marketplace.go`：`MarketplaceListing`、`MarketplaceOrder`、`MarketplaceLedger`、`MarketplaceSellerBalance` 结构体及 `TableName`
+- [x] `model/main.go` 的 `AutoMigrate` 加四张表；日志库迁移包含 `Log` 新列
+- [x] 订单扣减：`TryConsumeMarketplaceOrderQuota(orderId, amount) (bool, error)`，`lockForUpdate`
+- [x] 订单结算：`SettleMarketplaceOrderQuota(orderId, delta) error`
+- [x] 账本写入：`AppendMarketplaceLedger(tx, entry)`，事务内先锁余额行
+- [x] 查询：挂单列表（公开 / 卖家 / 管理员）、订单列表（买家 / 卖家 / 管理员）、流水分页
+- [x] `setting/marketplace_setting/`：配置结构、默认值、注册
+- [x] `constant/marketplace.go`：状态常量、分组前缀 `mkt_`、账本类型常量
+- [x] `ListingModels` / `ListingPackages` 的 JSON 解析与校验：价格 ≥ 0、quota 与 duration 与 price 在配置上限内、模型名非空去重
 
 测试（`model/marketplace_test.go`，单文件）：
 
-- [ ] 并发预扣：两个协程同时扣超余额，恰好一个成功
-- [ ] 结算负 delta 退还后余额正确
-- [ ] 账本守恒：pending → release → refund 序列后满足 7.5 不变量
-- [ ] 套餐 JSON 校验：越界值拒绝
+- [x] 并发预扣：两个协程同时扣超余额，恰好一个成功
+- [x] 结算负 delta 退还后余额正确
+- [x] 账本守恒：pending → release → refund 序列后满足 7.5 不变量
+- [x] 套餐 JSON 校验：越界值拒绝
 
 门禁：通用门禁 + 数据库门禁（见第 11 节）。
 
@@ -752,7 +752,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 | 里程碑 | 状态 | 开始 | 完成 | 提交 | 验证记录 |
 |---|---|---|---|---|---|
-| M1 | 未开始 | | | | |
+| M1 | 已完成 | 2026-09-20 | 2026-09-20 | ce329c832 | 通用门禁 + 数据库门禁全部通过（见下方 M1 记录） |
 | M2 | 未开始 | | | | |
 | M3 | 未开始 | | | | |
 | M4 | 未开始 | | | | |
@@ -791,6 +791,71 @@ OWASP 参考: ASVS <版本> <条目编号列表>; Cheat Sheet <名称>
 检查项: <逐条>
 测试: <文件与用例名>
 未解决: <明确列出或"无">
+```
+
+---
+
+## 14.1 里程碑验证记录
+
+### M1 数据层与迁移（提交 ce329c832）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>
+结果: 输出为空
+命令: GOWORK=off go build ./...
+结果: 通过
+命令: GOWORK=off go vet ./...
+结果: 通过
+命令: make test
+结果: 全部包 ok（relaykit 模块另跑，同样 ok）
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配（全部经 common.* 包装）
+命令: rg -n 'default:true' model/marketplace.go constant/marketplace.go setting/marketplace_setting/
+结果: 无匹配
+新增测试文件: model/marketplace_test.go（1 个，符合「单文件」规定）
+测试断言: 全部使用 testify/require + testify/assert
+未覆盖: 无
+```
+
+数据库门禁：
+
+```
+环境: Go 1.26.5 (darwin/arm64); 二进制 /tmp/newapi-mkt（本分支）与
+      /tmp/newapi-main-bin（a2069a0fd，main 分支 worktree 构建）
+
+SQLite 3 (glebarez/sqlite, 生产 DSN 含 busy_timeout/WAL/_txlock=immediate):
+  空库两次启动: 首次建 4 张 marketplace 表 + 3 个新列；第二次 0 条 ALTER TABLE
+  升级库: 用 main 二进制建库并写入 users/channels/tokens/logs 样例数据，
+          切换本分支启动两次，第二次 0 条 ALTER TABLE；样例数据行数与内容完整；
+          owner_user_id/trust_level/marketplace_order_id 默认 0；
+          索引对比：dropped 0，added 仅 idx_channels_owner_user_id /
+          idx_logs_marketplace_order_id / idx_tokens_marketplace_order_id
+MySQL 8.0.46 (docker.io/library/mysql:8.0):
+  空库两次启动: 同上，第二次 0 条 ALTER TABLE；4 张新表；新列均为 bigint DEFAULT 0
+  升级库: 同上；样例数据完整；索引 dropped 0 / added 同上 3 个
+PostgreSQL 16.15 (docker.io/library/postgres:16-alpine):
+  空库两次启动: 同上，第二次 0 条 ALTER TABLE；4 张新表；新列 bigint DEFAULT 0
+  升级库: 同上；样例数据完整；索引 dropped 0 / added 同上 3 个
+日志库: 独立配置（LOG_SQL_DSN 指向另一个 PostgreSQL 库）
+  主库与日志库分别建库；用 main 二进制建 schema 并在日志库写入 1 行 logs；
+  切本分支启动两次，第二次 0 条 ALTER TABLE；
+  logs.marketplace_order_id 在日志库存在（bigint DEFAULT 0），原有行完整保留；
+  主库同时新增 4 张 marketplace 表
+ClickHouse 日志库: 未运行（本机无 ClickHouse 实例）。代码已按
+  ALTER TABLE logs ADD COLUMN IF NOT EXISTS marketplace_order_id Int32 DEFAULT 0
+  做幂等补列；该路径未实测。
+```
+
+数据库单测矩阵（model/marketplace_test.go，sqlite + mysql + postgres 三方言子测试）：
+
+```
+命令: TEST_MYSQL_DSN=... TEST_POSTGRES_DSN=... go test ./model/ -run TestMarketplace -count=1
+结果: ok；并发预扣恰好一个成功、结算负 delta 退还、超额补扣归零、
+      账本守恒（pending+available+fee+refund == paid）、账本重建余额一致、
+      套餐与模型 JSON 越界值拒绝，三方言全部通过
+未覆盖: ClickHouse 日志库未实测（见上）
 ```
 
 ---
