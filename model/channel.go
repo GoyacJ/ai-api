@@ -55,6 +55,10 @@ type Channel struct {
 
 	OtherSettings string `json:"settings" gorm:"column:settings"` // 其他设置，存储azure版本等不需要检索的信息，详见dto.ChannelOtherSettings
 
+	// 市场字段：OwnerUserId 为 0 表示平台渠道
+	OwnerUserId int `json:"owner_user_id" gorm:"index;default:0"`
+	TrustLevel  int `json:"trust_level" gorm:"default:0"`
+
 	// cache info
 	Keys []string `json:"-" gorm:"-"`
 }

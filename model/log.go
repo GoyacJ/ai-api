@@ -77,7 +77,9 @@ type Log struct {
 	Ip                string `json:"ip" gorm:"index;default:''"`
 	RequestId         string `json:"request_id,omitempty" gorm:"type:varchar(64);index:idx_logs_request_id;default:''"`
 	UpstreamRequestId string `json:"upstream_request_id,omitempty" gorm:"type:varchar(128);index:idx_logs_upstream_request_id;default:''"`
-	Other             string `json:"other"`
+	// MarketplaceOrderId 非 0 表示该消费日志由市场 Token 产生。
+	MarketplaceOrderId int    `json:"marketplace_order_id" gorm:"index;default:0"`
+	Other              string `json:"other"`
 }
 
 // don't use iota, avoid change log type value

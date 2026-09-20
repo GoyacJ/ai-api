@@ -370,6 +370,10 @@ func migrateDB() error {
 		&SystemTaskLock{},
 		&CasbinRule{},
 		&AuthzRole{},
+		&MarketplaceListing{},
+		&MarketplaceOrder{},
+		&MarketplaceLedger{},
+		&MarketplaceSellerBalance{},
 	)
 	if err != nil {
 		return err
@@ -405,6 +409,11 @@ func migrateLOGDB() error {
 func migrateClickHouseLogDB() error {
 	ttlDays := clickHouseLogTTLDays()
 	if err := LOG_DB.Exec(clickHouseLogCreateTableSQL(ttlDays)).Error; err != nil {
+		return err
+	}
+	// CREATE TABLE IF NOT EXISTS does not extend a pre-existing table, so new
+	// log columns need an explicit idempotent ADD COLUMN.
+	if err := LOG_DB.Exec("ALTER TABLE logs ADD COLUMN IF NOT EXISTS marketplace_order_id Int32 DEFAULT 0").Error; err != nil {
 		return err
 	}
 	return syncClickHouseLogTTL(ttlDays)
@@ -455,6 +464,7 @@ CREATE TABLE IF NOT EXISTS logs (
 	ip String DEFAULT '',
 	request_id String DEFAULT '',
 	upstream_request_id String DEFAULT '',
+	marketplace_order_id Int32 DEFAULT 0,
 	other String DEFAULT ''
 )
 ENGINE = MergeTree()

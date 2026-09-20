@@ -88,6 +88,10 @@ var channelReadOnlyFields = map[string]struct{}{
 	"balance":              {},
 	"balance_updated_time": {},
 	"used_quota":           {},
+	// Marketplace ownership and trust metadata is assigned by the marketplace
+	// seller endpoints, never by the admin channel editor.
+	"owner_user_id": {},
+	"trust_level":   {},
 }
 
 func clearChannelReadOnlyFields(channel *PatchChannel, requestData map[string]any) {
@@ -108,6 +112,12 @@ func clearChannelReadOnlyFields(channel *PatchChannel, requestData map[string]an
 	}
 	if _, ok := requestData["used_quota"]; ok {
 		channel.UsedQuota = 0
+	}
+	if _, ok := requestData["owner_user_id"]; ok {
+		channel.OwnerUserId = 0
+	}
+	if _, ok := requestData["trust_level"]; ok {
+		channel.TrustLevel = 0
 	}
 }
 
