@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -26,7 +27,7 @@ func marketplaceSellerId(c *gin.Context) int {
 
 // respondMarketplaceNotFound 让「不存在」与「无权限」返回一致的结果（8.1）。
 func respondMarketplaceNotFound(c *gin.Context) {
-	c.JSON(404, gin.H{"success": false, "message": "资源不存在"})
+	c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "资源不存在"})
 }
 
 // marketplaceChannelResponse 是卖家渠道的响应结构，任何情况下都不含 Key 原文（8.2）。

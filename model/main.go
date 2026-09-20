@@ -41,6 +41,16 @@ func jsonScanBytes(value any) []byte {
 }
 
 func initCol() {
+	ConfigureCommonColumns()
+}
+
+// ConfigureCommonColumns derives the dialect-specific quoted names for reserved
+// columns (`group`, `key`) and the boolean literals from the database types in
+// common. Production startup calls it via initCol; test fixtures that swap
+// model.DB and the database types directly must call it too, because raw
+// queries built with commonKeyCol/commonGroupCol otherwise carry the quoting of
+// whichever dialect was configured last.
+func ConfigureCommonColumns() {
 	// init common column names
 	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
 		commonGroupCol = `"group"`

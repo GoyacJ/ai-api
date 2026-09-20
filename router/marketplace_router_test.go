@@ -18,17 +18,22 @@ var marketplaceRoutePaths = []struct {
 	method string
 	path   string
 }{
-	{http.MethodGet, "/api/marketplace/seller/channels"},
-	{http.MethodPost, "/api/marketplace/seller/channels"},
-	{http.MethodPut, "/api/marketplace/seller/channels/1"},
-	{http.MethodDelete, "/api/marketplace/seller/channels/1"},
-	{http.MethodPost, "/api/marketplace/seller/channels/1/test"},
-	{http.MethodGet, "/api/marketplace/seller/listings"},
-	{http.MethodPost, "/api/marketplace/seller/listings"},
-	{http.MethodPut, "/api/marketplace/seller/listings/1"},
-	{http.MethodPost, "/api/marketplace/seller/listings/1/publish"},
-	{http.MethodPost, "/api/marketplace/seller/listings/1/pause"},
-	{http.MethodDelete, "/api/marketplace/seller/listings/1"},
+	{http.MethodGet, "/api/user/marketplace/channels"},
+	{http.MethodPost, "/api/user/marketplace/channels"},
+	{http.MethodPut, "/api/user/marketplace/channels/1"},
+	{http.MethodDelete, "/api/user/marketplace/channels/1"},
+	{http.MethodPost, "/api/user/marketplace/channels/1/test"},
+	{http.MethodGet, "/api/user/marketplace/listings"},
+	{http.MethodPost, "/api/user/marketplace/listings"},
+	{http.MethodPut, "/api/user/marketplace/listings/1"},
+	{http.MethodPost, "/api/user/marketplace/listings/1/publish"},
+	{http.MethodPost, "/api/user/marketplace/listings/1/pause"},
+	{http.MethodDelete, "/api/user/marketplace/listings/1"},
+	{http.MethodGet, "/api/marketplace/listings"},
+	{http.MethodGet, "/api/marketplace/listings/1"},
+	{http.MethodGet, "/api/user/marketplace/orders"},
+	{http.MethodPost, "/api/user/marketplace/orders"},
+	{http.MethodGet, "/api/user/marketplace/orders/1"},
 }
 
 func TestMarketplaceRoutesDisabledReturn404(t *testing.T) {
@@ -62,7 +67,7 @@ func TestMarketplaceRoutesEnabledRequireAuthentication(t *testing.T) {
 	registerMarketplaceRoutes(engine.Group("/api"))
 
 	recorder := httptest.NewRecorder()
-	engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/marketplace/seller/channels", nil))
+	engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/user/marketplace/channels", nil))
 	require.NotEqual(t, http.StatusNotFound, recorder.Code, "an enabled marketplace must expose its routes")
 	assert.NotEqual(t, http.StatusOK, recorder.Code, "unauthenticated access must be rejected")
 }

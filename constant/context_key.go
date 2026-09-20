@@ -58,6 +58,10 @@ const (
 
 	ContextKeySystemPromptOverride ContextKey = "system_prompt_override"
 
+	// ContextKeyMarketplaceOrderId 在认证阶段为市场 Token 填入订单 ID，
+	// 供计费分支与日志回写读取。0 表示非市场请求。
+	ContextKeyMarketplaceOrderId ContextKey = "marketplace_order_id"
+
 	// ContextKeyFileSourcesToCleanup stores file sources that need cleanup when request ends
 	ContextKeyFileSourcesToCleanup ContextKey = "file_sources_to_cleanup"
 

@@ -454,7 +454,33 @@ func TokenAuth() func(c *gin.Context) {
 
 		userGroup := userCache.Group
 		tokenGroup := token.Group
-		if tokenGroup != "" {
+		if token.MarketplaceOrderId != 0 {
+			// 市场 Token：分组是订单专属的 mkt_<listing_id>，它既不在用户的可用
+			// 分组里，也没有平台分组倍率，因此跳过这两项校验，但用户状态、Token
+			// 状态、Token 过期、IP 白名单与模型限制等既有检查全部保留在上面。
+			// 放行的唯一附加条件是订单本身仍有效。
+			state, stateErr := service.GetMarketplaceOrderState(token.MarketplaceOrderId)
+			if stateErr != nil {
+				common.SysLog(fmt.Sprintf("TokenAuth marketplace order lookup failed for token %d: %v", token.Id, stateErr))
+				abortWithOpenAiMessage(c, http.StatusInternalServerError,
+					common.TranslateMessage(c, i18n.MsgDatabaseError))
+				return
+			}
+			if !service.MarketplaceOrderUsable(state, common.GetTimestamp()) {
+				// 失败消息不泄露订单归属或存在性。
+				abortWithOpenAiMessage(c, http.StatusForbidden, "市场令牌不可用")
+				return
+			}
+			if state.ListingId != 0 {
+				listing, listingErr := model.GetMarketplaceListingById(state.ListingId)
+				if listingErr != nil || listing.Status != constant.MarketplaceListingStatusActive {
+					abortWithOpenAiMessage(c, http.StatusForbidden, "市场令牌不可用")
+					return
+				}
+			}
+			userGroup = tokenGroup
+			common.SetContextKey(c, constant.ContextKeyMarketplaceOrderId, token.MarketplaceOrderId)
+		} else if tokenGroup != "" {
 			// check common.UserUsableGroups[userGroup]
 			if _, ok := service.GetUserUsableGroups(userGroup)[tokenGroup]; !ok {
 				abortWithOpenAiMessage(c, http.StatusForbidden, fmt.Sprintf("无权访问 %s 分组", tokenGroup))

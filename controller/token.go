@@ -40,6 +40,8 @@ type tokenRequest struct {
 type tokenResponse struct {
 	*model.Token
 	AutoGroups []string `json:"auto_groups"`
+	// MarketplaceToken 让前端在令牌列表中把市场令牌渲染为只读项（D4）。
+	MarketplaceToken bool `json:"marketplace_token"`
 }
 
 func maxTokenQuota() int {
@@ -66,7 +68,11 @@ func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
 	if len(autoGroups) == 0 {
 		autoGroups = nil
 	}
-	return &tokenResponse{Token: &maskedToken, AutoGroups: autoGroups}
+	return &tokenResponse{
+		Token:            &maskedToken,
+		AutoGroups:       autoGroups,
+		MarketplaceToken: token.MarketplaceOrderId != 0,
+	}
 }
 
 func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
@@ -366,6 +372,11 @@ func DeleteToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// 市场 Token 由系统创建，随订单结束由系统处理，买家不能删除（D4）。
+	if token.MarketplaceOrderId != 0 {
+		common.ApiErrorMsg(c, "市场令牌不能删除，请等待订单结束")
+		return
+	}
 	params := tokenAuditParams(c)
 	params["id"], params["name"] = token.Id, token.Name
 	err = token.Delete()
@@ -412,6 +423,23 @@ func UpdateToken(c *gin.Context) {
 	cleanToken, err := model.GetTokenByIds(token.Id, userId)
 	if err != nil {
 		common.ApiError(c, err)
+		return
+	}
+	// 市场 Token 由系统创建并绑定订单，买家只能改名与启停（D4）。
+	if cleanToken.MarketplaceOrderId != 0 && statusOnly == "" {
+		cleanToken.Name = token.Name
+		cleanToken.Status = token.Status
+		if err := cleanToken.Update(); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		params["name"] = cleanToken.Name
+		common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"message": "",
+			"data":    buildMaskedTokenResponse(cleanToken),
+		})
 		return
 	}
 	params["name"] = cleanToken.Name
