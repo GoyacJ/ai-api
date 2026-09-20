@@ -50,12 +50,14 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
     audit: true,
     midjourney: true,
     task: true,
+    marketplace: true,
   },
   personal: {
     enabled: true,
     topup: true,
     personal: true,
     security: true,
+    marketplace: true,
   },
   admin: {
     enabled: true,
@@ -65,6 +67,7 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
     user: true,
     setting: true,
     subscription: true,
+    marketplace: true,
   },
 }
 
@@ -120,6 +123,14 @@ const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/subscriptions': { section: 'admin', module: 'subscription' },
   '/system-settings': { section: 'admin', module: 'setting' },
   '/system-settings/site': { section: 'admin', module: 'setting' },
+  '/marketplace': { section: 'console', module: 'marketplace' },
+  '/marketplace/my/orders': { section: 'personal', module: 'marketplace' },
+  '/marketplace/my/channels': { section: 'personal', module: 'marketplace' },
+  '/marketplace/my/listings': { section: 'personal', module: 'marketplace' },
+  '/marketplace/my/ledger': { section: 'personal', module: 'marketplace' },
+  '/marketplace/admin/listings': { section: 'admin', module: 'marketplace' },
+  '/marketplace/admin/orders': { section: 'admin', module: 'marketplace' },
+  '/marketplace/admin/settings': { section: 'admin', module: 'marketplace' },
 }
 
 /**

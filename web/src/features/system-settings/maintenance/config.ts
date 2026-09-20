@@ -67,12 +67,14 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     audit: true,
     midjourney: true,
     task: true,
+    marketplace: true,
   },
   personal: {
     enabled: true,
     topup: true,
     personal: true,
     security: true,
+    marketplace: true,
   },
   admin: {
     enabled: true,
@@ -82,6 +84,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     user: true,
     setting: true,
     subscription: true,
+    marketplace: true,
   },
 }
 

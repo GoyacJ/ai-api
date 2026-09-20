@@ -46,6 +46,12 @@ export const apiKeySchema = z.object({
   model_limits_enabled: z.boolean(),
   model_limits: z.string().nullish().default(''),
   allow_ips: z.string().nullish().default(''),
+  // Marketplace tokens are minted by an order: the platform owns their group,
+  // quota, expiry and model limits, so the list renders them read-only (D4).
+  // Both fields are optional because older API responses omit them.
+  marketplace_token: z.boolean().optional(),
+  // Order that minted the token, used to link the read-only row to its order.
+  marketplace_order_id: z.number().optional(),
 })
 
 export type ApiKey = z.infer<typeof apiKeySchema>

@@ -29,6 +29,7 @@ import { Route as errors503RouteImport } from './routes/(errors)/503'
 import { Route as AuthenticatedChat2linkRouteImport } from './routes/_authenticated/chat2link'
 import { Route as AuthenticatedSystemSettingsRouteRouteImport } from './routes/_authenticated/system-settings/route'
 import { Route as AboutIndexRouteImport } from './routes/about/index'
+import { Route as MarketplaceIndexRouteImport } from './routes/marketplace/index'
 import { Route as OauthProviderRouteImport } from './routes/oauth/$provider'
 import { Route as PricingIndexRouteImport } from './routes/pricing/index'
 import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
@@ -55,7 +56,15 @@ import { Route as AuthenticatedUsageLogsSectionRouteImport } from './routes/_aut
 import { Route as AuthenticatedUsageLogsAuditRouteImport } from './routes/_authenticated/usage-logs/audit'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedWalletIndexRouteImport } from './routes/_authenticated/wallet/index'
+import { Route as MarketplaceListingsIdRouteImport } from './routes/marketplace/listings/$id'
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
+import { Route as AuthenticatedMarketplaceAdminListingsRouteImport } from './routes/_authenticated/marketplace/admin/listings'
+import { Route as AuthenticatedMarketplaceAdminOrdersRouteImport } from './routes/_authenticated/marketplace/admin/orders'
+import { Route as AuthenticatedMarketplaceAdminSettingsRouteImport } from './routes/_authenticated/marketplace/admin/settings'
+import { Route as AuthenticatedMarketplaceMyChannelsRouteImport } from './routes/_authenticated/marketplace/my/channels'
+import { Route as AuthenticatedMarketplaceMyLedgerRouteImport } from './routes/_authenticated/marketplace/my/ledger'
+import { Route as AuthenticatedMarketplaceMyListingsRouteImport } from './routes/_authenticated/marketplace/my/listings'
+import { Route as AuthenticatedMarketplaceMyOrdersRouteImport } from './routes/_authenticated/marketplace/my/orders'
 import { Route as AuthenticatedSystemSettingsAuthIndexRouteImport } from './routes/_authenticated/system-settings/auth/index'
 import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
 import { Route as AuthenticatedSystemSettingsBillingIndexRouteImport } from './routes/_authenticated/system-settings/billing/index'
@@ -170,6 +179,11 @@ const AuthenticatedSystemSettingsRouteRoute =
 const AboutIndexRoute = AboutIndexRouteImport.update({
   id: '/about/',
   path: '/about/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketplaceIndexRoute = MarketplaceIndexRouteImport.update({
+  id: '/marketplace/',
+  path: '/marketplace/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthProviderRoute = OauthProviderRouteImport.update({
@@ -320,11 +334,58 @@ const AuthenticatedWalletIndexRoute =
     path: '/wallet/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const MarketplaceListingsIdRoute = MarketplaceListingsIdRouteImport.update({
+  id: '/marketplace/listings/$id',
+  path: '/marketplace/listings/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PricingModelIdIndexRoute = PricingModelIdIndexRouteImport.update({
   id: '/pricing/$modelId/',
   path: '/pricing/$modelId/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedMarketplaceAdminListingsRoute =
+  AuthenticatedMarketplaceAdminListingsRouteImport.update({
+    id: '/marketplace/admin/listings',
+    path: '/marketplace/admin/listings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceAdminOrdersRoute =
+  AuthenticatedMarketplaceAdminOrdersRouteImport.update({
+    id: '/marketplace/admin/orders',
+    path: '/marketplace/admin/orders',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceAdminSettingsRoute =
+  AuthenticatedMarketplaceAdminSettingsRouteImport.update({
+    id: '/marketplace/admin/settings',
+    path: '/marketplace/admin/settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceMyChannelsRoute =
+  AuthenticatedMarketplaceMyChannelsRouteImport.update({
+    id: '/marketplace/my/channels',
+    path: '/marketplace/my/channels',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceMyLedgerRoute =
+  AuthenticatedMarketplaceMyLedgerRouteImport.update({
+    id: '/marketplace/my/ledger',
+    path: '/marketplace/my/ledger',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceMyListingsRoute =
+  AuthenticatedMarketplaceMyListingsRouteImport.update({
+    id: '/marketplace/my/listings',
+    path: '/marketplace/my/listings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceMyOrdersRoute =
+  AuthenticatedMarketplaceMyOrdersRouteImport.update({
+    id: '/marketplace/my/orders',
+    path: '/marketplace/my/orders',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSystemSettingsAuthIndexRoute =
   AuthenticatedSystemSettingsAuthIndexRouteImport.update({
     id: '/auth/',
@@ -442,6 +503,7 @@ export interface FileRoutesByFullPath {
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
   '/about/': typeof AboutIndexRoute
+  '/marketplace/': typeof MarketplaceIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
@@ -452,6 +514,7 @@ export interface FileRoutesByFullPath {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/marketplace/listings/$id': typeof MarketplaceListingsIdRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/keys/': typeof AuthenticatedKeysIndexRoute
@@ -468,6 +531,13 @@ export interface FileRoutesByFullPath {
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
+  '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
+  '/marketplace/admin/settings': typeof AuthenticatedMarketplaceAdminSettingsRoute
+  '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
+  '/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
+  '/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
+  '/marketplace/my/orders': typeof AuthenticatedMarketplaceMyOrdersRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -504,6 +574,7 @@ export interface FileRoutesByTo {
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
   '/about': typeof AboutIndexRoute
+  '/marketplace': typeof MarketplaceIndexRoute
   '/pricing': typeof PricingIndexRoute
   '/rankings': typeof RankingsIndexRoute
   '/setup': typeof SetupIndexRoute
@@ -514,6 +585,7 @@ export interface FileRoutesByTo {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/marketplace/listings/$id': typeof MarketplaceListingsIdRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/keys': typeof AuthenticatedKeysIndexRoute
@@ -530,6 +602,13 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersIndexRoute
   '/wallet': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId': typeof PricingModelIdIndexRoute
+  '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
+  '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
+  '/marketplace/admin/settings': typeof AuthenticatedMarketplaceAdminSettingsRoute
+  '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
+  '/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
+  '/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
+  '/marketplace/my/orders': typeof AuthenticatedMarketplaceMyOrdersRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -570,6 +649,7 @@ export interface FileRoutesById {
   '/_authenticated/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
   '/about/': typeof AboutIndexRoute
+  '/marketplace/': typeof MarketplaceIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
@@ -580,6 +660,7 @@ export interface FileRoutesById {
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/marketplace/listings/$id': typeof MarketplaceListingsIdRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
@@ -596,6 +677,13 @@ export interface FileRoutesById {
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/_authenticated/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
+  '/_authenticated/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
+  '/_authenticated/marketplace/admin/settings': typeof AuthenticatedMarketplaceAdminSettingsRoute
+  '/_authenticated/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
+  '/_authenticated/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
+  '/_authenticated/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
+  '/_authenticated/marketplace/my/orders': typeof AuthenticatedMarketplaceMyOrdersRoute
   '/_authenticated/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/_authenticated/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/_authenticated/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -635,6 +723,7 @@ export interface FileRouteTypes {
     | '/chat2link'
     | '/oauth/$provider'
     | '/about/'
+    | '/marketplace/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
@@ -645,6 +734,7 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/marketplace/listings/$id'
     | '/channels/'
     | '/dashboard/'
     | '/keys/'
@@ -661,6 +751,13 @@ export interface FileRouteTypes {
     | '/users/'
     | '/wallet/'
     | '/pricing/$modelId/'
+    | '/marketplace/admin/listings'
+    | '/marketplace/admin/orders'
+    | '/marketplace/admin/settings'
+    | '/marketplace/my/channels'
+    | '/marketplace/my/ledger'
+    | '/marketplace/my/listings'
+    | '/marketplace/my/orders'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -697,6 +794,7 @@ export interface FileRouteTypes {
     | '/chat2link'
     | '/oauth/$provider'
     | '/about'
+    | '/marketplace'
     | '/pricing'
     | '/rankings'
     | '/setup'
@@ -707,6 +805,7 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/marketplace/listings/$id'
     | '/channels'
     | '/dashboard'
     | '/keys'
@@ -723,6 +822,13 @@ export interface FileRouteTypes {
     | '/users'
     | '/wallet'
     | '/pricing/$modelId'
+    | '/marketplace/admin/listings'
+    | '/marketplace/admin/orders'
+    | '/marketplace/admin/settings'
+    | '/marketplace/my/channels'
+    | '/marketplace/my/ledger'
+    | '/marketplace/my/listings'
+    | '/marketplace/my/orders'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -762,6 +868,7 @@ export interface FileRouteTypes {
     | '/_authenticated/chat2link'
     | '/oauth/$provider'
     | '/about/'
+    | '/marketplace/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
@@ -772,6 +879,7 @@ export interface FileRouteTypes {
     | '/_authenticated/models/$section'
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/usage-logs/audit'
+    | '/marketplace/listings/$id'
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/keys/'
@@ -788,6 +896,13 @@ export interface FileRouteTypes {
     | '/_authenticated/users/'
     | '/_authenticated/wallet/'
     | '/pricing/$modelId/'
+    | '/_authenticated/marketplace/admin/listings'
+    | '/_authenticated/marketplace/admin/orders'
+    | '/_authenticated/marketplace/admin/settings'
+    | '/_authenticated/marketplace/my/channels'
+    | '/_authenticated/marketplace/my/ledger'
+    | '/_authenticated/marketplace/my/listings'
+    | '/_authenticated/marketplace/my/orders'
     | '/_authenticated/system-settings/auth/$section'
     | '/_authenticated/system-settings/billing/$section'
     | '/_authenticated/system-settings/content/$section'
@@ -819,9 +934,11 @@ export interface RootRouteChildren {
   errors503Route: typeof errors503Route
   OauthProviderRoute: typeof OauthProviderRoute
   AboutIndexRoute: typeof AboutIndexRoute
+  MarketplaceIndexRoute: typeof MarketplaceIndexRoute
   PricingIndexRoute: typeof PricingIndexRoute
   RankingsIndexRoute: typeof RankingsIndexRoute
   SetupIndexRoute: typeof SetupIndexRoute
+  MarketplaceListingsIdRoute: typeof MarketplaceListingsIdRoute
   PricingModelIdIndexRoute: typeof PricingModelIdIndexRoute
 }
 
@@ -965,6 +1082,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about/'
       preLoaderRoute: typeof AboutIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketplace/': {
+      id: '/marketplace/'
+      path: '/marketplace'
+      fullPath: '/marketplace/'
+      preLoaderRoute: typeof MarketplaceIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/$provider': {
@@ -1149,12 +1273,68 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/marketplace/listings/$id': {
+      id: '/marketplace/listings/$id'
+      path: '/marketplace/listings/$id'
+      fullPath: '/marketplace/listings/$id'
+      preLoaderRoute: typeof MarketplaceListingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pricing/$modelId/': {
       id: '/pricing/$modelId/'
       path: '/pricing/$modelId'
       fullPath: '/pricing/$modelId/'
       preLoaderRoute: typeof PricingModelIdIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/marketplace/admin/listings': {
+      id: '/_authenticated/marketplace/admin/listings'
+      path: '/marketplace/admin/listings'
+      fullPath: '/marketplace/admin/listings'
+      preLoaderRoute: typeof AuthenticatedMarketplaceAdminListingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace/admin/orders': {
+      id: '/_authenticated/marketplace/admin/orders'
+      path: '/marketplace/admin/orders'
+      fullPath: '/marketplace/admin/orders'
+      preLoaderRoute: typeof AuthenticatedMarketplaceAdminOrdersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace/admin/settings': {
+      id: '/_authenticated/marketplace/admin/settings'
+      path: '/marketplace/admin/settings'
+      fullPath: '/marketplace/admin/settings'
+      preLoaderRoute: typeof AuthenticatedMarketplaceAdminSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace/my/channels': {
+      id: '/_authenticated/marketplace/my/channels'
+      path: '/marketplace/my/channels'
+      fullPath: '/marketplace/my/channels'
+      preLoaderRoute: typeof AuthenticatedMarketplaceMyChannelsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace/my/ledger': {
+      id: '/_authenticated/marketplace/my/ledger'
+      path: '/marketplace/my/ledger'
+      fullPath: '/marketplace/my/ledger'
+      preLoaderRoute: typeof AuthenticatedMarketplaceMyLedgerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace/my/listings': {
+      id: '/_authenticated/marketplace/my/listings'
+      path: '/marketplace/my/listings'
+      fullPath: '/marketplace/my/listings'
+      preLoaderRoute: typeof AuthenticatedMarketplaceMyListingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace/my/orders': {
+      id: '/_authenticated/marketplace/my/orders'
+      path: '/marketplace/my/orders'
+      fullPath: '/marketplace/my/orders'
+      preLoaderRoute: typeof AuthenticatedMarketplaceMyOrdersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/system-settings/auth/': {
       id: '/_authenticated/system-settings/auth/'
@@ -1383,6 +1563,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsageLogsIndexRoute: typeof AuthenticatedUsageLogsIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedWalletIndexRoute: typeof AuthenticatedWalletIndexRoute
+  AuthenticatedMarketplaceAdminListingsRoute: typeof AuthenticatedMarketplaceAdminListingsRoute
+  AuthenticatedMarketplaceAdminOrdersRoute: typeof AuthenticatedMarketplaceAdminOrdersRoute
+  AuthenticatedMarketplaceAdminSettingsRoute: typeof AuthenticatedMarketplaceAdminSettingsRoute
+  AuthenticatedMarketplaceMyChannelsRoute: typeof AuthenticatedMarketplaceMyChannelsRoute
+  AuthenticatedMarketplaceMyLedgerRoute: typeof AuthenticatedMarketplaceMyLedgerRoute
+  AuthenticatedMarketplaceMyListingsRoute: typeof AuthenticatedMarketplaceMyListingsRoute
+  AuthenticatedMarketplaceMyOrdersRoute: typeof AuthenticatedMarketplaceMyOrdersRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1410,6 +1597,18 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageLogsIndexRoute: AuthenticatedUsageLogsIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedWalletIndexRoute: AuthenticatedWalletIndexRoute,
+  AuthenticatedMarketplaceAdminListingsRoute:
+    AuthenticatedMarketplaceAdminListingsRoute,
+  AuthenticatedMarketplaceAdminOrdersRoute:
+    AuthenticatedMarketplaceAdminOrdersRoute,
+  AuthenticatedMarketplaceAdminSettingsRoute:
+    AuthenticatedMarketplaceAdminSettingsRoute,
+  AuthenticatedMarketplaceMyChannelsRoute:
+    AuthenticatedMarketplaceMyChannelsRoute,
+  AuthenticatedMarketplaceMyLedgerRoute: AuthenticatedMarketplaceMyLedgerRoute,
+  AuthenticatedMarketplaceMyListingsRoute:
+    AuthenticatedMarketplaceMyListingsRoute,
+  AuthenticatedMarketplaceMyOrdersRoute: AuthenticatedMarketplaceMyOrdersRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1428,9 +1627,11 @@ const rootRouteChildren: RootRouteChildren = {
   errors503Route: errors503Route,
   OauthProviderRoute: OauthProviderRoute,
   AboutIndexRoute: AboutIndexRoute,
+  MarketplaceIndexRoute: MarketplaceIndexRoute,
   PricingIndexRoute: PricingIndexRoute,
   RankingsIndexRoute: RankingsIndexRoute,
   SetupIndexRoute: SetupIndexRoute,
+  MarketplaceListingsIdRoute: MarketplaceListingsIdRoute,
   PricingModelIdIndexRoute: PricingModelIdIndexRoute,
 }
 export const routeTree = rootRouteImport

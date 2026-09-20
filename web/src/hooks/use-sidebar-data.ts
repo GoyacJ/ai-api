@@ -32,6 +32,8 @@ import {
   ServerCog,
   Settings,
   ShieldCheck,
+  ShoppingBag,
+  Store,
   Ticket,
   User,
   Users,
@@ -40,6 +42,8 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import type { SidebarData } from '@/components/layout/types'
+import { isMarketplaceVisible } from '@/features/marketplace/lib/marketplace-status'
+import { useStatus } from '@/hooks/use-status'
 import { ROLE } from '@/lib/roles'
 
 /**
@@ -50,6 +54,12 @@ import { ROLE } from '@/lib/roles'
  */
 export function useSidebarData(): SidebarData {
   const { t } = useTranslation()
+  const { status } = useStatus()
+  // The marketplace is operator-gated: `/api/status` reports the switch, and an
+  // unreported switch stays visible so a stale status payload cannot blank it.
+  const showMarketplace = isMarketplaceVisible(
+    status as Record<string, unknown> | null
+  )
 
   return {
     navGroups: [
@@ -105,6 +115,15 @@ export function useSidebarData(): SidebarData {
             configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
             icon: ListTodo,
           },
+          ...(showMarketplace
+            ? [
+                {
+                  title: t('Token Market'),
+                  url: '/marketplace',
+                  icon: Store,
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -116,6 +135,30 @@ export function useSidebarData(): SidebarData {
             url: '/wallet',
             icon: Wallet,
           },
+          ...(showMarketplace
+            ? [
+                {
+                  title: t('My Orders'),
+                  url: '/marketplace/my/orders',
+                  icon: ShoppingBag,
+                },
+                {
+                  title: t('My Channels'),
+                  url: '/marketplace/my/channels',
+                  icon: PlugZap,
+                },
+                {
+                  title: t('My Listings'),
+                  url: '/marketplace/my/listings',
+                  icon: Store,
+                },
+                {
+                  title: t('Earnings'),
+                  url: '/marketplace/my/ledger',
+                  icon: Wallet,
+                },
+              ]
+            : []),
           {
             title: t('Profile'),
             url: '/profile',
@@ -157,6 +200,25 @@ export function useSidebarData(): SidebarData {
             url: '/subscriptions',
             icon: CreditCard,
           },
+          ...(showMarketplace
+            ? [
+                {
+                  title: t('Marketplace listings'),
+                  url: '/marketplace/admin/listings',
+                  icon: Store,
+                },
+                {
+                  title: t('Marketplace orders'),
+                  url: '/marketplace/admin/orders',
+                  icon: ShoppingBag,
+                },
+                {
+                  title: t('Marketplace settings'),
+                  url: '/marketplace/admin/settings',
+                  icon: Settings,
+                },
+              ]
+            : []),
           {
             title: t('System Info'),
             url: '/system-info',

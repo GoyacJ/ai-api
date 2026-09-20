@@ -122,6 +122,10 @@ export function SidebarModulesSection({
         title: t('Task logs'),
         description: t('Background job tracker for queued work.'),
       },
+      marketplace: {
+        title: t('Token Market'),
+        description: t('Browse and buy token packages from other operators.'),
+      },
     },
     personal: {
       topup: {
@@ -135,6 +139,10 @@ export function SidebarModulesSection({
       security: {
         title: t('Security & Access'),
         description: t('Manage your security settings and account access'),
+      },
+      marketplace: {
+        title: t('Token Market'),
+        description: t('Manage your orders, channels, listings and earnings.'),
       },
     },
     admin: {
@@ -161,6 +169,10 @@ export function SidebarModulesSection({
       subscription: {
         title: t('Subscription Management'),
         description: t('Manage subscription plans and pricing.'),
+      },
+      marketplace: {
+        title: t('Marketplace management'),
+        description: t('Review listings, force refunds and edit settings.'),
       },
     },
   }

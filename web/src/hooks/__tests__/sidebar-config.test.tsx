@@ -45,12 +45,20 @@ afterEach(() => {
   useAuthStore.getState().auth.reset()
 })
 
-function sidebarFor(admin?: object, user?: object, canConfigure = true) {
+function sidebarFor(
+  admin?: object,
+  user?: object,
+  canConfigure = true,
+  marketplaceEnabled = false
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['status'], {
     SidebarModulesAdmin: admin ? JSON.stringify(admin) : '',
+    // The shipped default is disabled, so the marketplace entries do not
+    // interfere with the sidebar_modules assertions below unless a test opts in.
+    marketplace_enabled: marketplaceEnabled,
   })
   useAuthStore.getState().auth.setUser({
     id: 1,
@@ -178,5 +186,54 @@ describe('audit log sidebar entry', () => {
       .map((item) => item.title)
     expect(titles).not.toContain('Usage Logs')
     expect(titles).toContain('Audit Logs')
+  })
+})
+
+describe('marketplace sidebar entries', () => {
+  it('stays hidden while the operator switch reports the marketplace disabled', () => {
+    const { result } = sidebarFor(undefined, undefined, true, false)
+    const titles = result.current
+      .flatMap((group) => group.items)
+      .map((item) => item.title)
+    expect(titles).not.toContain('Token Market')
+    expect(titles).not.toContain('My Orders')
+    expect(titles).not.toContain('My Channels')
+    expect(titles).not.toContain('My Listings')
+    expect(titles).not.toContain('Earnings')
+    expect(titles).not.toContain('Marketplace listings')
+  })
+
+  it('shows the buyer and seller entries once the operator switch is on', () => {
+    const { result } = sidebarFor(undefined, undefined, true, true)
+    const personal =
+      result.current.find((group) => group.id === 'personal')?.items ?? []
+    expect(personal.map((item) => item.title)).toEqual([
+      'Wallet',
+      'My Orders',
+      'My Channels',
+      'My Listings',
+      'Earnings',
+      'Profile',
+      'Security & Access',
+    ])
+    expect(
+      result.current
+        .flatMap((group) => group.items)
+        .some((item) => item.title === 'Token Market')
+    ).toBe(true)
+  })
+
+  it('honours the sidebar_modules toggle for the marketplace entries', () => {
+    const { result } = sidebarFor(
+      { personal: { enabled: true, marketplace: false } },
+      undefined,
+      true,
+      true
+    )
+    const titles = result.current
+      .flatMap((group) => group.items)
+      .map((item) => item.title)
+    expect(titles).not.toContain('My Orders')
+    expect(titles).toContain('Profile')
   })
 })

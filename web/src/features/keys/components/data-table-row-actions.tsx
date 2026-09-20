@@ -28,6 +28,7 @@ import {
   Link,
   Loader2,
 } from 'lucide-react'
+import { Link as RouterLink } from '@tanstack/react-router'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -170,6 +171,59 @@ export function DataTableRowActions<TData>({
     statusIcon = <Loader2 className='size-4 animate-spin' />
   } else if (isEnabled) {
     statusIcon = <PowerOff className='size-4' />
+  }
+
+  // The marketplace owns the token's quota, group, expiry and model limits, and
+  // the API refuses to delete it. Hide everything except the enable/disable
+  // switch, which the API still honours for marketplace tokens (D4).
+  if (apiKey.marketplace_token) {
+    return (
+      <div className='-ml-1.5 flex items-center gap-1'>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                onClick={handleToggleStatus}
+                disabled={isTogglingStatus}
+                aria-label={toggleLabel}
+                className={
+                  isEnabled
+                    ? 'text-destructive hover:text-destructive'
+                    : 'text-success hover:text-success'
+                }
+              />
+            }
+          >
+            {statusIcon}
+          </TooltipTrigger>
+          <TooltipContent>{toggleLabel}</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-label={t('Managed by the marketplace order')}
+                nativeButton={false}
+                render={
+                  <RouterLink
+                    to='/marketplace/my/orders'
+                    search={{ order: apiKey.marketplace_order_id ?? undefined }}
+                  />
+                }
+              />
+            }
+          >
+            <ExternalLink />
+          </TooltipTrigger>
+          <TooltipContent>{t('View the related order')}</TooltipContent>
+        </Tooltip>
+      </div>
+    )
   }
 
   return (
