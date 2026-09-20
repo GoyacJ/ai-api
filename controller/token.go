@@ -428,7 +428,12 @@ func UpdateToken(c *gin.Context) {
 	// 市场 Token 由系统创建并绑定订单，买家只能改名与启停（D4）。
 	if cleanToken.MarketplaceOrderId != 0 && statusOnly == "" {
 		cleanToken.Name = token.Name
-		cleanToken.Status = token.Status
+		// 0 不是合法的 Token 状态（合法值为 1..4），因此视为「本次请求未提供」：
+		// 保留原状态。否则一个只改名字的局部更新会把 Token 置为 0 并让买家
+		// 立刻失去自己的市场令牌。
+		if token.Status != 0 {
+			cleanToken.Status = token.Status
+		}
 		if err := cleanToken.Update(); err != nil {
 			common.ApiError(c, err)
 			return

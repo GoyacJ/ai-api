@@ -307,3 +307,42 @@ func TestMarketplacePublicEndpointsHideNonActiveListings(t *testing.T) {
 		assert.NotContains(t, body, leaked, "the public listing must not expose %q", leaked)
 	}
 }
+
+// TestMarketplaceTokenRenameKeepsStatus guards a regression found by the
+// end-to-end harness: a marketplace-token update that omits `status` must not
+// write the zero value, which would disable the buyer's own token.
+func TestMarketplaceTokenRenameKeepsStatus(t *testing.T) {
+	buyer, listing := setupMarketplaceBuyerTest(t, 1000)
+
+	ctx, recorder := marketplaceRequestContext(http.MethodPost, "/api/user/marketplace/orders",
+		fmt.Sprintf(`{"listing_id":%d,"package_id":"p1"}`, listing.Id), buyer.Id)
+	PurchaseMarketplaceOrder(ctx)
+	success, message := decodeMarketplaceResponse(t, recorder)
+	require.True(t, success, message)
+
+	var order model.MarketplaceOrder
+	require.NoError(t, model.DB.Where("buyer_id = ?", buyer.Id).First(&order).Error)
+
+	// A rename-only request omits status entirely.
+	ctx, recorder = marketplaceRequestContext(http.MethodPut, "/api/token/",
+		fmt.Sprintf(`{"id":%d,"name":"renamed only"}`, order.TokenId), buyer.Id)
+	UpdateToken(ctx)
+	success, message = decodeMarketplaceResponse(t, recorder)
+	require.True(t, success, message)
+
+	updated, err := model.GetTokenById(order.TokenId)
+	require.NoError(t, err)
+	assert.Equal(t, "renamed only", updated.Name)
+	assert.Equal(t, common.TokenStatusEnabled, updated.Status,
+		"a rename-only update must not clear the token status")
+
+	// An explicit disable is still honoured.
+	ctx, recorder = marketplaceRequestContext(http.MethodPut, "/api/token/",
+		fmt.Sprintf(`{"id":%d,"name":"renamed only","status":%d}`, order.TokenId, common.TokenStatusDisabled), buyer.Id)
+	UpdateToken(ctx)
+	success, message = decodeMarketplaceResponse(t, recorder)
+	require.True(t, success, message)
+	updated, err = model.GetTokenById(order.TokenId)
+	require.NoError(t, err)
+	assert.Equal(t, common.TokenStatusDisabled, updated.Status, "an explicit status change is allowed")
+}

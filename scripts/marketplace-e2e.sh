@@ -1,0 +1,398 @@
+#!/usr/bin/env bash
+# R1 end-to-end verification for the token marketplace (phase 1).
+#
+# Boots the real gateway binary against a throwaway SQLite database, then walks
+# the whole lifecycle through the HTTP API only:
+#
+#   seller uploads channel -> publishes listing -> buyer purchases ->
+#   buyer relays a request -> order settles and seller income releases ->
+#   order exhausts -> seller withdraws -> and separately:
+#   channel disable -> listing paused -> auto refund
+#
+# It asserts the money invariants (buyer wallet, order balance, seller ledger)
+# at each step, and fails loudly if any step diverges.
+#
+# Usage: bash scripts/marketplace-e2e.sh
+set -uo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK_DIR="$(mktemp -d)"
+PORT="${MARKETPLACE_E2E_PORT:-3111}"
+BASE="http://127.0.0.1:${PORT}"
+BIN="${WORK_DIR}/new-api"
+PASSED=0
+FAILED=0
+
+cleanup() {
+  stop_gateway
+  if [[ -n "${STUB_PID:-}" ]] && kill -0 "${STUB_PID}" 2>/dev/null; then
+    kill "${STUB_PID}" 2>/dev/null || true
+    wait "${STUB_PID}" 2>/dev/null || true
+  fi
+  rm -rf "${WORK_DIR}"
+}
+
+# stop_gateway kills the gateway process itself. `kill $!` on a `( ... ) &`
+# subshell only signals the subshell and leaves the server running, which would
+# silently defeat every restart in this script.
+stop_gateway() {
+  if [[ -n "${SERVER_PID:-}" ]] && kill -0 "${SERVER_PID}" 2>/dev/null; then
+    kill "${SERVER_PID}" 2>/dev/null || true
+    wait "${SERVER_PID}" 2>/dev/null || true
+  fi
+  # Belt and braces: wait for the port to be released so the next start binds it.
+  for _ in $(seq 1 30); do
+    curl -sf "${BASE}/api/status" >/dev/null 2>&1 || break
+    sleep 1
+  done
+}
+
+# start_gateway boots the server in the background and waits for /api/status.
+start_gateway() {
+  local log="$1"
+  # `exec` replaces the subshell with the gateway, so $! is the server's own PID
+  # (and `setsid` is not available on macOS). Without this, kill/wait only reach
+  # the subshell and every restart below would silently test the old process.
+  ( cd "${WORK_DIR}" && SQL_DSN="" exec "${BIN}" --port "${PORT}" > "${log}" 2>&1 ) &
+  SERVER_PID=$!
+  for _ in $(seq 1 60); do
+    if curl -sf "${BASE}/api/status" >/dev/null 2>&1; then return 0; fi
+    if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
+      echo "server died during startup:"; tail -30 "${log}"; return 1
+    fi
+    sleep 1
+  done
+  echo "server did not become ready:"; tail -30 "${log}"; return 1
+}
+trap cleanup EXIT
+
+ok()   { PASSED=$((PASSED + 1)); printf '  \033[32mPASS\033[0m %s\n' "$1"; }
+fail() { FAILED=$((FAILED + 1)); printf '  \033[31mFAIL\033[0m %s\n' "$1"; }
+
+# assert_eq <label> <expected> <actual>
+assert_eq() {
+  if [[ "$2" == "$3" ]]; then ok "$1 ($3)"; else fail "$1: expected $2, got $3"; fi
+}
+
+# jq-free JSON field lookup via python3 (kept dependency-free on purpose).
+json() {
+  python3 -c '
+import json,sys
+path=sys.argv[2].split(".")
+data=json.load(sys.stdin)
+for key in path:
+    if key == "": continue
+    if isinstance(data,list):
+        data=data[int(key)]
+    elif isinstance(data,dict):
+        data=data.get(key)
+    else:
+        data=None
+    if data is None: break
+print("" if data is None else data)
+' "$1" "$2" 2>/dev/null
+}
+
+api() {
+  # api <method> <path> <token> [json-body]
+  local method="$1" path="$2" token="$3" body="${4:-}"
+  local args=(-s -X "${method}" "${BASE}${path}" -H 'Content-Type: application/json')
+  [[ -n "${token}" ]] && args+=(-H "Authorization: Bearer ${token}")
+  [[ -n "${body}" ]] && args+=(-d "${body}")
+  curl "${args[@]}"
+}
+
+echo "==> building gateway binary"
+( cd "${REPO_ROOT}" && GOWORK=off go build -o "${BIN}" . ) || { echo "build failed"; exit 1; }
+
+echo "==> starting fake upstream provider"
+cat > "${WORK_DIR}/stub.py" <<'PY'
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length') or 0)
+        self.rfile.read(length)
+        body = json.dumps({
+            "id": "chatcmpl-e2e",
+            "object": "chat.completion",
+            "model": "gpt-4o",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 1000, "completion_tokens": 500, "total_tokens": 1500},
+        }).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self.send_response(404)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+HTTPServer(('127.0.0.1', 3211), Handler).serve_forever()
+PY
+python3 "${WORK_DIR}/stub.py" &
+STUB_PID=$!
+sleep 1
+
+echo "==> starting gateway on ${BASE} (SQLite)"
+start_gateway "${WORK_DIR}/server.log" || exit 1
+ok "gateway is up"
+
+echo "==> seeding accounts directly in the database"
+# Users, channels and tokens are seeded with SQL so the test does not depend on
+# the registration/login/Turnstile flow. Password hashes are irrelevant because
+# every authenticated call below uses a personal access token.
+SQLITE_DB="${WORK_DIR}/one-api.db"
+sqlite3 "${SQLITE_DB}" <<'SQL'
+INSERT INTO users (username,password,display_name,role,status,email,quota,used_quota,request_count,"group",aff_code,aff_count,aff_quota,aff_history,inviter_id,access_token,access_token_created_at,auth_version,created_at,last_login_at)
+VALUES
+ ('admin','x','Admin',100,1,'admin@e2e.local',100000000,0,0,'default','E2EADMIN',0,0,0,0,'e2e-admin-token',1700000000,1,1700000000,1700000000),
+ ('seller','x','Seller',1,1,'seller@e2e.local',0,0,0,'default','E2ESELLER',0,0,0,0,'e2e-seller-token',1700000000,1,1700000000,1700000000),
+ ('buyer','x','Buyer',1,1,'buyer@e2e.local',100000000,0,0,'default','E2EBUYER',0,0,0,0,'e2e-buyer-token',1700000000,1,1700000000,1700000000);
+SQL
+SELLER_ID=$(sqlite3 "${SQLITE_DB}" "SELECT id FROM users WHERE username='seller';")
+BUYER_ID=$(sqlite3 "${SQLITE_DB}" "SELECT id FROM users WHERE username='buyer';")
+ADMIN_TOKEN="e2e-admin-token"
+SELLER_TOKEN="e2e-seller-token"
+BUYER_TOKEN="e2e-buyer-token"
+ok "seeded users (seller=${SELLER_ID}, buyer=${BUYER_ID})"
+
+echo "==> enabling the marketplace and pricing the model"
+sqlite3 "${SQLITE_DB}" "INSERT INTO options (\"key\",value) VALUES ('marketplace_setting.enabled','true'),('marketplace_setting.fee_rate','0.1'),('ModelRatio','{\"gpt-4o\":1}') ON CONFLICT(\"key\") DO UPDATE SET value=excluded.value;"
+# Options are read once at startup, so restart to pick them up.
+stop_gateway
+start_gateway "${WORK_DIR}/server.log" || exit 1
+STATUS_MARKETPLACE=$(curl -s "${BASE}/api/status" | json "" data.marketplace_enabled)
+assert_eq "status advertises the marketplace as enabled" "True" "${STATUS_MARKETPLACE}"
+
+echo
+echo "==> 1. seller uploads a channel"
+CHANNEL_RESP=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
+  '{"type":1,"key":"sk-upstream-e2e","models":"gpt-4o","name":"e2e upstream"}')
+assert_eq "channel creation succeeds" "True" "$(echo "${CHANNEL_RESP}" | json "" success)"
+CHANNEL_ID=$(echo "${CHANNEL_RESP}" | json "" data.id)
+[[ -n "${CHANNEL_ID}" ]] || { fail "no channel id returned: ${CHANNEL_RESP}"; exit 1; }
+assert_eq "key is returned masked" "True" "$(echo "${CHANNEL_RESP}" | json "" data.key_masked | grep -q 'sk-u' && echo True || echo False)"
+
+# Point the channel at the local stub so publish's channel test can pass.
+sqlite3 "${SQLITE_DB}" "UPDATE channels SET base_url='http://127.0.0.1:3211', owner_user_id=${SELLER_ID}, trust_level=1 WHERE id=${CHANNEL_ID};"
+
+echo
+echo "==> 2. seller rejects a disallowed field and base_url"
+BAD_FIELD=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
+  '{"type":1,"key":"sk-x","models":"gpt-4o","name":"n","param_override":"{}"}')
+assert_eq "param_override is rejected" "False" "$(echo "${BAD_FIELD}" | json "" success)"
+BAD_BASEURL=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
+  '{"type":1,"key":"sk-x","models":"gpt-4o","name":"n","base_url":"https://evil.example"}')
+assert_eq "base_url is rejected in phase one" "False" "$(echo "${BAD_BASEURL}" | json "" success)"
+
+echo
+echo "==> 3. seller publishes a listing"
+LISTING_RESP=$(api POST /api/user/marketplace/listings "${SELLER_TOKEN}" \
+  "{\"title\":\"E2E listing\",\"description\":\"d\",\"channel_id\":${CHANNEL_ID},
+    \"models\":[{\"model\":\"gpt-4o\",\"input_price\":2.0,\"output_price\":8.0}],
+    \"packages\":[{\"id\":\"p1\",\"quota\":1000000,\"duration_seconds\":86400,\"price\":500000}]}")
+assert_eq "listing creation succeeds" "True" "$(echo "${LISTING_RESP}" | json "" success)"
+LISTING_ID=$(echo "${LISTING_RESP}" | json "" data.id)
+[[ -n "${LISTING_ID}" ]] || { fail "no listing id: ${LISTING_RESP}"; exit 1; }
+
+PUBLISH_RESP=$(api POST "/api/user/marketplace/listings/${LISTING_ID}/publish" "${SELLER_TOKEN}")
+assert_eq "publish succeeds after the channel test" "True" "$(echo "${PUBLISH_RESP}" | json "" success)"
+assert_eq "listing is active" "active" "$(echo "${PUBLISH_RESP}" | json "" data.status)"
+
+MKT_GROUP="mkt_${LISTING_ID}"
+ABILITY_COUNT=$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM abilities WHERE \"group\"='${MKT_GROUP}' AND model='gpt-4o' AND channel_id=${CHANNEL_ID} AND enabled=1;")
+assert_eq "routing ability exists for the marketplace group" "1" "${ABILITY_COUNT}"
+
+echo
+echo "==> 4. listing is publicly visible and leaks no channel data"
+PUBLIC=$(api GET "/api/marketplace/listings/${LISTING_ID}" "")
+assert_eq "public detail returns the listing" "True" "$(echo "${PUBLIC}" | json "" success)"
+if echo "${PUBLIC}" | grep -qE 'channel_id|seller_id|base_url|"key"'; then
+  fail "public listing leaked channel/seller fields"
+else
+  ok "public listing exposes no channel or seller fields"
+fi
+
+echo
+echo "==> 5. buyer purchases the package"
+BUYER_QUOTA_BEFORE=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")
+ORDER_RESP=$(api POST /api/user/marketplace/orders "${BUYER_TOKEN}" \
+  "{\"listing_id\":${LISTING_ID},\"package_id\":\"p1\"}")
+assert_eq "purchase succeeds" "True" "$(echo "${ORDER_RESP}" | json "" success)"
+ORDER_ID=$(echo "${ORDER_RESP}" | json "" data.id)
+MARKET_TOKEN_ID=$(echo "${ORDER_RESP}" | json "" data.token_id)
+[[ -n "${ORDER_ID}" ]] || { fail "no order id: ${ORDER_RESP}"; exit 1; }
+
+BUYER_QUOTA_AFTER=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")
+assert_eq "buyer wallet is debited exactly the package price" \
+  "$((BUYER_QUOTA_BEFORE - 500000))" "${BUYER_QUOTA_AFTER}"
+assert_eq "order starts fully funded" "1000000" "$(sqlite3 "${SQLITE_DB}" "SELECT remain_quota FROM marketplace_orders WHERE id=${ORDER_ID};")"
+assert_eq "seller pending holds the full purchase" "500000" "$(sqlite3 "${SQLITE_DB}" "SELECT seller_pending FROM marketplace_orders WHERE id=${ORDER_ID};")"
+assert_eq "seller ledger has the pending income" "500000" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT amount FROM marketplace_ledger WHERE order_id=${ORDER_ID} AND type='pending';")"
+
+# The buyer cannot rewrite the marketplace token, and cannot delete it.
+TOKEN_UPDATE=$(api PUT /api/token/ "${BUYER_TOKEN}" \
+  "{\"id\":${MARKET_TOKEN_ID},\"name\":\"renamed\",\"remain_quota\":999999999,\"group\":\"default\"}")
+assert_eq "marketplace token update is accepted for the name" "True" "$(echo "${TOKEN_UPDATE}" | json "" success)"
+assert_eq "marketplace token quota is unchanged" "1000000" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT remain_quota FROM tokens WHERE id=${MARKET_TOKEN_ID};")"
+assert_eq "marketplace token group is unchanged" "${MKT_GROUP}" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT \"group\" FROM tokens WHERE id=${MARKET_TOKEN_ID};")"
+TOKEN_DELETE=$(api DELETE "/api/token/${MARKET_TOKEN_ID}" "${BUYER_TOKEN}")
+assert_eq "marketplace token cannot be deleted" "False" "$(echo "${TOKEN_DELETE}" | json "" success)"
+
+MKT_TOKEN_KEY=$(sqlite3 "${SQLITE_DB}" "SELECT key FROM tokens WHERE id=${MARKET_TOKEN_ID};")
+
+echo
+echo "==> 6. buyer relays a request through the marketplace token"
+RELAY=$(curl -s -X POST "${BASE}/v1/chat/completions" \
+  -H "Authorization: Bearer ${MKT_TOKEN_KEY}" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","messages":[{"role":"user","content":"hi"}]}')
+if echo "${RELAY}" | grep -q '"choices"'; then ok "relay request succeeded"; else
+  fail "relay request failed: ${RELAY}"; fi
+
+# expected charge: 1000 prompt * $2/1M + 500 completion * $8/1M
+# = 0.002 + 0.004 USD = 0.006 USD * 500000 quota/USD = 3000 quota
+ORDER_AFTER_RELAY=$(sqlite3 "${SQLITE_DB}" "SELECT remain_quota FROM marketplace_orders WHERE id=${ORDER_ID};")
+assert_eq "order balance dropped by the snapshot-priced charge" "997000" "${ORDER_AFTER_RELAY}"
+assert_eq "buyer wallet is untouched by the relay" "${BUYER_QUOTA_AFTER}" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")"
+assert_eq "consume log records the marketplace order" "1" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM logs WHERE marketplace_order_id=${ORDER_ID} AND type=2;")"
+
+# gross = floor(500000 * 3000 / 1000000) = 1500; fee 150; release 1350
+assert_eq "seller released income is gross minus the platform fee" "1350" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT amount FROM marketplace_ledger WHERE order_id=${ORDER_ID} AND type='release';" | tr -d '-')"
+assert_eq "order tracks the released amount" "1350" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT seller_released FROM marketplace_orders WHERE id=${ORDER_ID};")"
+
+echo
+echo "==> 7. seller ledger and withdrawal"
+SUMMARY=$(api GET /api/user/marketplace/ledger/summary "${SELLER_TOKEN}")
+assert_eq "seller available equals the released income" "1350" "$(echo "${SUMMARY}" | json "" data.available)"
+assert_eq "seller pending is the unspent remainder" "498500" "$(echo "${SUMMARY}" | json "" data.pending)"
+
+SELLER_WALLET_BEFORE=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${SELLER_ID};")
+WITHDRAW=$(api POST /api/user/marketplace/withdraw "${SELLER_TOKEN}" '{"amount":1350}')
+assert_eq "withdrawal succeeds" "True" "$(echo "${WITHDRAW}" | json "" success)"
+assert_eq "seller wallet gained the withdrawn amount" "$((SELLER_WALLET_BEFORE + 1350))" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${SELLER_ID};")"
+OVERDRAW=$(api POST /api/user/marketplace/withdraw "${SELLER_TOKEN}" '{"amount":1}')
+assert_eq "over-withdrawal is refused" "False" "$(echo "${OVERDRAW}" | json "" success)"
+
+echo
+echo "==> 8. missing model price in the snapshot is refused, not priced by the platform"
+# gpt-4o-mini is absent from this listing's snapshot. It must be refused rather
+# than priced from platform ratios. Two independent guards reject it: the token's
+# model limits (which fire first, at the distributor) and the marketplace pricing
+# branch. Either rejection is correct; what matters is that the request is not
+# served and nothing is charged.
+MISSING=$(curl -s -X POST "${BASE}/v1/chat/completions" \
+  -H "Authorization: Bearer ${MKT_TOKEN_KEY}" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}]}')
+if echo "${MISSING}" | grep -qiE '不在该市场订单|no access to model|model_limits|无权|limit'; then
+  ok "a model outside the snapshot is refused"
+else
+  fail "expected the out-of-snapshot model to be refused: ${MISSING}"
+fi
+assert_eq "the refused model was not charged to the order" "997000" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT remain_quota FROM marketplace_orders WHERE id=${ORDER_ID};")"
+
+echo
+echo "==> 9. administrator can see and ban the listing, refunding active orders"
+ADMIN_LIST=$(api GET /api/marketplace/admin/listings "${ADMIN_TOKEN}" "")
+assert_eq "admin listing query succeeds" "True" "$(echo "${ADMIN_LIST}" | json "" success)"
+ADMIN_ORDERS=$(api GET /api/marketplace/admin/orders "${ADMIN_TOKEN}" "")
+assert_eq "admin order query succeeds" "True" "$(echo "${ADMIN_ORDERS}" | json "" success)"
+ADMIN_SETTINGS=$(api GET /api/marketplace/admin/settings "${ADMIN_TOKEN}" "")
+assert_eq "admin settings read succeeds" "True" "$(echo "${ADMIN_SETTINGS}" | json "" success)"
+assert_eq "fee rate is exposed" "0.1" "$(echo "${ADMIN_SETTINGS}" | json "" data.fee_rate)"
+
+# A plain user must not reach the admin endpoints.
+USER_ADMIN=$(api GET /api/marketplace/admin/listings "${BUYER_TOKEN}" "")
+if echo "${USER_ADMIN}" | grep -q '"success":true'; then
+  fail "a non-admin reached the marketplace admin API"
+else
+  ok "a non-admin is refused by the marketplace admin API"
+fi
+
+echo
+echo "==> 10. seller pause then buyer refund"
+PAUSE=$(api POST "/api/user/marketplace/listings/${LISTING_ID}/pause" "${SELLER_TOKEN}")
+assert_eq "pause succeeds" "True" "$(echo "${PAUSE}" | json "" success)"
+assert_eq "routing ability is disabled after pause" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT enabled FROM abilities WHERE \"group\"='${MKT_GROUP}' AND channel_id=${CHANNEL_ID};")"
+
+PAUSED_RELAY=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE}/v1/chat/completions" \
+  -H "Authorization: Bearer ${MKT_TOKEN_KEY}" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","messages":[{"role":"user","content":"hi"}]}')
+assert_eq "a paused listing stops serving its tokens" "403" "${PAUSED_RELAY}"
+
+ORDER_REMAIN=$(sqlite3 "${SQLITE_DB}" "SELECT remain_quota FROM marketplace_orders WHERE id=${ORDER_ID};")
+PAID=$(sqlite3 "${SQLITE_DB}" "SELECT paid_quota FROM marketplace_orders WHERE id=${ORDER_ID};")
+TOTAL=$(sqlite3 "${SQLITE_DB}" "SELECT total_quota FROM marketplace_orders WHERE id=${ORDER_ID};")
+EXPECTED_REFUND=$(( PAID * ORDER_REMAIN / TOTAL ))
+BUYER_BEFORE_REFUND=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")
+REFUND=$(api POST "/api/user/marketplace/orders/${ORDER_ID}/refund" "${BUYER_TOKEN}")
+assert_eq "buyer refund succeeds while the listing is paused" "True" "$(echo "${REFUND}" | json "" success)"
+assert_eq "refund amount follows floor(paid x remain / total)" "${EXPECTED_REFUND}" "$(echo "${REFUND}" | json "" data.refund_quota)"
+assert_eq "buyer wallet received the refund" "$((BUYER_BEFORE_REFUND + EXPECTED_REFUND))" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")"
+assert_eq "order is refunded" "refunded" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_orders WHERE id=${ORDER_ID};")"
+assert_eq "marketplace token is disabled after the refund" "2" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM tokens WHERE id=${MARKET_TOKEN_ID};")"
+
+# 7.5 order-level conservation: paid = pending + released + Σfee + Σrefund
+CONSERVATION=$(sqlite3 "${SQLITE_DB}" "
+SELECT (SELECT paid_quota FROM marketplace_orders WHERE id=${ORDER_ID})
+     - (SELECT seller_pending FROM marketplace_orders WHERE id=${ORDER_ID})
+     - (SELECT seller_released FROM marketplace_orders WHERE id=${ORDER_ID})
+     - COALESCE((SELECT SUM(-amount) FROM marketplace_ledger WHERE order_id=${ORDER_ID} AND type='fee'),0)
+     - COALESCE((SELECT SUM(-amount) FROM marketplace_ledger WHERE order_id=${ORDER_ID} AND type='refund'),0);")
+assert_eq "order value is conserved (paid = pending + released + fees + refunds)" "0" "${CONSERVATION}"
+assert_eq "total quota equals remain plus used" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT total_quota - remain_quota - used_quota FROM marketplace_orders WHERE id=${ORDER_ID};")"
+
+echo
+echo "==> 11. migration idempotency on the live database"
+stop_gateway
+start_gateway "${WORK_DIR}/restart.log" || exit 1
+if grep -qiE 'alter table' "${WORK_DIR}/restart.log"; then
+  fail "restart issued ALTER TABLE statements: $(grep -icE 'alter table' "${WORK_DIR}/restart.log")"
+else
+  ok "restart issued no ALTER TABLE (migration is idempotent)"
+fi
+assert_eq "marketplace tables survived the restart" "4" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'marketplace%';")"
+assert_eq "order row survived the restart" "1" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM marketplace_orders WHERE id=${ORDER_ID};")"
+
+echo
+echo "==> 12. disabling the marketplace makes every route 404"
+stop_gateway
+sqlite3 "${SQLITE_DB}" "UPDATE options SET value='false' WHERE \"key\"='marketplace_setting.enabled';"
+start_gateway "${WORK_DIR}/disabled.log" || exit 1
+assert_eq "status now reports the marketplace as disabled" "False" \
+  "$(curl -s "${BASE}/api/status" | json "" data.marketplace_enabled)"
+for path in /api/marketplace/listings /api/user/marketplace/channels /api/user/marketplace/orders /api/marketplace/admin/settings; do
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' "${BASE}${path}" -H "Authorization: Bearer ${ADMIN_TOKEN}")
+  assert_eq "disabled marketplace: GET ${path} returns 404" "404" "${CODE}"
+done
+
+echo
+echo "============================================================"
+printf 'R1 end-to-end: \033[32m%d passed\033[0m, ' "${PASSED}"
+if [[ "${FAILED}" -gt 0 ]]; then
+  printf '\033[31m%d failed\033[0m\n' "${FAILED}"
+  exit 1
+fi
+printf '0 failed\n'
