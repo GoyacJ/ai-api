@@ -396,24 +396,24 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `middleware.MarketplaceEnabled()`：关闭时 404
-- [ ] 渠道类型白名单常量与类型→官方 `base_url` 映射；初始允许：`ChannelTypeOpenAI`(1)、`ChannelTypeAnthropic`(14)、`ChannelTypeZhipu`(16)、`ChannelTypeAli`(17)、`ChannelTypeGemini`(24)、`ChannelTypeMoonshot`(25)、`ChannelTypeDeepSeek`(43)；官方地址取各 adaptor 的默认 `base_url`
-- [ ] `POST /channels`：字段白名单校验；写入 `OwnerUserId`、`TrustLevel=1`、`Group=""`（发布时再设）、`AutoBan=1`、`Status=禁用`；`Key` 明文入库与现有渠道一致
-- [ ] `PUT /channels/:id`、`DELETE /channels/:id`、`GET /channels`（打码）
-- [ ] `POST /channels/:id/test`：`UserCriticalRateLimit("marketplace-channel-test")`；对挂单模型逐个 `testChannel`
-- [ ] 挂单 CRUD：`draft` 状态可改一切；`active` 状态改价与套餐写入新版本，存量订单不受影响（订单持快照，天然满足）
-- [ ] `publish`：校验挂单数量上限 → 校验渠道属于卖家 → 对每个模型测试 → 设 `channels.group = mkt_<id>`、`status = 启用` → `AddAbilities` → `status = active` → 刷新渠道缓存
-- [ ] `pause`：禁用 abilities（不删渠道）→ `status = paused`、`paused_time = now` → 刷新缓存
-- [ ] `DELETE listing`：无 active 订单时允许；同时禁用渠道
-- [ ] 审计：publish / pause / delete
-- [ ] 卖家无法通过 `/api/channel/*` 管理员接口访问任何渠道（既有权限已保证，加回归测试）
+- [x] `middleware.MarketplaceEnabled()`：关闭时 404
+- [x] 渠道类型白名单常量与类型→官方 `base_url` 映射；初始允许：`ChannelTypeOpenAI`(1)、`ChannelTypeAnthropic`(14)、`ChannelTypeZhipu`(16)、`ChannelTypeAli`(17)、`ChannelTypeGemini`(24)、`ChannelTypeMoonshot`(25)、`ChannelTypeDeepSeek`(43)；官方地址取各 adaptor 的默认 `base_url`
+- [x] `POST /channels`：字段白名单校验；写入 `OwnerUserId`、`TrustLevel=1`、`Group=""`（发布时再设）、`AutoBan=1`、`Status=禁用`；`Key` 明文入库与现有渠道一致
+- [x] `PUT /channels/:id`、`DELETE /channels/:id`、`GET /channels`（打码）
+- [x] `POST /channels/:id/test`：`UserCriticalRateLimit("marketplace-channel-test")`；对挂单模型逐个 `testChannel`
+- [x] 挂单 CRUD：`draft` 状态可改一切；`active` 状态改价与套餐写入新版本，存量订单不受影响（订单持快照，天然满足）
+- [x] `publish`：校验挂单数量上限 → 校验渠道属于卖家 → 对每个模型测试 → 设 `channels.group = mkt_<id>`、`status = 启用` → `AddAbilities` → `status = active` → 刷新渠道缓存
+- [x] `pause`：禁用 abilities（不删渠道）→ `status = paused`、`paused_time = now` → 刷新缓存
+- [x] `DELETE listing`：无 active 订单时允许；同时禁用渠道
+- [x] 审计：publish / pause / delete
+- [x] 卖家无法通过 `/api/channel/*` 管理员接口访问任何渠道（既有权限已保证，加回归测试）
 
 测试（`controller/marketplace_seller_test.go`，单文件）：
 
-- [ ] 非白名单字段 400；`base_url` 出现 400
-- [ ] 跨用户访问渠道 / 挂单 404
-- [ ] 渠道测试失败时 publish 拒绝
-- [ ] publish 后 `abilities` 中存在 `(mkt_<id>, model, channel_id)`；pause 后 `enabled = false`
+- [x] 非白名单字段 400；`base_url` 出现 400
+- [x] 跨用户访问渠道 / 挂单 404
+- [x] 渠道测试失败时 publish 拒绝
+- [x] publish 后 `abilities` 中存在 `(mkt_<id>, model, channel_id)`；pause 后 `enabled = false`
 
 门禁：通用门禁。
 
@@ -753,7 +753,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 | 里程碑 | 状态 | 开始 | 完成 | 提交 | 验证记录 |
 |---|---|---|---|---|---|
 | M1 | 已完成 | 2026-09-20 | 2026-09-20 | ce329c832 | 通用门禁 + 数据库门禁全部通过（见下方 M1 记录） |
-| M2 | 未开始 | | | | |
+| M2 | 已完成 | 2026-09-20 | 2026-09-20 | bdd163879 | 通用门禁通过（见 14.1 M2 记录） |
 | M3 | 未开始 | | | | |
 | M4 | 未开始 | | | | |
 | M5 | 未开始 | | | | |
@@ -856,6 +856,47 @@ ClickHouse 日志库: 未运行（本机无 ClickHouse 实例）。代码已按
       账本守恒（pending+available+fee+refund == paid）、账本重建余额一致、
       套餐与模型 JSON 越界值拒绝，三方言全部通过
 未覆盖: ClickHouse 日志库未实测（见上）
+```
+
+### M2 卖家渠道与挂单（提交 bdd163879）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>                         结果: 输出为空
+命令: GOWORK=off go build ./...                   结果: 通过
+命令: GOWORK=off go vet ./...                     结果: 通过
+命令: make test                                   结果: 全部包 ok（含新增测试）
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配
+命令: rg -n 'default:true' <改动文件>             结果: 无匹配
+新增测试文件: controller/marketplace_seller_test.go、router/marketplace_router_test.go
+            （各 1 个，符合单文件规定；无跨层重复 fixture）
+测试断言: testify/require + testify/assert
+未覆盖: 无
+```
+
+测试覆盖的关键行为：
+
+```
+- 非白名单字段一律拒绝：base_url、auto_ban、param_override、header_override、
+  model_mapping、setting、status_code_mapping、以及不在白名单的渠道类型
+- 建渠道：OwnerUserId/TrustLevel=1 由服务端写入；AutoBan 强制 1；Status 禁用；
+  Group 置为不可路由占位 " mkt_pending"（避免落入平台 default 分组）；
+  BaseURL 由渠道类型映射（DeepSeek → https://api.deepseek.com）；D9 五个字段为空
+- 列表与创建响应均不含 Key 原文（断言响应体不含 "sk-secret"）
+- 跨用户访问渠道（update/delete/test）返回失败且原记录未被修改
+- 更新只接受 key/models/name：type、base_url、owner_user_id 均被拒绝
+- 渠道有关联挂单时不可删除；无挂单时可删除
+- 挂单：draft 创建并快照 fee_rate；渠道外模型拒绝；超过 max_package_quota 拒绝；
+  同一渠道只能一个挂单
+- 渠道测试失败时 publish 拒绝，且不留下 abilities 行
+- publish 后 abilities 存在 (mkt_<id>, model, channel_id) 且 enabled=true；
+  pause 后同一行 enabled=false、渠道禁用、挂单 paused 且 paused_time 非 0
+- 有 active 订单时挂单不可删除；订单结束后可删除并禁用渠道
+- 普通用户经 /api/channel/:id 管理员路由被拒（回归）
+- 路由层：MarketplaceEnabled=false 时 11 条市场路由全部 404；
+  开启且未认证时不返回 200（认证仍生效）
 ```
 
 ---
