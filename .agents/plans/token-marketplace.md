@@ -456,26 +456,26 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `RelayInfo` 加 `MarketplaceOrderId int`、`MarketplaceListingId int`、`MarketplaceSellerId int`；在 `SetupContextForToken` 之后由中间件填入 context，`GenRelayInfo` 读取
-- [ ] `ModelPriceHelper`：`info.MarketplaceOrderId != 0` 时进入 `modelPriceHelperMarketplace`；从订单快照取价；缺价返回错误，不回退平台价；按 7.1 构造 `PriceData`；预扣 tokens 沿用 `max(promptTokens, PreConsumedQuota) + MaxTokens`
-- [ ] 分层计费（`BillingModeTieredExpr`）对市场订单不生效：分支位置在 tiered 判断之前
-- [ ] `OrderFunding` 实现 `FundingSource`；`Source()` 返回 `"marketplace"`；`BillingSession` 在 `MarketplaceOrderId != 0` 时只用此来源，不回退钱包或订阅
-- [ ] `postConsumeQuotaWithResult`：`BillingSource == marketplace` 分支只调 `SettleMarketplaceOrderQuota`；Token 额度照常扣
-- [ ] 结算后回写：`text_quota.go` 现有 `UpdateChannelUsedQuota` 处之后调用 `service.SettleMarketplaceSeller(orderId, usedQuota)`；`task_billing.go` 对应三处同样处理
-- [ ] `SettleMarketplaceSeller`：按 7.3 计算 release 与 fee，写账本；`remain_quota = 0` 时订单置 `exhausted`，剩余 pending 一次释放，Token 禁用
-- [ ] 日志：`Log.MarketplaceOrderId` 写入；`other` 增加顶层键 `marketplace: {listing_id, order_id, seller_id, unit_input_price, unit_output_price}`，不放在 `admin_info` 下
-- [ ] 通知：`checkAndSendQuotaNotify` 对市场订单不发钱包通知；订单余额低于 10% 时给买家发一次通知（复用 `service/user_notify.go`）
-- [ ] 定时任务：`service/system_task.go` 注册 `marketplace_order_expire`，每 5 分钟扫描 `status = active and expired_time <= now`，置 `expired`，释放剩余 pending，禁用 Token
+- [x] `RelayInfo` 加 `MarketplaceOrderId int`、`MarketplaceListingId int`、`MarketplaceSellerId int`；在 `SetupContextForToken` 之后由中间件填入 context，`GenRelayInfo` 读取
+- [x] `ModelPriceHelper`：`info.MarketplaceOrderId != 0` 时进入 `modelPriceHelperMarketplace`；从订单快照取价；缺价返回错误，不回退平台价；按 7.1 构造 `PriceData`；预扣 tokens 沿用 `max(promptTokens, PreConsumedQuota) + MaxTokens`
+- [x] 分层计费（`BillingModeTieredExpr`）对市场订单不生效：分支位置在 tiered 判断之前
+- [x] `OrderFunding` 实现 `FundingSource`；`Source()` 返回 `"marketplace"`；`BillingSession` 在 `MarketplaceOrderId != 0` 时只用此来源，不回退钱包或订阅
+- [x] `postConsumeQuotaWithResult`：`BillingSource == marketplace` 分支只调 `SettleMarketplaceOrderQuota`；Token 额度照常扣
+- [x] 结算后回写：`text_quota.go` 现有 `UpdateChannelUsedQuota` 处之后调用 `service.SettleMarketplaceSeller(orderId, usedQuota)`；`task_billing.go` 对应三处同样处理
+- [x] `SettleMarketplaceSeller`：按 7.3 计算 release 与 fee，写账本；`remain_quota = 0` 时订单置 `exhausted`，剩余 pending 一次释放，Token 禁用
+- [x] 日志：`Log.MarketplaceOrderId` 写入；`other` 增加顶层键 `marketplace: {listing_id, order_id, seller_id, unit_input_price, unit_output_price}`，不放在 `admin_info` 下
+- [x] 通知：`checkAndSendQuotaNotify` 对市场订单不发钱包通知；订单余额低于 10% 时给买家发一次通知（复用 `service/user_notify.go`）
+- [x] 定时任务：`service/system_task.go` 注册 `marketplace_order_expire`，每 5 分钟扫描 `status = active and expired_time <= now`，置 `expired`，释放剩余 pending，禁用 Token
 
 测试（`relay/helper/price_marketplace_test.go`、扩展 `service/funding_source_test.go` 或新建 `service/marketplace_settle_test.go`，合计不超过两个新文件）：
 
-- [ ] 单价换算表：`(input, output, promptTokens, completionTokens) → quota` 精确值，含 `input = 0`、均为 0
-- [ ] 缓存 token 存在时不打折：`CachedTokens > 0` 的 usage 计费与无缓存一致
-- [ ] 快照缺模型价格返回错误
-- [ ] 超大 `max_tokens` 触发 clamp，`QuotaClamp` 非空，预扣失败为不足
-- [ ] `OrderFunding` 预扣 / 结算 / 退还三步后订单余额精确
-- [ ] 结算后 7.5 不变量成立；订单耗尽后 pending 为 0
-- [ ] 全链路：市场 Token 请求前后买家钱包余额不变
+- [x] 单价换算表：`(input, output, promptTokens, completionTokens) → quota` 精确值，含 `input = 0`、均为 0
+- [x] 缓存 token 存在时不打折：`CachedTokens > 0` 的 usage 计费与无缓存一致
+- [x] 快照缺模型价格返回错误
+- [x] 超大 `max_tokens` 触发 clamp，`QuotaClamp` 非空，预扣失败为不足
+- [x] `OrderFunding` 预扣 / 结算 / 退还三步后订单余额精确
+- [x] 结算后 7.5 不变量成立；订单耗尽后 pending 为 0
+- [x] 全链路：市场 Token 请求前后买家钱包余额不变
 
 门禁：通用门禁 + 计费门禁。
 
@@ -755,7 +755,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 | M1 | 已完成 | 2026-09-20 | 2026-09-20 | ce329c832 | 通用门禁 + 数据库门禁全部通过（见下方 M1 记录） |
 | M2 | 已完成 | 2026-09-20 | 2026-09-20 | bdd163879 | 通用门禁通过（见 14.1 M2 记录） |
 | M3 | 已完成 | 2026-09-20 | 2026-09-20 | 6baefe2ef | 通用门禁 + 认证安全门禁通过（见 14.1 M3 记录） |
-| M4 | 未开始 | | | | |
+| M4 | 已完成 | 2026-09-20 | 2026-09-20 | de065a76c | 通用门禁 + 计费门禁通过（见 14.1 M4 记录） |
 | M5 | 未开始 | | | | |
 | M6 | 未开始 | | | | |
 | R1 | 未开始 | | | | |
@@ -970,6 +970,117 @@ Cheat Sheet: Authentication Cheat Sheet（认证响应须通用化，防枚举�
      功能正确但存在额外查询；后续可加挂单状态缓存。
   2. ASVS 6.3.3（MFA）与 7.5.3（高敏感操作二次认证）由平台既有账号体系承担，
      本次变更未新增也未削弱；提现接口的 UserCriticalRateLimit 在 M5 落地。
+```
+
+### M4 计费接入（提交 de065a76c）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>                         结果: 输出为空
+命令: GOWORK=off go build ./...                   结果: 通过
+命令: GOWORK=off go vet ./...                     结果: 通过
+命令: make test                                   结果: 全部包 ok（含新增测试）
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配
+命令: rg -n 'default:true' <改动文件>              结果: 无匹配
+新增测试文件: relay/helper/price_marketplace_test.go、service/marketplace_settle_test.go
+            （各 1 个，符合方案规定的上限两个新文件）
+测试断言: testify/require + testify/assert
+未覆盖: 无
+```
+
+计费门禁：
+
+```
+命令: 会话内完整读取 .agents/rules/billing.md          结果: 已读（28 行全文）
+命令: rg -n '\bint\(' relay/helper/price_marketplace.go service/marketplace_settle.go
+      service/funding_source.go                       结果: 无匹配
+      逐条复核其余数值转换：改动中出现的 int64(...) 只用于
+        - decimal.NewFromInt(int64(max(tokens, 0)))：token 计数取非负后转 decimal
+          输入，不是 quota 结果转换；
+        - MarketplaceGrossForUsage / MarketplaceSplitGross 的输入（订单额度与
+          用量），输出侧一律经 common.WalletQuotaFromDecimalStrict。
+      所有 quota 结果转换均经 common/quota_math.go：
+        - 预扣与结算：common.QuotaFromDecimalChecked
+        - 卖家释放/手续费/退款：common.WalletQuotaFromDecimalStrict
+        - 资产回写：Marketing* 与 7.3/7.4 公式均由上述两者产出，无裸转换
+命令: clamp 处理
+      结果: marketplaceTextQuota 经 noteQuotaClamp 写入 relayInfo.QuotaClamp；
+            modelPriceHelperMarketplace 经 QuotaFromDecimalChecked 直接写
+            info.QuotaClamp；两者都在写消费日志前经 attachQuotaSaturation 落到
+            other.admin_info.quota_saturation（沿用既有调用链）
+命令: 缺价拒绝
+      结果: MarketplaceModelPriceFor 未命中即返回错误，不回退平台价；
+            由 TestMarketplaceModelPriceForTrimsNames 覆盖
+命令: 预扣 → 结算 → 退还全链路
+      结果: TestOrderFundingPreConsumeSettleRefund / 
+            TestOrderFundingRejectsInsufficientBalance /
+            TestOrderFundingSettleClampsOverspendAndReportsShortfall /
+            TestMarketplaceTextQuotaUsesSnapshotPrices 全部通过
+命令: 7.5 不变量
+      结果: assertMarketplaceOrderConservation 在每个结算与退款测试中校验
+            paid = pending + released + Σfee + Σrefund 且
+            total = remain + used，且 pending/released/remain 均非负
+命令: 买家钱包在市场请求前后不变
+      结果: TestMarketplaceTextQuotaUsesSnapshotPrices 断言购买后钱包余额
+            保持 5000 不变，只有订单余额与卖家账本变化
+命令: 未改动平台内置价格与 ratio_setting
+      结果: 未修改 setting/billing_setting/、setting/ratio_setting/、
+            model/pricing*.go、types/price_data.go
+```
+
+测试覆盖的关键行为：
+
+```
+单价换算表（QuotaPerUnit = 500000，$1/1M token = 0.5 quota/token）:
+  input 2.5 / output 10，prompt 1000 / completion 500 → 3750
+  input 2.0 / output 0  → 仅按输入计费
+  input 0   / output 10 → 仅按输出计费
+  均为 0 → 免费模型，计费 0
+  0 用量 → 0
+  亚分价格截断为 0
+缓存不打折:
+  CachedTokens / ImageTokens / AudioTokens 存在时计费与不存在时完全一致；
+  PriceData 的 cache/cacheCreation/cacheCreation5m/cacheCreation1h/image/audio/
+  audioCompletion 七个倍率均为 1，groupRatio 为 1
+超大估算触发 clamp:
+  1e18 量级输入经 QuotaFromDecimalChecked 饱和到 common.MaxQuota，clamp 非空，
+  且 quota 为正（未回绕为负）；对该值预扣必然返回余额不足
+订单余额守恒:
+  释放 600/1000 → pending 400、available 540（费 60）
+  耗尽 1000 → 订单 exhausted、pending 0、available 900、Token 禁用
+  负向冲回 → available 归零、pending 回到全额、released 归零；
+  超量冲回（-5000）不会让 released 变负也不会凭空增加 pending
+  5×250 分次结算后 released 900、pending 0，卖家总收入不超过实付
+并发幂等: 同一用量两次并发结算，收入只释放一次（released 900，不是 1800）
+订单过期: 到期任务关闭订单、结清剩余 pending、禁用 Token，重复执行不再处理
+任务型分层绕过: 携带 tiered_expr 快照的市场请求仍只按快照单价计费（3750）
+日志: marketplace 为顶层公开键，含 listing_id/order_id/seller_id/unit 价格；
+      非市场请求不写该键
+```
+
+三库矩阵（service/marketplace_settle_test.go 的 TestMarketplaceSettlementDatabaseMatrix）：
+
+```
+命令: TEST_MYSQL_DSN=... TEST_POSTGRES_DSN=... go test ./service/ -run TestMarketplace -count=1
+结果: sqlite / mysql 8.0.46 / postgres 16.15 三个方言子测试全部通过，
+      均验证订单置 exhausted、pending 归零、available 900、守恒关系成立
+未覆盖: 无
+```
+
+实现过程中测试发现并修复的两个真实缺陷（记录以备评审）：
+
+```
+1. 释放额基于事务外的订单快照计算，并发结算会各自用旧快照重复释放：
+   原实现 released 变成 1800、pending 变成 -1000。
+   修复：SettleMarketplaceSeller 全程在事务内持有订单行 FOR UPDATE 锁，
+   结清时再重新读取一次 pending，避免把本轮已释放的部分再释放一次。
+   回归测试：TestMarketplaceSettlementIsIdempotentUnderConcurrency。
+2. 对已关闭订单调用 TryConsumeMarketplaceOrderQuota 返回数据库错误而非
+   「额度不足」，会把正常耗尽/到期路径变成 500。
+   修复：状态非 active 时返回 (false, nil)，由计费层映射为额度不足。
+   回归测试：TestMarketplaceSettlementNeverReleasesMoreThanPaid。
 ```
 
 ---
