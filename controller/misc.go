@@ -129,6 +129,15 @@ func GetStatus(c *gin.Context) {
 		"checkin_enabled":             operation_setting.GetCheckinSetting().Enabled,
 		// 市场模块开关：前端据此决定是否显示市场入口与页面（D10）。
 		"marketplace_enabled": marketplace_setting.GetMarketplaceSetting().Enabled,
+		// 市场运营上限：卖家表单需要它们做前端校验，且都不是机密信息。
+		// 后端始终是权威校验方，这里只用于提前给出提示。
+		"marketplace_limits": gin.H{
+			"allowed_channel_types":        marketplace_setting.GetMarketplaceSetting().AllowedChannelTypes,
+			"max_listings_per_seller":      marketplace_setting.GetMarketplaceSetting().MaxListingsPerSeller,
+			"max_package_quota":            marketplace_setting.GetMarketplaceSetting().MaxPackageQuota,
+			"max_package_duration_seconds": marketplace_setting.GetMarketplaceSetting().MaxPackageDurationSeconds,
+			"fee_rate":                     marketplace_setting.GetMarketplaceSetting().FeeRate,
+		},
 	}
 
 	// 根据启用状态注入可选内容

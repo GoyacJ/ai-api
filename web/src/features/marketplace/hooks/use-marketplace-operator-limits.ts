@@ -20,60 +20,38 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
 import { getChannelTypeConfig } from '@/features/channels/lib/channel-type-config'
-import { ROLE } from '@/lib/roles'
-import { requireServerSuccess } from '@/lib/server-error-message'
-import { useAuthStore } from '@/stores/auth-store'
+import { statusQueryOptions } from '@/lib/status-query'
 
-import { getAdminSettings } from '../api'
 import { DEFAULT_MARKETPLACE_CHANNEL_TYPES } from '../constants'
-import { marketplaceQueryKeys } from '../query-keys'
+import { resolveMarketplaceStatusLimits } from '../lib/marketplace-status'
 
 export interface MarketplaceOperatorLimits {
+  /** 0 means "no configured bound" and disables the client-side maximum. */
   maxQuota: number
   maxDurationSeconds: number
   allowedChannelTypes: number[]
 }
 
-const DEFAULT_LIMITS: MarketplaceOperatorLimits = {
-  maxQuota: 0,
-  maxDurationSeconds: 0,
-  allowedChannelTypes: DEFAULT_MARKETPLACE_CHANNEL_TYPES,
-}
-
 /**
  * Operator limits used to bound the seller forms.
  *
- * The only endpoint that exposes them is admin-only, so a non-admin falls back
- * to "no configured bound"; the server still enforces the real values and its
- * rejection message is shown verbatim.
+ * `/api/status` publishes these non-secret bounds, so every seller sees the
+ * real values rather than a hardcoded default. They are only a UX pre-check:
+ * the server re-validates and its rejection message is shown verbatim.
  */
 export function useMarketplaceOperatorLimits(): {
   limits: MarketplaceOperatorLimits
   isLoading: boolean
 } {
-  const role = useAuthStore((state) => state.auth.user?.role ?? ROLE.GUEST)
-  const isAdmin = role >= ROLE.ADMIN
+  const query = useQuery(statusQueryOptions)
+  const parsed = resolveMarketplaceStatusLimits(query.data)
 
-  const query = useQuery({
-    queryKey: marketplaceQueryKeys.adminSettings(),
-    queryFn: async () => requireServerSuccess(await getAdminSettings()),
-    enabled: isAdmin,
-    meta: { errorToast: false },
-    retry: false,
-  })
-
-  if (!isAdmin) return { limits: DEFAULT_LIMITS, isLoading: false }
-  if (!query.data?.data) return { limits: DEFAULT_LIMITS, isLoading: query.isLoading }
-
-  const settings = query.data.data
   return {
     limits: {
-      maxQuota: settings.max_package_quota,
-      maxDurationSeconds: settings.max_package_duration_seconds,
+      maxQuota: parsed.maxPackageQuota ?? 0,
+      maxDurationSeconds: parsed.maxPackageDurationSeconds ?? 0,
       allowedChannelTypes:
-        settings.allowed_channel_types.length > 0
-          ? settings.allowed_channel_types
-          : DEFAULT_MARKETPLACE_CHANNEL_TYPES,
+        parsed.allowedChannelTypes ?? DEFAULT_MARKETPLACE_CHANNEL_TYPES,
     },
     isLoading: query.isLoading,
   }

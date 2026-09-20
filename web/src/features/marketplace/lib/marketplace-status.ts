@@ -32,6 +32,9 @@ import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
  */
 export const MARKETPLACE_ENABLED_STATUS_KEY = 'marketplace_enabled'
 
+/** `/api/status` also publishes the non-secret operator bounds for seller forms. */
+export const MARKETPLACE_LIMITS_STATUS_KEY = 'marketplace_limits'
+
 export type MarketplaceGate = 'enabled' | 'disabled' | 'unknown'
 
 export function resolveMarketplaceGate(
@@ -79,5 +82,65 @@ export async function getMarketplaceGateForGuard(
     return resolveMarketplaceGate(status)
   } catch {
     return 'unknown'
+  }
+}
+
+/** Operator bounds published on `/api/status`, used to pre-validate seller forms. */
+export interface MarketplaceStatusLimits {
+  allowedChannelTypes: number[] | null
+  maxListingsPerSeller: number | null
+  maxPackageQuota: number | null
+  maxPackageDurationSeconds: number | null
+  feeRate: number | null
+}
+
+function readNumber(source: Record<string, unknown>, key: string): number | null {
+  const raw = source[key]
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw
+  if (typeof raw === 'string') {
+    const parsed = Number(raw)
+    if (Number.isFinite(parsed)) return parsed
+  }
+  return null
+}
+
+/**
+ * Parse the operator bounds from a status payload.
+ *
+ * Every field is optional: an older backend, or a status payload cached before
+ * these fields existed, yields `null`, and the caller then simply does not
+ * enforce a client-side bound. The server remains authoritative either way.
+ */
+export function resolveMarketplaceStatusLimits(
+  status: Record<string, unknown> | null | undefined
+): MarketplaceStatusLimits {
+  const none: MarketplaceStatusLimits = {
+    allowedChannelTypes: null,
+    maxListingsPerSeller: null,
+    maxPackageQuota: null,
+    maxPackageDurationSeconds: null,
+    feeRate: null,
+  }
+  if (!status) return none
+  const raw = status[MARKETPLACE_LIMITS_STATUS_KEY]
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return none
+  const source = raw as Record<string, unknown>
+  // A malformed list must not silently become "no type is allowed", which would
+  // block every seller from creating a channel. Anything unusable means "no
+  // client-side constraint"; the server still validates.
+  const channelTypes = source.allowed_channel_types
+  let allowedChannelTypes: number[] | null = null
+  if (Array.isArray(channelTypes)) {
+    const numeric = channelTypes.filter(
+      (value): value is number => typeof value === 'number' && Number.isFinite(value)
+    )
+    allowedChannelTypes = numeric.length > 0 ? numeric : null
+  }
+  return {
+    allowedChannelTypes,
+    maxListingsPerSeller: readNumber(source, 'max_listings_per_seller'),
+    maxPackageQuota: readNumber(source, 'max_package_quota'),
+    maxPackageDurationSeconds: readNumber(source, 'max_package_duration_seconds'),
+    feeRate: readNumber(source, 'fee_rate'),
   }
 }
