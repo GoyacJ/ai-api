@@ -34,6 +34,16 @@ var marketplaceRoutePaths = []struct {
 	{http.MethodGet, "/api/user/marketplace/orders"},
 	{http.MethodPost, "/api/user/marketplace/orders"},
 	{http.MethodGet, "/api/user/marketplace/orders/1"},
+	{http.MethodPost, "/api/user/marketplace/orders/1/refund"},
+	{http.MethodGet, "/api/user/marketplace/ledger"},
+	{http.MethodGet, "/api/user/marketplace/ledger/summary"},
+	{http.MethodPost, "/api/user/marketplace/withdraw"},
+	{http.MethodGet, "/api/marketplace/admin/listings"},
+	{http.MethodPost, "/api/marketplace/admin/listings/1/ban"},
+	{http.MethodGet, "/api/marketplace/admin/orders"},
+	{http.MethodPost, "/api/marketplace/admin/orders/1/refund"},
+	{http.MethodGet, "/api/marketplace/admin/settings"},
+	{http.MethodPut, "/api/marketplace/admin/settings"},
 }
 
 func TestMarketplaceRoutesDisabledReturn404(t *testing.T) {

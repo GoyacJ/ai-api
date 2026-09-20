@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
 	"gorm.io/gorm"
@@ -19,6 +20,7 @@ import (
 const (
 	marketplaceExpireTickInterval = 5 * time.Minute
 	marketplaceExpireBatchSize    = 200
+	marketplacePauseRefundBatch   = 50
 )
 
 var (
@@ -26,8 +28,11 @@ var (
 	marketplaceExpireRunning atomic.Bool
 )
 
-// StartMarketplaceOrderExpireTask 每 5 分钟把到期订单置为 expired、结清剩余
-// pending 并禁用其市场 Token。仅在主节点运行。
+// StartMarketplaceOrderExpireTask 每 5 分钟执行两项市场维护：
+//  1. 到期订单置 expired、结清剩余 pending 并禁用其市场 Token；
+//  2. 暂停超过 pause_refund_after_seconds 的挂单，对其 active 订单自动退款。
+//
+// 仅在主节点运行。
 func StartMarketplaceOrderExpireTask() {
 	marketplaceExpireOnce.Do(func() {
 		if !common.IsMasterNode {
@@ -39,15 +44,15 @@ func StartMarketplaceOrderExpireTask() {
 			ticker := time.NewTicker(marketplaceExpireTickInterval)
 			defer ticker.Stop()
 
-			runMarketplaceOrderExpireOnce()
+			runMarketplaceMaintenanceOnce()
 			for range ticker.C {
-				runMarketplaceOrderExpireOnce()
+				runMarketplaceMaintenanceOnce()
 			}
 		})
 	})
 }
 
-func runMarketplaceOrderExpireOnce() {
+func runMarketplaceMaintenanceOnce() {
 	if !marketplaceExpireRunning.CompareAndSwap(false, true) {
 		return
 	}
@@ -60,16 +65,45 @@ func runMarketplaceOrderExpireOnce() {
 		expired, err := ExpireDueMarketplaceOrders(now, marketplaceExpireBatchSize)
 		if err != nil {
 			logger.LogWarn(ctx, fmt.Sprintf("marketplace order expire task failed: %v", err))
-			return
+			break
 		}
 		total += expired
 		if expired < marketplaceExpireBatchSize {
 			break
 		}
 	}
-	if total > 0 {
-		logger.LogInfo(ctx, fmt.Sprintf("marketplace order expire task finished: expired=%d", total))
+	refunded := refundOverdueMarketplaceListings(now)
+	if total > 0 || refunded > 0 {
+		logger.LogInfo(ctx, fmt.Sprintf("marketplace maintenance finished: expired=%d auto_refunded=%d", total, refunded))
 	}
+}
+
+// refundOverdueMarketplaceListings 对暂停超时的挂单执行自动退款，返回退款订单数。
+func refundOverdueMarketplaceListings(now int64) int {
+	settings := marketplace_setting.GetMarketplaceSetting()
+	if settings.PauseRefundAfterSeconds <= 0 {
+		return 0
+	}
+	threshold := now - settings.PauseRefundAfterSeconds
+	var listings []model.MarketplaceListing
+	if err := model.DB.
+		Where("status = ? AND paused_time > 0 AND paused_time <= ?",
+			constant.MarketplaceListingStatusPaused, threshold).
+		Order("id ASC").Limit(marketplacePauseRefundBatch).Find(&listings).Error; err != nil {
+		logger.LogWarn(context.Background(), fmt.Sprintf("failed to query overdue paused listings: %v", err))
+		return 0
+	}
+	refunded := 0
+	for i := range listings {
+		count, err := MarketplacePauseRefundListing(listings[i].Id, now)
+		if err != nil {
+			logger.LogWarn(context.Background(),
+				fmt.Sprintf("failed to auto-refund listing %d: %v", listings[i].Id, err))
+			continue
+		}
+		refunded += count
+	}
+	return refunded
 }
 
 // ExpireDueMarketplaceOrders 关闭一批到期订单，返回处理数量。

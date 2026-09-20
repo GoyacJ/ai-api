@@ -36,6 +36,10 @@ func DisableChannel(channelError types.ChannelError, reason string) {
 
 	success := model.UpdateChannelStatus(channelError.ChannelId, channelError.UsingKey, common.ChannelStatusAutoDisabled, reason)
 	if success {
+		// 卖家渠道被禁用时，其挂单必须一起下架：否则买家仍能用市场 Token
+		// 购买并使用一个已经不可路由的渠道。挂单暂停后买家可申请退款，
+		// 超过 pause_refund_after_seconds 后由定时任务自动退款。
+		MarketplaceDisableListing(channelError.ChannelId, reason)
 		if shouldCloseActiveWebSocketsAfterDisable(channelError.ChannelId) {
 			CloseActiveWebSocketsForChannel(channelError.ChannelId, ChannelDisabledCloseReason)
 		}

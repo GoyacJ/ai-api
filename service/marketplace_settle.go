@@ -1,12 +1,15 @@
 package service
 
 import (
+	"fmt"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/shopspring/decimal"
@@ -233,4 +236,86 @@ func CheckAndSendMarketplaceOrderQuotaNotify(relayInfo *relaycommon.RelayInfo) {
 			common.SysError("failed to send marketplace quota notify: " + err.Error())
 		}
 	})
+}
+
+// MarketplaceSettingsUpdate 是市场配置的可选更新字段；nil 表示保持不变。
+type MarketplaceSettingsUpdate struct {
+	Enabled                    *bool
+	FeeRate                    *float64
+	AllowedChannelTypes        []int
+	PauseRefundAfterSeconds    *int64
+	MaxListingsPerSeller       *int
+	MaxPackageDurationSeconds  *int64
+	MaxPackageQuota            *int64
+	CustomEnabled              *bool
+	CustomHoldSeconds          *int64
+	CustomRequireReview        *bool
+	CustomSellerMinAccountAge  *int64
+	CustomProbeIntervalSeconds *int64
+}
+
+// UpdateMarketplaceSettings 校验并写入市场运营配置。
+// 非法值直接拒绝：费率必须在 [0,1]，各类上限必须为正，渠道类型必须在已知白名单内。
+func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
+	settings := marketplace_setting.GetMarketplaceSetting()
+	if update.FeeRate != nil {
+		if *update.FeeRate < 0 || *update.FeeRate > 1 {
+			return fmt.Errorf("平台费率必须在 0 到 1 之间")
+		}
+	}
+	if update.MaxListingsPerSeller != nil && *update.MaxListingsPerSeller <= 0 {
+		return fmt.Errorf("挂单数量上限必须大于 0")
+	}
+	if update.MaxPackageQuota != nil && *update.MaxPackageQuota <= 0 {
+		return fmt.Errorf("套餐额度上限必须大于 0")
+	}
+	if update.MaxPackageDurationSeconds != nil && *update.MaxPackageDurationSeconds <= 0 {
+		return fmt.Errorf("套餐有效期上限必须大于 0")
+	}
+	if update.PauseRefundAfterSeconds != nil && *update.PauseRefundAfterSeconds < 0 {
+		return fmt.Errorf("自动退款阈值不能为负")
+	}
+	for _, channelType := range update.AllowedChannelTypes {
+		if !marketplace_setting.IsChannelTypeAllowed(channelType) {
+			return fmt.Errorf("渠道类型 %d 不在允许的范围内", channelType)
+		}
+	}
+
+	if update.Enabled != nil {
+		settings.Enabled = *update.Enabled
+	}
+	if update.FeeRate != nil {
+		settings.FeeRate = *update.FeeRate
+	}
+	if update.AllowedChannelTypes != nil {
+		settings.AllowedChannelTypes = update.AllowedChannelTypes
+	}
+	if update.PauseRefundAfterSeconds != nil {
+		settings.PauseRefundAfterSeconds = *update.PauseRefundAfterSeconds
+	}
+	if update.MaxListingsPerSeller != nil {
+		settings.MaxListingsPerSeller = *update.MaxListingsPerSeller
+	}
+	if update.MaxPackageDurationSeconds != nil {
+		settings.MaxPackageDurationSeconds = *update.MaxPackageDurationSeconds
+	}
+	if update.MaxPackageQuota != nil {
+		settings.MaxPackageQuota = *update.MaxPackageQuota
+	}
+	if update.CustomEnabled != nil {
+		settings.CustomEnabled = *update.CustomEnabled
+	}
+	if update.CustomHoldSeconds != nil {
+		settings.CustomHoldSeconds = *update.CustomHoldSeconds
+	}
+	if update.CustomRequireReview != nil {
+		settings.CustomRequireReview = *update.CustomRequireReview
+	}
+	if update.CustomSellerMinAccountAge != nil {
+		settings.CustomSellerMinAccountAge = *update.CustomSellerMinAccountAge
+	}
+	if update.CustomProbeIntervalSeconds != nil {
+		settings.CustomProbeIntervalSeconds = *update.CustomProbeIntervalSeconds
+	}
+	return nil
 }

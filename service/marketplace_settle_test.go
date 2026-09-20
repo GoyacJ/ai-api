@@ -489,6 +489,49 @@ func TestMarketplaceSettlementDatabaseMatrix(t *testing.T) {
 				}
 			}
 			assert.Equal(t, reloaded.PaidQuota, reloaded.SellerPending+reloaded.SellerReleased+feeSum)
+
+			// The refund path also writes the balance tables, so exercise it on the
+			// same dialect: seed a second, untouched order and refund it in full.
+			buyer := &model.User{
+				Username: "refundbuyer", Password: "x", Role: common.RoleCommonUser,
+				Status: common.UserStatusEnabled, Group: "default", AffCode: "MKTRF", Quota: 0,
+			}
+			require.NoError(t, db.Create(buyer).Error)
+			token2 := &model.Token{
+				UserId: buyer.Id, Key: "mktmatrixrefund", Status: common.TokenStatusEnabled,
+				Name: "mkt2", ExpiredTime: -1, RemainQuota: 500,
+				Group: constant.MarketplaceGroup(2), MarketplaceOrderId: 2,
+			}
+			require.NoError(t, db.Create(token2).Error)
+			order2 := &model.MarketplaceOrder{
+				ListingId: 2, BuyerId: buyer.Id, SellerId: seller.Id, TokenId: token2.Id,
+				TotalQuota: 500, RemainQuota: 500, PaidQuota: 500,
+				FeeRate: 0.1, SellerPending: 500, Status: constant.MarketplaceOrderStatusActive,
+			}
+			require.NoError(t, db.Create(order2).Error)
+			require.NoError(t, model.AppendMarketplaceLedger(db, model.MarketplaceLedgerEntry{
+				UserId: seller.Id, OrderId: order2.Id,
+				Type: constant.MarketplaceLedgerTypePending, Amount: 500,
+			}))
+
+			outcome, err := RefundMarketplaceOrder(order2.Id)
+			require.NoError(t, err)
+			assert.Equal(t, int64(500), outcome.RefundQuota)
+
+			var refundedBuyer model.User
+			require.NoError(t, db.First(&refundedBuyer, buyer.Id).Error)
+			assert.Equal(t, 500, refundedBuyer.Quota, "the refund reaches the buyer wallet")
+
+			var refundedOrder model.MarketplaceOrder
+			require.NoError(t, db.First(&refundedOrder, order2.Id).Error)
+			assert.Equal(t, constant.MarketplaceOrderStatusRefunded, refundedOrder.Status)
+			assert.Zero(t, refundedOrder.RemainQuota)
+			assert.Equal(t, refundedOrder.TotalQuota, refundedOrder.RemainQuota+refundedOrder.UsedQuota)
+			assert.Zero(t, refundedOrder.SellerPending)
+
+			var refundedToken model.Token
+			require.NoError(t, db.First(&refundedToken, token2.Id).Error)
+			assert.Equal(t, common.TokenStatusDisabled, refundedToken.Status)
 		})
 	}
 }

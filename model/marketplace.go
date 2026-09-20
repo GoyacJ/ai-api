@@ -580,6 +580,20 @@ func QueryMarketplaceLedger(userId int, offset int, limit int) ([]MarketplaceLed
 // 结算辅助
 // ---------------------------------------------------------------------------
 
+// MarketplaceFloorWalletQuota truncates a non-negative wallet-domain decimal
+// toward zero, matching the floor() in the 7.3 and 7.4 formulas.
+//
+// WalletQuotaFromDecimalStrict rounds half-away-from-zero, so every formula that
+// the plan specifies as floor must truncate first; otherwise a settlement could
+// pay out one quota more than the formula allows.
+func MarketplaceFloorWalletQuota(value decimal.Decimal) (int64, error) {
+	converted, err := common.WalletQuotaFromDecimalStrict(value.Truncate(0))
+	if err != nil {
+		return 0, err
+	}
+	return int64(converted), nil
+}
+
 // MarketplaceGrossForUsage 计算一次结算对应的毛收入：floor(paid × used / total)。
 func MarketplaceGrossForUsage(paidQuota int64, totalQuota int64, usedDelta int64) (int64, error) {
 	if totalQuota <= 0 || usedDelta <= 0 || paidQuota <= 0 {
@@ -588,14 +602,14 @@ func MarketplaceGrossForUsage(paidQuota int64, totalQuota int64, usedDelta int64
 	gross := decimal.NewFromInt(paidQuota).
 		Mul(decimal.NewFromInt(usedDelta)).
 		Div(decimal.NewFromInt(totalQuota))
-	value, err := common.WalletQuotaFromDecimalStrict(gross)
+	value, err := MarketplaceFloorWalletQuota(gross)
 	if err != nil {
 		return 0, err
 	}
-	if int64(value) > paidQuota {
+	if value > paidQuota {
 		return paidQuota, nil
 	}
-	return int64(value), nil
+	return value, nil
 }
 
 // MarketplaceSplitGross 按费率把毛收入拆成卖家释放额与平台手续费：
@@ -612,11 +626,11 @@ func MarketplaceSplitGross(gross int64, feeRate float64) (release int64, fee int
 	}
 	net := decimal.NewFromInt(gross).
 		Mul(decimal.NewFromInt(1).Sub(decimal.NewFromFloat(feeRate)))
-	value, err := common.WalletQuotaFromDecimalStrict(net)
+	value, err := MarketplaceFloorWalletQuota(net)
 	if err != nil {
 		return 0, 0, err
 	}
-	release = int64(value)
+	release = value
 	if release > gross {
 		release = gross
 	}
@@ -641,14 +655,64 @@ func MarketplaceRefundAmount(paidQuota int64, remainQuota int64, totalQuota int6
 	refund := decimal.NewFromInt(paidQuota).
 		Mul(decimal.NewFromInt(remainQuota)).
 		Div(decimal.NewFromInt(totalQuota))
-	value, err := common.WalletQuotaFromDecimalStrict(refund)
+	value, err := MarketplaceFloorWalletQuota(refund)
 	if err != nil {
 		return 0, err
 	}
-	if int64(value) > paidQuota {
+	if value > paidQuota {
 		return paidQuota, nil
 	}
-	return int64(value), nil
+	return value, nil
+}
+
+// LockMarketplaceSellerBalance 在事务内锁定卖家余额行，不存在时创建零值行。
+func LockMarketplaceSellerBalance(tx *gorm.DB, userId int) (*MarketplaceSellerBalance, error) {
+	var balance MarketplaceSellerBalance
+	err := lockForUpdate(tx).Where("user_id = ?", userId).First(&balance).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).
+			Create(&MarketplaceSellerBalance{UserId: userId, UpdatedTime: common.GetTimestamp()}).Error; err != nil {
+			return nil, err
+		}
+		if err := lockForUpdate(tx).Where("user_id = ?", userId).First(&balance).Error; err != nil {
+			return nil, err
+		}
+	} else if err != nil {
+		return nil, err
+	}
+	return &balance, nil
+}
+
+// IncreaseUserQuotaInTx 在给定事务内增加用户钱包额度，并把上限校验留在同一条
+// UPDATE 里，避免与并发提现竞争。退款与提现必须使用它，否则事务回滚后钱包
+// 变动会残留。
+func IncreaseUserQuotaInTx(tx *gorm.DB, id int, quota int) error {
+	if quota < 0 {
+		return errors.New("quota 不能为负数")
+	}
+	if quota == 0 {
+		return nil
+	}
+	if err := common.ValidateWalletQuota(quota); err != nil {
+		return err
+	}
+	result := tx.Model(&User{}).
+		Where("id = ? AND quota <= ?", id, common.MaxWalletQuota-quota).
+		Update("quota", gorm.Expr("quota + ?", quota))
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 1 {
+		return nil
+	}
+	var count int64
+	if err := tx.Model(&User{}).Where("id = ?", id).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return ErrWalletQuotaLimitExceeded
 }
 
 // LockMarketplaceOrder 在事务内锁定订单行并返回最新快照。
