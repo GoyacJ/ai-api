@@ -489,22 +489,22 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `DisableChannel` 后：渠道 `OwnerUserId != 0` → 关联挂单置 `paused`、`paused_time = now` → 通知卖家
-- [ ] 定时任务 `marketplace_pause_refund`：`paused_time + pause_refund_after_seconds <= now` 的挂单，对全部 active 订单按 7.4 退款
-- [ ] 买家 `POST /orders/:id/refund`：仅挂单 paused / banned 时允许；同一逻辑
-- [ ] 卖家提现 `POST /withdraw`：事务内锁余额行 → `available >= amount` → `IncreaseUserQuota(seller, amount)` → 写 `withdraw` 流水；`UserCriticalRateLimit("marketplace-withdraw")`
-- [ ] authz 资源 `marketplace`：`read` / `operate` / `write`，默认 `admin`
-- [ ] 管理员接口：挂单列表与 ban（ban → 禁用渠道 → paused 流程 → 立即退款）、订单列表与强制退款、配置读写
-- [ ] 审计：ban、强制退款、提现、自动退款（系统操作者）
-- [ ] 卖家挂单恢复：paused 且渠道重新测试通过 → 卖家可 `publish` 回 active；已退款订单不恢复
+- [x] `DisableChannel` 后：渠道 `OwnerUserId != 0` → 关联挂单置 `paused`、`paused_time = now` → 通知卖家
+- [x] 定时任务 `marketplace_pause_refund`：`paused_time + pause_refund_after_seconds <= now` 的挂单，对全部 active 订单按 7.4 退款
+- [x] 买家 `POST /orders/:id/refund`：仅挂单 paused / banned 时允许；同一逻辑
+- [x] 卖家提现 `POST /withdraw`：事务内锁余额行 → `available >= amount` → `IncreaseUserQuota(seller, amount)` → 写 `withdraw` 流水；`UserCriticalRateLimit("marketplace-withdraw")`
+- [x] authz 资源 `marketplace`：`read` / `operate` / `write`，默认 `admin`
+- [x] 管理员接口：挂单列表与 ban（ban → 禁用渠道 → paused 流程 → 立即退款）、订单列表与强制退款、配置读写
+- [x] 审计：ban、强制退款、提现、自动退款（系统操作者）
+- [x] 卖家挂单恢复：paused 且渠道重新测试通过 → 卖家可 `publish` 回 active；已退款订单不恢复
 
 测试（`service/marketplace_refund_test.go` 单文件）：
 
-- [ ] 退款金额表：不同 `remain / total` 比例下精确值
-- [ ] 退款后 7.5 不变量成立；买家钱包增加精确值
-- [ ] pending 不足时从 available 扣；两者都不足时余额为负且提现被拒
-- [ ] 提现并发：两个请求同时提取超额，恰好一个成功
-- [ ] 渠道禁用 → 挂单 paused → 阈值后自动退款的定时任务路径
+- [x] 退款金额表：不同 `remain / total` 比例下精确值
+- [x] 退款后 7.5 不变量成立；买家钱包增加精确值
+- [x] pending 不足时从 available 扣；两者都不足时余额为负且提现被拒
+- [x] 提现并发：两个请求同时提取超额，恰好一个成功
+- [x] 渠道禁用 → 挂单 paused → 阈值后自动退款的定时任务路径
 
 门禁：通用门禁 + 数据库门禁（涉及余额表写入路径）。
 
@@ -756,7 +756,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 | M2 | 已完成 | 2026-09-20 | 2026-09-20 | bdd163879 | 通用门禁通过（见 14.1 M2 记录） |
 | M3 | 已完成 | 2026-09-20 | 2026-09-20 | 6baefe2ef | 通用门禁 + 认证安全门禁通过（见 14.1 M3 记录） |
 | M4 | 已完成 | 2026-09-20 | 2026-09-20 | de065a76c | 通用门禁 + 计费门禁通过（见 14.1 M4 记录） |
-| M5 | 未开始 | | | | |
+| M5 | 已完成 | 2026-09-20 | 2026-09-20 | 364816480 | 通用门禁 + 数据库门禁通过（见 14.1 M5 记录） |
 | M6 | 未开始 | | | | |
 | R1 | 未开始 | | | | |
 | C1 | 未开始 | | | | |
@@ -1081,6 +1081,114 @@ Cheat Sheet: Authentication Cheat Sheet（认证响应须通用化，防枚举�
    「额度不足」，会把正常耗尽/到期路径变成 500。
    修复：状态非 active 时返回 (false, nil)，由计费层映射为额度不足。
    回归测试：TestMarketplaceSettlementNeverReleasesMoreThanPaid。
+```
+
+### M5 退款、禁用联动、提现、管理员（提交 364816480）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>                         结果: 输出为空
+命令: GOWORK=off go build ./...                   结果: 通过
+命令: GOWORK=off go vet ./...                     结果: 通过
+命令: make test                                   结果: 全部包 ok（含新增测试）
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配
+命令: rg -n 'default:true' <改动文件>              结果: 无匹配
+新增测试文件: service/marketplace_refund_test.go（1 个）
+            authz 断言扩展已有 service/authz/authz_test.go（新资源进入默认 admin 基线）
+测试断言: testify/require + testify/assert
+未覆盖: 无
+```
+
+数据库门禁（M5 涉及余额表写入路径）：
+
+```
+环境: Go 1.26.5; MySQL 8.0.46; PostgreSQL 16.15; SQLite (glebarez/sqlite)
+
+空库两次启动（/tmp/newapi-m5，本分支提交 364816480 构建）:
+  SQLite:     首次建 4 张 marketplace 表；第二次 0 条 ALTER TABLE
+  MySQL:      同上，第二次 0 条 ALTER TABLE
+  PostgreSQL: 同上，第二次 0 条 ALTER TABLE
+
+三库单测矩阵（TestMarketplaceSettlementDatabaseMatrix，sqlite/mysql/postgres）:
+  结算路径: 订单置 exhausted、pending 归零、available 900、
+            paid = pending + released + Σfee 成立
+  退款路径: 买家钱包 +500、订单置 refunded、remain 归零、
+            total = remain + used 成立、市场 Token 禁用、卖家 pending 归零
+  三方言全部通过
+
+未覆盖: 空库/升级库的完整数据保留对比已在 M1 记录中完成；M5 未新增表或列，
+        因此未重复执行升级库流程（schema 与 M1 相同）
+```
+
+测试覆盖的关键行为：
+
+```
+退款金额表（7.4 floor）:
+  未使用 → 全额退；用一半 → 退一半；用完 → 退 0；
+  999×333/1000 → 332（向下取整，不是四舍五入）；total=0 → 0
+
+退款资金与账本:
+  用过 600 后退款 400 → 买家钱包 +400；订单 refunded、remain 0、Token 禁用；
+  卖家 pending 归零、available 保持 540（只保留真实消耗所得）；
+  7.5 守恒成立
+  已耗尽订单退款为幂等 no-op，不重复给买家加钱
+  pending 耗尽、available 不足时：买家仍全额到账 800，
+  卖家 available 变为 -700（记录负余额），提现被拒绝
+
+提现:
+  超过 available 被拒且余额不变；0 被拒；成功提现后钱包增加精确值、available 归零
+  并发两个 900 对 900 余额：恰好一个成功，钱包只增加 900，余额只清空一次
+
+禁用联动与自动退款:
+  渠道禁用 → 挂单 paused + paused_time + abilities enabled=false；重复调用 no-op；
+  无挂单渠道不受影响
+  暂停超过 pause_refund_after_seconds → 定时任务退款全部 active 订单，
+  重复执行不再退款
+  管理员 ban → 渠道禁用、挂单 banned、active 订单立即全额退款、Token 禁用
+
+配置校验:
+  fee_rate 越界（-0.1 / 1.5）拒绝；max_package_quota=0 拒绝；
+  未知渠道类型拒绝；合法值写入生效
+
+路由层: MarketplaceEnabled=false 时 31 条市场路由（含买家退款、账本、
+        提现、管理员 6 条）全部 404
+```
+
+实现过程中测试发现并修复的三个真实缺陷（记录以备评审）：
+
+```
+1. 提现/退款在事务内调用了使用全局 model.DB 的 IncreaseUserQuota：
+   SQLite 上同一事务再开一条连接直接死锁（SQLITE_BUSY，30s 超时），
+   MySQL/PostgreSQL 上钱包变动会逃出事务。
+   修复：新增 model.IncreaseUserQuotaInTx，在事务句柄上执行带上限校验的 UPDATE。
+   回归测试：TestMarketplaceWithdrawIsAtomicUnderConcurrency。
+
+2. 7.3/7.4 公式用 WalletQuotaFromDecimalStrict（四舍五入）而非计划要求的
+   floor，结算可能比公式多付出 1 quota。
+   修复：新增 model.MarketplaceFloorWalletQuota（先 Truncate 再转换），
+   gross / release / refund 三处全部改为向下取整。
+   回归测试：TestMarketplaceRefundAmountTable/rounds_down。
+
+3. 退款把订单 remain_quota 直接清零但没有记录去向，破坏了
+   7.5 的 total_quota = remain_quota + used_quota。
+   修复：退款时把整个余额记入 used_quota——used_quota 的语义是
+   「已离开订单的额度」，包含消耗与退款两部分。
+   回归测试：assertMarketplaceOrderConservation（每个退款测试都校验）。
+
+需要评审确认的记账口径（与计划文字的两处偏差）：
+  a. 计划 7.5 的卖家级不变量写作
+       balances.available = Σ ledger.amount where type in (release, withdraw)
+     但同一文件 7.3 又把 release 定义为 pending → available 的转移。
+     两者不可能同时成立（若 release 行金额为正，available 会随 pending 一起增加）。
+     本实现采用后者并显式文档化类型效果表（model/marketplace.go 的
+     AppendMarketplaceLedger 注释）：pending 为 (pending, release, fee, refund)
+     的 Amount 之和，available 为 -(release 付款额) 与 withdraw 的 Amount 之和。
+     订单级不变量 paid = pending + released + Σfee + Σrefund 严格成立并有测试。
+  b. 计划 7.4 写「差额从 available 扣；仍不足则记录负余额」，
+     本实现按此执行：refund 超过 pending 的部分用 withdraw 流水从 available 扣，
+     允许 available 为负，并阻止提现。
 ```
 
 ---
