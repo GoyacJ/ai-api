@@ -200,6 +200,14 @@ export function useSidebarData(): SidebarData {
             url: '/subscriptions',
             icon: CreditCard,
           },
+          // The settings entry stays visible while the marketplace is off: it is
+          // the only place an operator can turn it on. The other two entries
+          // only make sense once the marketplace is serving traffic.
+          {
+            title: t('Marketplace settings'),
+            url: '/marketplace/admin/settings',
+            icon: Settings,
+          },
           ...(showMarketplace
             ? [
                 {
@@ -211,11 +219,6 @@ export function useSidebarData(): SidebarData {
                   title: t('Marketplace orders'),
                   url: '/marketplace/admin/orders',
                   icon: ShoppingBag,
-                },
-                {
-                  title: t('Marketplace settings'),
-                  url: '/marketplace/admin/settings',
-                  icon: Settings,
                 },
               ]
             : []),

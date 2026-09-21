@@ -33,6 +33,11 @@ func setupMarketplaceSettleTest(t *testing.T, total int64, paid int64, feeRate f
 	previousDB := model.DB
 	previousRedis := common.RedisEnabled
 	previousMain := common.MainDatabaseType()
+	// Option writes touch the in-memory option map, which production
+	// initializes at startup but a bare test process does not.
+	previousOptionMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previousOptionMap })
 
 	path := filepath.Join(t.TempDir(), "settle.db") +
 		"?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_txlock=immediate"
@@ -56,6 +61,7 @@ func setupMarketplaceSettleTest(t *testing.T, total int64, paid int64, feeRate f
 		&model.User{}, &model.Token{}, &model.Channel{}, &model.Ability{},
 		&model.MarketplaceListing{}, &model.MarketplaceOrder{},
 		&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{},
+		&model.Option{},
 	))
 
 	marketplaceSettleTestSeq++

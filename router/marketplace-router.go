@@ -61,7 +61,21 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 		)
 	}
 
-	// 管理员：authz 资源 marketplace
+	// 管理员：authz 资源 marketplace。
+	//
+	// settings 是唯一不被 MarketplaceEnabled() 拦截的管理员接口：它是打开开关的
+	// 唯一入口，若也被 404 挡住，运营者就永远无法启用市场（默认 false）。
+	// 它仍然要求管理员身份。
+	adminSettingsRoute := apiRouter.Group("/marketplace/admin")
+	adminSettingsRoute.Use(middleware.AdminAuth())
+	{
+		adminSettingsRoute.GET("/settings", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceSettings)
+		adminSettingsRoute.PUT("/settings", middleware.RequirePermission(authz.MarketplaceWrite), controller.UpdateAdminMarketplaceSettings)
+	}
+
+	// 其余管理员接口在关闭时一律 404。MarketplaceEnabled 放在 AdminAuth 之前，
+	// 与其他市场路由一致：关闭状态下未认证请求也得到 404 而不是 401，
+	// 不暴露这些路由是否存在。
 	adminRoute := apiRouter.Group("/marketplace/admin")
 	adminRoute.Use(middleware.MarketplaceEnabled(), middleware.AdminAuth())
 	{
@@ -69,7 +83,5 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 		adminRoute.POST("/listings/:id/ban", middleware.RequirePermission(authz.MarketplaceOperate), controller.BanMarketplaceListing)
 		adminRoute.GET("/orders", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceOrders)
 		adminRoute.POST("/orders/:id/refund", middleware.RequirePermission(authz.MarketplaceOperate), controller.AdminRefundMarketplaceOrder)
-		adminRoute.GET("/settings", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceSettings)
-		adminRoute.PUT("/settings", middleware.RequirePermission(authz.MarketplaceWrite), controller.UpdateAdminMarketplaceSettings)
 	}
 }

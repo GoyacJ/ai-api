@@ -19,21 +19,20 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { MarketplaceAdminSettingsRoute } from '@/features/marketplace'
-import { getMarketplaceGateForGuard } from '@/features/marketplace/lib/marketplace-status'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 export const Route = createFileRoute(
   '/_authenticated/marketplace/admin/settings'
 )({
-  beforeLoad: async ({ context }) => {
+  // Deliberately NOT gated on the marketplace switch: this page hosts the
+  // switch itself, and the backend keeps this one endpoint reachable while the
+  // marketplace is off so an operator can turn it on. Gating it here would make
+  // the feature impossible to enable from the UI.
+  beforeLoad: () => {
     const { auth } = useAuthStore.getState()
     if (!auth.user || auth.user.role < ROLE.ADMIN) {
       throw redirect({ to: '/403' })
-    }
-    const gate = await getMarketplaceGateForGuard(context.queryClient)
-    if (gate === 'disabled') {
-      throw redirect({ to: '/dashboard' })
     }
   },
   component: MarketplaceAdminSettingsRoute,

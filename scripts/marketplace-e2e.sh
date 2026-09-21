@@ -163,13 +163,30 @@ SELLER_TOKEN="e2e-seller-token"
 BUYER_TOKEN="e2e-buyer-token"
 ok "seeded users (seller=${SELLER_ID}, buyer=${BUYER_ID})"
 
-echo "==> enabling the marketplace and pricing the model"
-sqlite3 "${SQLITE_DB}" "INSERT INTO options (\"key\",value) VALUES ('marketplace_setting.enabled','true'),('marketplace_setting.fee_rate','0.1'),('ModelRatio','{\"gpt-4o\":1}') ON CONFLICT(\"key\") DO UPDATE SET value=excluded.value;"
-# Options are read once at startup, so restart to pick them up.
+echo "==> enabling the marketplace"
+sqlite3 "${SQLITE_DB}" "INSERT INTO options (\"key\",value) VALUES ('ModelRatio','{\"gpt-4o\":1}') ON CONFLICT(\"key\") DO UPDATE SET value=excluded.value;"
+
+# The admin settings endpoint must stay reachable while the marketplace is OFF:
+# it is the only way to switch it on, so gating it behind its own switch would
+# make the feature impossible to enable from the UI.
+DISABLED_SETTINGS=$(curl -s -o /dev/null -w '%{http_code}' "${BASE}/api/marketplace/admin/settings" -H "Authorization: Bearer ${ADMIN_TOKEN}")
+assert_eq "admin settings are reachable while the marketplace is off" "200" "${DISABLED_SETTINGS}"
+DISABLED_LISTINGS=$(curl -s -o /dev/null -w '%{http_code}' "${BASE}/api/marketplace/admin/listings" -H "Authorization: Bearer ${ADMIN_TOKEN}")
+assert_eq "other admin endpoints stay gated while off" "404" "${DISABLED_LISTINGS}"
+
+# Turn it on through the API (no direct database write), then prove it persists.
+ENABLE=$(api PUT /api/marketplace/admin/settings "${ADMIN_TOKEN}" '{"enabled":true,"fee_rate":0.1}')
+assert_eq "enabling through the API succeeds" "True" "$(echo "${ENABLE}" | json "" success)"
+assert_eq "the switch is persisted" "true" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT value FROM options WHERE \"key\"='marketplace_setting.enabled';")"
+assert_eq "the fee rate is persisted" "0.1" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT value FROM options WHERE \"key\"='marketplace_setting.fee_rate';")"
+
+# And it must survive a restart.
 stop_gateway
 start_gateway "${WORK_DIR}/server.log" || exit 1
 STATUS_MARKETPLACE=$(curl -s "${BASE}/api/status" | json "" data.marketplace_enabled)
-assert_eq "status advertises the marketplace as enabled" "True" "${STATUS_MARKETPLACE}"
+assert_eq "status advertises the marketplace as enabled after a restart" "True" "${STATUS_MARKETPLACE}"
 
 echo
 echo "==> 1. seller uploads a channel"
@@ -445,10 +462,19 @@ sqlite3 "${SQLITE_DB}" "UPDATE options SET value='false' WHERE \"key\"='marketpl
 start_gateway "${WORK_DIR}/disabled.log" || exit 1
 assert_eq "status now reports the marketplace as disabled" "False" \
   "$(curl -s "${BASE}/api/status" | json "" data.marketplace_enabled)"
-for path in /api/marketplace/listings /api/user/marketplace/channels /api/user/marketplace/orders /api/marketplace/admin/settings; do
+for path in /api/marketplace/listings /api/user/marketplace/channels /api/user/marketplace/orders /api/marketplace/admin/listings /api/marketplace/admin/orders; do
   CODE=$(curl -s -o /dev/null -w '%{http_code}' "${BASE}${path}" -H "Authorization: Bearer ${ADMIN_TOKEN}")
   assert_eq "disabled marketplace: GET ${path} returns 404" "404" "${CODE}"
 done
+
+# The settings endpoint intentionally stays reachable so the operator can switch
+# the marketplace back on from the UI.
+SETTINGS_WHILE_OFF=$(curl -s -o /dev/null -w '%{http_code}' "${BASE}/api/marketplace/admin/settings" -H "Authorization: Bearer ${ADMIN_TOKEN}")
+assert_eq "disabled marketplace: admin settings stay reachable" "200" "${SETTINGS_WHILE_OFF}"
+
+# ...while a non-admin still cannot read them.
+NONADMIN_SETTINGS=$(curl -s -o /dev/null -w '%{http_code}' "${BASE}/api/marketplace/admin/settings" -H "Authorization: Bearer ${BUYER_TOKEN}")
+assert_eq "disabled marketplace: settings still require admin" "403" "${NONADMIN_SETTINGS}"
 
 echo
 echo "============================================================"

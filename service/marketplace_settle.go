@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -9,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
@@ -317,5 +319,32 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	if update.CustomProbeIntervalSeconds != nil {
 		settings.CustomProbeIntervalSeconds = *update.CustomProbeIntervalSeconds
 	}
+	// 内存中的配置必须先落库，否则重启后所有改动都会丢失（早期版本就是
+	// 只改了内存，运营者会发现开关在重启后自己关回去）。
+	if err := saveMarketplaceSettings(); err != nil {
+		return err
+	}
 	return nil
+}
+
+// saveMarketplaceSettings 把内存中的市场配置写回 options 表。
+//
+// 沿用 config.GlobalConfig 的键前缀约定（`marketplace_setting.<json_key>`），
+// 但只挑出本模块的键，避免连带重写其他模块的配置。走 UpdateOptionsBulk
+// 是为了让整批键在同一个事务里落库：要么全部写入，要么全部不写，不会出现
+// 内存已改、库里只写了一半的状态。
+func saveMarketplaceSettings() error {
+	values := map[string]string{}
+	if err := config.GlobalConfig.SaveToDB(func(key, value string) error {
+		if strings.HasPrefix(key, "marketplace_setting.") {
+			values[key] = value
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	if len(values) == 0 {
+		return nil
+	}
+	return model.UpdateOptionsBulk(values)
 }

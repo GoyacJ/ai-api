@@ -42,6 +42,16 @@ var marketplaceRoutePaths = []struct {
 	{http.MethodPost, "/api/marketplace/admin/listings/1/ban"},
 	{http.MethodGet, "/api/marketplace/admin/orders"},
 	{http.MethodPost, "/api/marketplace/admin/orders/1/refund"},
+}
+
+// marketplaceSettingsPaths are the one deliberate exception to the disable
+// switch: the settings endpoint is the only way to switch the marketplace on, so
+// it must stay routed (and admin-guarded) while the marketplace is off.
+// Gating it behind its own switch would make the feature impossible to enable.
+var marketplaceSettingsPaths = []struct {
+	method string
+	path   string
+}{
 	{http.MethodGet, "/api/marketplace/admin/settings"},
 	{http.MethodPut, "/api/marketplace/admin/settings"},
 }
@@ -62,6 +72,19 @@ func TestMarketplaceRoutesDisabledReturn404(t *testing.T) {
 			engine.ServeHTTP(recorder, httptest.NewRequest(route.method, route.path, nil))
 			assert.Equal(t, http.StatusNotFound, recorder.Code,
 				"a disabled marketplace must be indistinguishable from missing routes")
+		})
+	}
+
+	// The settings endpoint stays routed while disabled, but must still demand an
+	// admin session: an unauthenticated request is rejected, not 404.
+	for _, route := range marketplaceSettingsPaths {
+		t.Run("settings stay reachable: "+route.method+" "+route.path, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, httptest.NewRequest(route.method, route.path, nil))
+			assert.NotEqual(t, http.StatusNotFound, recorder.Code,
+				"the settings endpoint must stay reachable so the operator can enable the marketplace")
+			assert.NotEqual(t, http.StatusOK, recorder.Code,
+				"an unauthenticated caller must not read or write marketplace settings")
 		})
 	}
 }

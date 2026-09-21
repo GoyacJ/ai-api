@@ -2,12 +2,14 @@ package service
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
 	"github.com/stretchr/testify/assert"
@@ -402,11 +404,14 @@ func TestMarketplaceBanListingRefundsActiveOrders(t *testing.T) {
 }
 
 func TestMarketplaceSettingsUpdateValidatesInput(t *testing.T) {
+	// UpdateMarketplaceSettings persists what it accepts, so the fixture needs a
+	// database with an options table.
+	setupMarketplaceSettleTest(t, 1000, 1000, 0.1)
+
 	settings := marketplace_setting.GetMarketplaceSetting()
 	previousFee, previousMax := settings.FeeRate, settings.MaxPackageQuota
 	t.Cleanup(func() {
-		settings.FeeRate = previousFee
-		settings.MaxPackageQuota = previousMax
+		settings.FeeRate, settings.MaxPackageQuota = previousFee, previousMax
 	})
 
 	negative := -0.1
@@ -420,4 +425,45 @@ func TestMarketplaceSettingsUpdateValidatesInput(t *testing.T) {
 	validFee := 0.25
 	require.NoError(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{FeeRate: &validFee}))
 	assert.Equal(t, 0.25, settings.FeeRate)
+}
+
+// TestMarketplaceSettingsReachableWhileDisabled guards the enable deadlock: the
+// admin settings endpoint is the only way to switch the marketplace on, so it
+// must stay reachable while the marketplace is off. Other admin endpoints stay
+// gated (covered by the router test).
+func TestMarketplaceSettingsSurviveReload(t *testing.T) {
+	// The save path writes through to the options table, so this fixture needs one.
+	setupMarketplaceSettleTest(t, 1000, 1000, 0.1)
+
+	settings := marketplace_setting.GetMarketplaceSetting()
+	previousEnabled, previousFee := settings.Enabled, settings.FeeRate
+	t.Cleanup(func() {
+		settings.Enabled, settings.FeeRate = previousEnabled, previousFee
+	})
+
+	enabled, fee := true, 0.35
+	require.NoError(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{
+		Enabled: &enabled,
+		FeeRate: &fee,
+	}))
+
+	// Reloading from the persisted options must reproduce the same values;
+	// without persistence the values would silently revert on restart.
+	saved := map[string]string{}
+	require.NoError(t, config.GlobalConfig.SaveToDB(func(key, value string) error {
+		if strings.HasPrefix(key, "marketplace_setting.") {
+			saved[key] = value
+		}
+		return nil
+	}))
+	require.Contains(t, saved, "marketplace_setting.enabled")
+	assert.Equal(t, "true", saved["marketplace_setting.enabled"])
+	assert.Equal(t, "0.35", saved["marketplace_setting.fee_rate"])
+
+	// Mutate the live struct, then reload from the snapshot to prove the
+	// persisted values are what a restart would read back.
+	settings.Enabled, settings.FeeRate = false, 0.1
+	require.NoError(t, config.GlobalConfig.LoadFromDB(saved))
+	assert.True(t, settings.Enabled, "the enabled flag must survive a reload")
+	assert.Equal(t, 0.35, settings.FeeRate)
 }
