@@ -1073,6 +1073,7 @@
     "Chinese": "中文",
     "Choose a complete upstream protocol plan or edit individual route groups.": "选择完整的上游协议方案，或逐组编辑路由。",
     "Choose a provider or plugin to configure your channel.": "选择提供商或插件，开始配置渠道。",
+    "Choose a provider to configure your channel.": "选择提供商，开始配置渠道。",
     "Choose a username": "选择一个用户名",
     "Choose a valid IANA timezone.": "请选择有效的 IANA 时区。",
     "Choose an amount and payment method": "选择金额和支付方式",

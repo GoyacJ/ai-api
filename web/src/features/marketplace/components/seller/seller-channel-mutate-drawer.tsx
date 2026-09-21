@@ -18,11 +18,28 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
-import { useForm, type Resolver } from 'react-hook-form'
+import { ArrowLeft, ChevronDown, Loader2, Server, Settings } from 'lucide-react'
+import {
+  type ComponentProps,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  useForm,
+  type Resolver,
+  type SubmitErrorHandler,
+} from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import {
+  sideDrawerContentClassName,
+  sideDrawerFooterClassName,
+  sideDrawerFormClassName,
+  sideDrawerHeaderClassName,
+} from '@/components/drawer-layout'
 import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import {
@@ -34,6 +51,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { IconBadge } from '@/components/ui/icon-badge'
 import {
   Sheet,
   SheetClose,
@@ -44,6 +62,9 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { getAllModels } from '@/features/channels/api'
+import { ChannelTypeLogo } from '@/features/channels/components/channel-type-badge'
+import { ConfigureModelsDialog } from '@/features/channels/components/dialogs/configure-models-dialog'
+import { ChannelProviderPicker } from '@/features/channels/components/drawers/channel-provider-picker'
 import {
   ChannelKeyField,
   ChannelModelsField,
@@ -53,6 +74,13 @@ import {
   ChannelBasicSection,
   ChannelModelsSection,
 } from '@/features/channels/components/drawers/sections'
+import {
+  CHANNEL_TYPE_OPTIONS,
+  FIELD_DESCRIPTIONS,
+  FIELD_PLACEHOLDERS,
+} from '@/features/channels/constants'
+import { getKeyPromptForType } from '@/features/channels/lib'
+import type { ChannelProviderTarget } from '@/features/channels/lib/channel-configuration'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -82,12 +110,19 @@ export interface SellerChannelMutateDrawerProps {
  * `models` and `name` on create, and only `key`, `models` and `name` on update.
  * `base_url` is rejected in phase one, and `model_mapping`, `param_override`,
  * `header_override`, `setting` and `status_code_mapping` are forbidden outright
- * (decision D9). The form therefore renders nothing the API would reject: it
- * reuses the admin drawer's shared field components for the controls both
- * paths need, and the admin-only sections of that drawer — provider picker,
- * base URL, groups, model mapping, overrides, multi-key and batch controls —
- * are simply absent on the seller path rather than disabled, so a seller can
- * never submit a field the API refuses.
+ * (decision D9). The form therefore renders nothing the API would reject, and
+ * the admin-only parts of the administrator drawer — base URL, groups, model
+ * mapping, overrides, multi-key, batch actions and the admin connectivity test
+ * — are absent rather than disabled, so a seller can never submit a field the
+ * API refuses. Sellers test a channel from the channel list row instead
+ * (`/api/user/marketplace/channels/:id/test`).
+ *
+ * Interaction matches the administrator drawer: the drawer opens on the shared
+ * provider picker restricted to the operator whitelist, the chosen provider is
+ * shown in the header with a "Change provider" affordance, and the
+ * configuration step reuses the same sections and field components. The
+ * channel type is immutable on update because the seller API accepts no `type`
+ * on update, so the type control is shown read-only with the reason.
  *
  * On update the key is optional: the response only ever carries a masked key,
  * so a blank field means "keep the stored secret".
@@ -99,15 +134,27 @@ export function SellerChannelMutateDrawer(
   const { open, setOpen, currentRow, triggerRefresh } = useSellerChannels()
   const isEdit = Boolean(currentRow)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [choosingProvider, setChoosingProvider] = useState(true)
+  const [providerTarget, setProviderTarget] =
+    useState<ChannelProviderTarget | null>(null)
+  const [modelsDialogOpen, setModelsDialogOpen] = useState(false)
+  const providerControlRef = useRef<HTMLButtonElement>(null)
+  const wasChoosingProvider = useRef(false)
+
+  const allowedTypeValues = useMemo(() => {
+    const values = props.allowedChannelTypes.map((option) => option.value)
+    // An existing channel keeps a type the operator may have since removed from
+    // the whitelist. The update API never receives `type`, so editing its name,
+    // key or models must stay possible.
+    if (isEdit && currentRow && !values.includes(currentRow.type)) {
+      return [...values, currentRow.type]
+    }
+    return values
+  }, [props.allowedChannelTypes, isEdit, currentRow])
 
   const schema = useMemo(
-    () =>
-      getChannelFormSchema(
-        t,
-        props.allowedChannelTypes.map((option) => option.value),
-        !isEdit
-      ),
-    [t, props.allowedChannelTypes, isEdit]
+    () => getChannelFormSchema(t, allowedTypeValues, !isEdit),
+    [t, allowedTypeValues, isEdit]
   )
 
   const form = useForm<ChannelFormValues>({
@@ -126,14 +173,45 @@ export function SellerChannelMutateDrawer(
   })
 
   useEffect(() => {
-    if (!open) return
-    if (currentRow) {
-      form.reset(channelToFormValues(currentRow))
+    if (!open) {
+      form.reset(CHANNEL_FORM_DEFAULTS)
       return
     }
-    const firstType = props.allowedChannelTypes.at(0)?.value ?? 0
-    form.reset({ ...CHANNEL_FORM_DEFAULTS, type: firstType })
-  }, [open, currentRow, form, props.allowedChannelTypes])
+    if (currentRow) {
+      form.reset(channelToFormValues(currentRow))
+      setProviderTarget({ kind: 'builtin', type: currentRow.type })
+      setChoosingProvider(false)
+      return
+    }
+    form.reset(CHANNEL_FORM_DEFAULTS)
+    setProviderTarget(null)
+    setChoosingProvider(true)
+  }, [open, currentRow, form])
+
+  const currentType = form.watch('type')
+  const currentModels = form.watch('models')
+
+  // The provider picker is the administrator drawer's first step. Sellers may
+  // never change an existing channel's type, so editing skips the picker and
+  // lands directly on the configuration.
+  const showProviderPicker = !isEdit && choosingProvider
+  const providerLabel = useMemo(() => {
+    const known = CHANNEL_TYPE_OPTIONS.find(
+      (option) => option.value === currentType
+    )?.label
+    if (known) return t(known)
+    return (
+      props.allowedChannelTypes.find((option) => option.value === currentType)
+        ?.label ?? `#${currentType}`
+    )
+  }, [currentType, props.allowedChannelTypes, t])
+
+  useEffect(() => {
+    if (open && wasChoosingProvider.current && !showProviderPicker) {
+      providerControlRef.current?.focus({ preventScroll: true })
+    }
+    wasChoosingProvider.current = showProviderPicker
+  }, [open, showProviderPicker])
 
   // The picker offers the platform catalogue plus whatever the page already
   // resolved; anything already selected stays visible through the form value.
@@ -141,9 +219,31 @@ export function SellerChannelMutateDrawer(
     const names = new Set<string>([
       ...(catalogue?.data?.map((model) => model.id).filter(Boolean) ?? []),
       ...props.modelOptions,
+      ...currentModels,
     ])
     return [...names].map((name) => ({ label: name, value: name }))
-  }, [catalogue, props.modelOptions])
+  }, [catalogue, props.modelOptions, currentModels])
+
+  const selectProvider = (target: ChannelProviderTarget) => {
+    if (target.kind !== 'builtin') return
+    if (!allowedTypeValues.includes(target.type)) return
+    form.setValue('type', target.type, { shouldDirty: true })
+    if (!form.getValues('name').trim()) {
+      const label = CHANNEL_TYPE_OPTIONS.find(
+        (option) => option.value === target.type
+      )?.label
+      form.setValue('name', label ? t(label) : `#${target.type}`)
+    }
+    setProviderTarget(target)
+    setChoosingProvider(false)
+  }
+
+  // Field-level errors are rendered by the shared `FormMessage` and the shared
+  // `Form` focuses the first invalid control; this only reports the failure the
+  // same way the administrator drawer does.
+  const onInvalid: SubmitErrorHandler<ChannelFormValues> = () => {
+    toast.error(t('Please fix the highlighted fields before saving'))
+  }
 
   const onSubmit = async (values: ChannelFormValues) => {
     setIsSubmitting(true)
@@ -182,128 +282,274 @@ export function SellerChannelMutateDrawer(
     }
   }
 
-  const currentType = form.watch('type')
-  const currentModels = form.watch('models')
+  // Escape on the picker returns to the draft instead of discarding it, which
+  // is what the administrator drawer does once a provider has been chosen.
+  const handleOpenChange: NonNullable<
+    ComponentProps<typeof Sheet>['onOpenChange']
+  > = (nextOpen, details) => {
+    if (!nextOpen && isSubmitting) return
+    if (
+      !nextOpen &&
+      showProviderPicker &&
+      providerTarget &&
+      details.reason === 'escape-key'
+    ) {
+      details.cancel()
+      setChoosingProvider(false)
+      return
+    }
+    props.onOpenChange(nextOpen)
+  }
+
+  let description = t('Choose a provider to configure your channel.')
+  if (showProviderPicker && providerTarget) {
+    description = `${t('Current:')} ${providerLabel}`
+  } else if (isEdit) {
+    description = t(
+      "Update channel configuration and click save when you're done."
+    )
+  }
 
   return (
-    <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent className='flex h-dvh w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg'>
-        <SheetHeader className='border-b px-4 py-3 text-start sm:px-6 sm:py-4'>
-          <SheetTitle>
-            {isEdit ? t('Edit channel') : t('Add channel')}
-          </SheetTitle>
-          <SheetDescription>
-            {t(
-              'Channels are tested before a listing can be published, and the key is stored by the platform.'
-            )}
-          </SheetDescription>
-        </SheetHeader>
-
-        <Form {...form}>
-          <form
-            id='seller-channel-form'
-            onSubmit={form.handleSubmit(onSubmit)}
-            className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 sm:px-6'
-          >
-            <ChannelBasicSection>
-              <FormField
-                control={form.control}
-                name='type'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Channel type')}</FormLabel>
-                    <FormControl>
-                      <MultiSelect
-                        options={props.allowedChannelTypes.map((option) => ({
-                          label: option.label,
-                          value: String(option.value),
-                        }))}
-                        selected={[String(field.value)]}
-                        onChange={(values) => {
-                          const next = Number(values.at(-1))
-                          if (Number.isFinite(next)) field.onChange(next)
-                        }}
-                        disabled={isEdit}
-                        placeholder={t('Select channel types')}
-                      />
-                    </FormControl>
-                    {isEdit ? (
-                      <FormDescription>
-                        {t(
-                          'The channel type cannot be changed after creation.'
-                        )}
-                      </FormDescription>
-                    ) : (
-                      <FormDescription>
-                        {t(
-                          'Only channel types enabled by the operator are listed.'
-                        )}
-                      </FormDescription>
-                    )}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <ChannelNameField
-                form={form}
-                placeholder='Channel name'
-                label='Name'
-              />
-
-              <ChannelKeyField
-                form={form}
-                isEditing={isEdit}
-                descriptionActions={
-                  isEdit && currentRow ? (
-                    <span className='text-muted-foreground'>
-                      {t('Current key: {{key}}', {
-                        key: currentRow.key_masked || '-',
-                      })}
+    <>
+      <Sheet open={props.open} onOpenChange={handleOpenChange}>
+        <SheetContent className={sideDrawerContentClassName('sm:max-w-7xl')}>
+          <SheetHeader className={sideDrawerHeaderClassName('pr-12 sm:pr-14')}>
+            <div className='flex flex-col gap-2'>
+              <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
+                <SheetTitle className='flex shrink-0 items-center gap-2 sm:gap-3'>
+                  <IconBadge tone='info' size='title'>
+                    <Server className='size-5' />
+                  </IconBadge>
+                  <span>
+                    {isEdit ? t('Edit Channel') : t('Create Channel')}
+                  </span>
+                </SheetTitle>
+                {!isEdit && !showProviderPicker && (
+                  <Button
+                    ref={providerControlRef}
+                    type='button'
+                    variant='outline'
+                    aria-label={t('Change provider')}
+                    aria-description={providerLabel}
+                    title={providerLabel}
+                    className='min-w-0 shrink gap-2 sm:max-w-md'
+                    disabled={isSubmitting}
+                    onClick={() => setChoosingProvider(true)}
+                  >
+                    <ChannelTypeLogo type={currentType} size={18} />
+                    <span className='min-w-0 truncate'>{providerLabel}</span>
+                    <span className='hidden shrink-0 sm:inline'>
+                      {t('Change provider')}
                     </span>
-                  ) : undefined
-                }
-              />
-            </ChannelBasicSection>
-
-            <ChannelModelsSection>
-              <ChannelModelsField
-                selection={currentModels}
-                onChange={(values) => form.setValue('models', values)}
-                options={pickerOptions}
-                allowCreate
-                required
-                placeholder='Select models or add custom ones'
-                description={t(
-                  'Every model listed here must pass a connectivity test before publishing.'
+                    <ChevronDown className='size-4' aria-hidden='true' />
+                  </Button>
                 )}
-              />
-            </ChannelModelsSection>
+                {showProviderPicker && providerTarget && (
+                  <Button
+                    type='button'
+                    variant='outline'
+                    disabled={isSubmitting}
+                    onClick={() => setChoosingProvider(false)}
+                  >
+                    <ArrowLeft className='size-4' aria-hidden='true' />
+                    <span className='shrink-0 sm:hidden'>{t('Back')}</span>
+                    <span className='hidden shrink-0 sm:inline'>
+                      {t('Back to configuration')}
+                    </span>
+                  </Button>
+                )}
+              </div>
+              <SheetDescription
+                className='truncate'
+                title={
+                  showProviderPicker && providerTarget ? description : undefined
+                }
+              >
+                {description}
+              </SheetDescription>
+            </div>
+          </SheetHeader>
 
-            <p className='text-muted-foreground text-xs'>
-              {t('Current:')}{' '}
-              {props.allowedChannelTypes.find(
-                (option) => option.value === currentType
-              )?.label ?? `#${currentType}`}
-            </p>
-          </form>
-        </Form>
+          {showProviderPicker && (
+            <ChannelProviderPicker
+              isCreating
+              plugins={[]}
+              currentProvider={providerTarget}
+              canBindPlugin={false}
+              loading={false}
+              failed={false}
+              disabled={isSubmitting}
+              allowedTypes={allowedTypeValues}
+              // Required by the shared picker; the plugin source it retries is
+              // never offered without task-plugin binding permission.
+              onRetry={() => undefined}
+              onSelect={selectProvider}
+            />
+          )}
 
-        <SheetFooter className='border-t px-4 py-3 sm:px-6 sm:py-4'>
-          <SheetClose
-            render={<Button variant='outline' disabled={isSubmitting} />}
-          >
-            {t('Cancel')}
-          </SheetClose>
-          <Button
-            type='submit'
-            form='seller-channel-form'
-            disabled={isSubmitting}
-          >
-            {t('Save')}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+          <Form {...form}>
+            <form
+              id='seller-channel-form'
+              onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+              className={sideDrawerFormClassName('gap-5')}
+              hidden={showProviderPicker}
+            >
+              {providerTarget ? (
+                <div className='grid min-w-0 items-start gap-6 lg:grid-cols-2'>
+                  <ChannelBasicSection>
+                    <ChannelNameField
+                      form={form}
+                      placeholder={FIELD_PLACEHOLDERS.NAME}
+                    />
+
+                    {isEdit && (
+                      <FormField
+                        control={form.control}
+                        name='type'
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel required>{t('Channel type')}</FormLabel>
+                            <FormControl>
+                              <MultiSelect
+                                options={props.allowedChannelTypes.map(
+                                  (option) => ({
+                                    label: t(option.label),
+                                    value: String(option.value),
+                                  })
+                                )}
+                                selected={[String(field.value)]}
+                                onChange={() => undefined}
+                                disabled
+                                placeholder={t('Select channel types')}
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              {t(
+                                'The channel type cannot be changed after creation.'
+                              )}
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+
+                    <ChannelKeyField
+                      form={form}
+                      isEditing={isEdit}
+                      label='API Key'
+                      required
+                      placeholder={
+                        isEdit
+                          ? t('Leave empty to keep existing key')
+                          : t(getKeyPromptForType(currentType))
+                      }
+                      description={
+                        isEdit
+                          ? t(
+                              'Enter new key to update, or leave empty to keep current key'
+                            )
+                          : t(FIELD_DESCRIPTIONS.KEY)
+                      }
+                      descriptionActions={
+                        isEdit && currentRow ? (
+                          <span className='text-muted-foreground'>
+                            {t('Current key: {{key}}', {
+                              key: currentRow.key_masked || '-',
+                            })}
+                          </span>
+                        ) : undefined
+                      }
+                    />
+                  </ChannelBasicSection>
+
+                  <ChannelModelsSection>
+                    <div className='border-border/60 bg-muted/10 rounded-lg border p-4'>
+                      <ChannelModelsField
+                        selection={currentModels}
+                        onChange={(values) => form.setValue('models', values)}
+                        options={pickerOptions}
+                        allowCreate
+                        createLabel='Add custom model "{{value}}"'
+                        maxVisibleChips={8}
+                        copyChipOnClick
+                        required
+                        placeholder='Select models or add custom ones'
+                        description={t(FIELD_DESCRIPTIONS.MODELS)}
+                        header={
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            disabled={currentModels.length === 0}
+                            onClick={() => setModelsDialogOpen(true)}
+                          >
+                            <Settings
+                              className='mr-2 h-4 w-4'
+                              aria-hidden='true'
+                            />
+                            {t('Configure Models')}
+                          </Button>
+                        }
+                        after={
+                          <p className='text-muted-foreground text-xs'>
+                            {t(
+                              'Every model listed here must pass a connectivity test before publishing.'
+                            )}
+                          </p>
+                        }
+                      />
+                    </div>
+                  </ChannelModelsSection>
+                </div>
+              ) : null}
+            </form>
+          </Form>
+
+          <SheetFooter className={sideDrawerFooterClassName()}>
+            {showProviderPicker && providerTarget ? (
+              <Button
+                type='button'
+                variant='outline'
+                disabled={isSubmitting}
+                onClick={() => setChoosingProvider(false)}
+              >
+                {t('Cancel')}
+              </Button>
+            ) : (
+              <SheetClose
+                render={<Button variant='outline' disabled={isSubmitting} />}
+              >
+                {t('Cancel')}
+              </SheetClose>
+            )}
+            {!showProviderPicker && (
+              <Button
+                type='submit'
+                form='seller-channel-form'
+                disabled={isSubmitting}
+              >
+                {isSubmitting && (
+                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                )}
+                {isEdit ? t('Update Channel') : t('Create Channel')}
+              </Button>
+            )}
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      {modelsDialogOpen && (
+        <ConfigureModelsDialog
+          open
+          models={currentModels}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setModelsDialogOpen(false)
+          }}
+          onApply={(values) => form.setValue('models', values)}
+        />
+      )}
+    </>
   )
 }

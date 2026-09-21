@@ -1073,6 +1073,7 @@
     "Chinese": "Tiếng Trung",
     "Choose a complete upstream protocol plan or edit individual route groups.": "Chọn cấu hình giao thức thượng nguồn đầy đủ hoặc chỉnh sửa từng nhóm route.",
     "Choose a provider or plugin to configure your channel.": "Chọn nhà cung cấp hoặc plugin để cấu hình kênh.",
+    "Choose a provider to configure your channel.": "Chọn nhà cung cấp để cấu hình kênh.",
     "Choose a username": "Chọn tên người dùng",
     "Choose a valid IANA timezone.": "Chọn múi giờ IANA hợp lệ.",
     "Choose an amount and payment method": "Chọn số tiền và phương thức thanh toán",

@@ -1073,6 +1073,7 @@
     "Chinese": "Китайский",
     "Choose a complete upstream protocol plan or edit individual route groups.": "Выберите полную схему протокола поставщика или измените группы маршрутов.",
     "Choose a provider or plugin to configure your channel.": "Выберите поставщика или плагин для настройки канала.",
+    "Choose a provider to configure your channel.": "Выберите поставщика для настройки канала.",
     "Choose a username": "Выберите имя пользователя",
     "Choose a valid IANA timezone.": "Выберите допустимый часовой пояс IANA.",
     "Choose an amount and payment method": "Выберите сумму и способ оплаты",

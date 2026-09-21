@@ -17,7 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReactNode } from 'react'
-import type { FieldValues, Path, UseFormReturn } from 'react-hook-form'
+import {
+  useFormContext,
+  type FieldValues,
+  type Path,
+  type UseFormReturn,
+} from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { MultiSelect, type Option } from '@/components/multi-select'
@@ -151,12 +156,17 @@ export function ChannelKeyField<TFieldValues extends FieldValues>(props: {
  * `FormControl` and validation message both drawers need.
  *
  * `selection`/`onChange` keep the caller's own storage shape: the admin form
- * stores a comma-separated string, the marketplace form a string array.
+ * stores a comma-separated string, the marketplace form a string array. The
+ * field is bound through `FormField` so `FormLabel`/`FormControl`/`FormMessage`
+ * resolve the real field state and the validation message is displayed instead
+ * of silently rendering nothing.
  */
 export function ChannelModelsField(props: {
   selection: string[]
   onChange: (values: string[]) => void
   options: Option[]
+  /** Form field the picker reports errors for; both drawers use `models`. */
+  name?: string
   disabled?: boolean
   allowCreate?: boolean
   createLabel?: string
@@ -171,32 +181,39 @@ export function ChannelModelsField(props: {
   after?: ReactNode
 }) {
   const { t } = useTranslation()
+  const { control } = useFormContext()
   return (
-    <FormItem role='group' aria-label={t('Models')} className='space-y-3'>
-      <div className='flex items-start justify-between gap-3'>
-        <div className='min-w-0 space-y-1'>
-          <FormLabel required={props.required}>{t('Models')}</FormLabel>
-          {props.description ? (
-            <FormDescription>{props.description}</FormDescription>
-          ) : null}
-        </div>
-        {props.header}
-      </div>
-      <FormControl>
-        <MultiSelect
-          options={props.options}
-          selected={props.selection}
-          onChange={props.onChange}
-          allowCreate={props.allowCreate}
-          createLabel={props.createLabel}
-          disabled={props.disabled}
-          placeholder={t(props.placeholder)}
-          maxVisibleChips={props.maxVisibleChips}
-          copyChipOnClick={props.copyChipOnClick}
-        />
-      </FormControl>
-      {props.after}
-      <FormMessage />
-    </FormItem>
+    <FormField
+      control={control}
+      name={(props.name ?? 'models') as Path<FieldValues>}
+      render={() => (
+        <FormItem role='group' aria-label={t('Models')} className='space-y-3'>
+          <div className='flex items-start justify-between gap-3'>
+            <div className='min-w-0 space-y-1'>
+              <FormLabel required={props.required}>{t('Models')}</FormLabel>
+              {props.description ? (
+                <FormDescription>{props.description}</FormDescription>
+              ) : null}
+            </div>
+            {props.header}
+          </div>
+          <FormControl>
+            <MultiSelect
+              options={props.options}
+              selected={props.selection}
+              onChange={props.onChange}
+              allowCreate={props.allowCreate}
+              createLabel={props.createLabel}
+              disabled={props.disabled}
+              placeholder={t(props.placeholder)}
+              maxVisibleChips={props.maxVisibleChips}
+              copyChipOnClick={props.copyChipOnClick}
+            />
+          </FormControl>
+          {props.after}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   )
 }

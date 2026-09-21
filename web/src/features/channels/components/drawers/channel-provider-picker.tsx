@@ -42,6 +42,7 @@ import { resolveLocalizedText } from '@/lib/localized-text'
 import type { TaskPluginOption } from '../../api'
 import {
   CHANNEL_PROVIDER_PRESENTATION,
+  CHANNEL_TYPE_CUSTOM,
   CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_SUB2API,
@@ -66,6 +67,17 @@ type ChannelProviderPickerProps = {
   disabled: boolean
   onRetry: () => void
   onSelect: (target: ChannelProviderTarget) => void
+  /**
+   * Restricts the built-in list to exactly these channel types.
+   *
+   * The marketplace seller form may only upload operator-allowed types, so it
+   * passes its whitelist here. An explicitly allowed type is offered even when
+   * the unrestricted picker would hide it during creation (legacy Zhipu), the
+   * numeric "use channel type N" escape hatch stays disabled because that could
+   * produce a type the seller API rejects, and categories that hold no allowed
+   * type are not offered at all.
+   */
+  allowedTypes?: readonly number[]
 }
 
 export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
@@ -73,8 +85,40 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [search, setSearch] = useState('')
   const [selectedFilter, setSelectedFilter] = useState('all')
-  const filter =
-    !props.canBindPlugin && selectedFilter === 'plugin' ? 'all' : selectedFilter
+  const allowedTypes = props.allowedTypes
+  const restrictedTypeSet = useMemo(
+    () => (allowedTypes ? new Set(allowedTypes) : null),
+    [allowedTypes]
+  )
+  // Categories that hold at least one allowed type; null means unrestricted.
+  const availableCategories = useMemo(() => {
+    if (!restrictedTypeSet) return null
+    const categories = new Set<'gateway' | 'custom'>()
+    for (const option of CHANNEL_TYPE_OPTIONS) {
+      if (!restrictedTypeSet.has(option.value)) continue
+      if (
+        option.value === CHANNEL_TYPE_NEW_API ||
+        option.value === CHANNEL_TYPE_SUB2API
+      ) {
+        categories.add('gateway')
+      }
+      if (
+        option.value === CHANNEL_TYPE_CUSTOM ||
+        option.value === CHANNEL_TYPE_ADVANCED_CUSTOM
+      ) {
+        categories.add('custom')
+      }
+    }
+    return categories
+  }, [restrictedTypeSet])
+  let filter = selectedFilter
+  if (!props.canBindPlugin && filter === 'plugin') filter = 'all'
+  if (filter === 'gateway' && availableCategories?.has('gateway') === false) {
+    filter = 'all'
+  }
+  if (filter === 'custom' && availableCategories?.has('custom') === false) {
+    filter = 'all'
+  }
   const keyword = search.trim().toLocaleLowerCase()
   const options = useMemo(() => {
     const availablePlugins =
@@ -115,6 +159,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
       searchText: string
     }> = []
     for (const option of CHANNEL_TYPE_OPTIONS) {
+      if (restrictedTypeSet && !restrictedTypeSet.has(option.value)) continue
       if (option.value === CHANNEL_TYPE_TASK_PLUGIN) {
         if (!props.canBindPlugin || (filter !== 'all' && filter !== 'plugin')) {
           continue
@@ -133,12 +178,16 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
           })
         }
       } else if (filter !== 'plugin') {
-        // Keep legacy Zhipu available when editing existing channels.
-        if (props.isCreating && option.value === 16) continue
-        if (props.isCreating && option.value === 7) continue
-        if (replacedTypes.has(option.value)) continue
+        // Keep legacy Zhipu available when editing existing channels, and when
+        // the caller explicitly allowed it (marketplace whitelist).
+        if (!restrictedTypeSet) {
+          if (props.isCreating && option.value === 16) continue
+          if (props.isCreating && option.value === 7) continue
+          if (replacedTypes.has(option.value)) continue
+        }
         const isCustom =
-          option.value === 8 || option.value === CHANNEL_TYPE_ADVANCED_CUSTOM
+          option.value === CHANNEL_TYPE_CUSTOM ||
+          option.value === CHANNEL_TYPE_ADVANCED_CUSTOM
         const isGateway =
           option.value === CHANNEL_TYPE_NEW_API ||
           option.value === CHANNEL_TYPE_SUB2API
@@ -184,6 +233,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
     filter,
     i18n.language,
     keyword,
+    restrictedTypeSet,
     props.isCreating,
     props.canBindPlugin,
     props.currentProvider,
@@ -199,6 +249,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
     /^\d+$/.test(search.trim()) &&
     Number.isSafeInteger(customType) &&
     customType > 0 &&
+    (restrictedTypeSet === null || restrictedTypeSet.has(customType)) &&
     !CHANNEL_TYPE_OPTIONS.some((option) => option.value === customType)
   const showPluginStatus =
     props.canBindPlugin && (filter === 'all' || filter === 'plugin')
@@ -230,12 +281,16 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
             {t('Plugins')}
           </TabsTrigger>
         )}
-        <TabsTrigger value='gateway' className='h-auto'>
-          {t('Gateways')}
-        </TabsTrigger>
-        <TabsTrigger value='custom' className='h-auto'>
-          {t('Custom')}
-        </TabsTrigger>
+        {availableCategories?.has('gateway') !== false && (
+          <TabsTrigger value='gateway' className='h-auto'>
+            {t('Gateways')}
+          </TabsTrigger>
+        )}
+        {availableCategories?.has('custom') !== false && (
+          <TabsTrigger value='custom' className='h-auto'>
+            {t('Custom')}
+          </TabsTrigger>
+        )}
       </TabsList>
       {/* Keep the search and command state when changing categories. */}
       <TabsContent

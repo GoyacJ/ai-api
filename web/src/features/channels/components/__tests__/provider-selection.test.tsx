@@ -865,3 +865,81 @@ test('an empty plugin filter reports that no plugins can be bound', async () => 
   expect(screen.getByText('No plugins available for binding')).toBeVisible()
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
 })
+
+test('an allowedTypes restriction offers exactly those built-in providers', () => {
+  render(
+    <ChannelProviderPicker
+      isCreating
+      plugins={[]}
+      canBindPlugin={false}
+      loading={false}
+      failed={false}
+      disabled={false}
+      allowedTypes={[1, 43]}
+      onRetry={vi.fn()}
+      onSelect={vi.fn()}
+    />
+  )
+  expect(screen.getAllByRole('option')).toHaveLength(2)
+  expect(
+    screen.getByRole('option', { name: 'OpenAI Built-in #1' })
+  ).toBeVisible()
+  expect(
+    screen.getByRole('option', { name: 'DeepSeek Built-in #43' })
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('option', { name: 'Anthropic Built-in #14' })
+  ).not.toBeInTheDocument()
+  // Categories that hold no allowed type are not offered at all.
+  expect(
+    screen.queryByRole('tab', { name: 'Gateways' })
+  ).not.toBeInTheDocument()
+  expect(screen.queryByRole('tab', { name: 'Custom' })).not.toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'All' })).toBeVisible()
+})
+
+test('an allowedTypes restriction keeps a whitelisted legacy type that creation would otherwise hide', async () => {
+  const select = vi.fn()
+  const user = userEvent.setup()
+  render(
+    <ChannelProviderPicker
+      isCreating
+      plugins={[]}
+      canBindPlugin={false}
+      loading={false}
+      failed={false}
+      disabled={false}
+      allowedTypes={[1, 16]}
+      onRetry={vi.fn()}
+      onSelect={select}
+    />
+  )
+  const legacy = screen.getByRole('option', { name: 'Zhipu Built-in #16' })
+  expect(legacy).toBeVisible()
+  await user.click(legacy)
+  expect(select).toHaveBeenCalledWith({ kind: 'builtin', type: 16 })
+})
+
+test('an allowedTypes restriction never offers an unlisted type through numeric search', async () => {
+  const select = vi.fn()
+  const user = userEvent.setup()
+  render(
+    <ChannelProviderPicker
+      isCreating
+      plugins={[]}
+      canBindPlugin={false}
+      loading={false}
+      failed={false}
+      disabled={false}
+      allowedTypes={[1, 43]}
+      onRetry={vi.fn()}
+      onSelect={select}
+    />
+  )
+  const search = screen.getByRole('combobox')
+  await user.type(search, '999')
+  expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('tab', { name: 'All' }))
+  expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  expect(select).not.toHaveBeenCalled()
+})

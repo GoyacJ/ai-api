@@ -1073,6 +1073,7 @@
     "Chinese": "Chinois",
     "Choose a complete upstream protocol plan or edit individual route groups.": "Choisissez un plan de protocole amont complet ou modifiez les groupes de routes.",
     "Choose a provider or plugin to configure your channel.": "Choisissez un fournisseur ou une extension pour configurer le canal.",
+    "Choose a provider to configure your channel.": "Choisissez un fournisseur pour configurer le canal.",
     "Choose a username": "Choisir un nom d'utilisateur",
     "Choose a valid IANA timezone.": "Choisissez un fuseau horaire IANA valide.",
     "Choose an amount and payment method": "Choisir un montant et un mode de paiement",

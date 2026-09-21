@@ -63,11 +63,7 @@ function DrawerHarness() {
   )
 }
 
-function renderDrawer() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  client.setQueryData(['status'], { marketplace_enabled: true })
+function renderWithClient(client: QueryClient) {
   clients.push(client)
   render(
     <I18nextProvider i18n={i18n}>
@@ -77,6 +73,26 @@ function renderDrawer() {
         </SellerChannelsProvider>
       </QueryClientProvider>
     </I18nextProvider>
+  )
+}
+
+function renderDrawer() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  client.setQueryData(['status'], { marketplace_enabled: true })
+  renderWithClient(client)
+}
+
+/**
+ * The drawer opens on the shared provider picker, exactly like the
+ * administrator channel drawer; the create contract is only reachable after a
+ * provider has been chosen.
+ */
+async function selectProvider(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole('dialog')
+  await user.click(
+    await screen.findByRole('option', { name: 'OpenAI Built-in #1' })
   )
 }
 
@@ -123,11 +139,13 @@ afterEach(() => {
 })
 
 it('does not offer any control the seller channel API rejects', async () => {
+  const user = userEvent.setup()
   renderDrawer()
   await screen.findByRole('dialog')
 
-  // Fields the seller API refuses (D9) or never accepts must not be editable.
-  for (const label of [
+  // Fields the seller API refuses (D9) or never accepts must not be editable,
+  // on the provider step or in the configuration step.
+  const forbidden = [
     'Base URL',
     'Groups',
     'Model Mapping',
@@ -142,30 +160,63 @@ it('does not offer any control the seller channel API rejects', async () => {
     'Weight',
     'Tag',
     'Remark',
-  ]) {
+  ]
+  for (const label of forbidden) {
     expect(screen.queryByLabelText(new RegExp(`^${label}`))).toBeNull()
   }
+  await selectProvider(user)
+  for (const label of forbidden) {
+    expect(screen.queryByLabelText(new RegExp(`^${label}`))).toBeNull()
+  }
+
   // The fields the API does accept stay present, and models stay required so a
   // listing can still pass the per-model connectivity test before publishing.
-  expect(await screen.findByLabelText('Channel type *')).toBeInTheDocument()
-  expect(screen.getByLabelText('Name *')).toBeInTheDocument()
-  expect(screen.getByLabelText('Channel key *')).toBeInTheDocument()
+  expect(await screen.findByLabelText('Name *')).toBeInTheDocument()
+  expect(screen.getByLabelText('API Key *')).toBeInTheDocument()
   expect(screen.getByLabelText('Models *')).toBeInTheDocument()
+  // The provider picker itself never offers the admin-only task plugin source.
+  expect(screen.queryByRole('tab', { name: 'Plugins' })).toBeNull()
+  expect(screen.queryByLabelText('Task plugin *')).toBeNull()
+})
+
+it('surfaces field errors and focuses the first invalid control on submit', async () => {
+  const user = userEvent.setup()
+  const calls = captureSellerChannelCalls()
+  renderDrawer()
+  await selectProvider(user)
+
+  // The provider step prefills the name, so the key and models are still empty.
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  expect(await screen.findByText('Please enter the channel key')).toBeVisible()
+  expect(
+    screen.getByText('Please select at least one model')
+  ).toBeInTheDocument()
+  expect(screen.getByLabelText('API Key *')).toHaveFocus()
+  expect(screen.getByLabelText('API Key *')).toHaveAttribute(
+    'aria-invalid',
+    'true'
+  )
+  expect(calls).toHaveLength(0)
 })
 
 it('submits only type, key, models and name when creating a channel', async () => {
   const user = userEvent.setup()
   const calls = captureSellerChannelCalls()
   renderDrawer()
-  await screen.findByRole('dialog')
+  await selectProvider(user)
 
-  await user.type(screen.getByLabelText('Name *'), 'Resale channel')
-  await user.type(screen.getByLabelText('Channel key *'), 'sk-test')
+  // Same prefill the admin drawer applies: the provider name seeds the field.
+  const name = screen.getByLabelText('Name *')
+  expect(name).toHaveValue('OpenAI')
+  await user.clear(name)
+  await user.type(name, 'Resale channel')
+  await user.type(screen.getByLabelText('API Key *'), 'sk-test')
   await user.click(screen.getByLabelText('Models *'))
   await user.click(await screen.findByRole('option', { name: 'gpt-4o' }))
   // Base UI keeps the sheet footer inert until the combobox popup closes.
   await user.keyboard('{Escape}')
-  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() => expect(calls).toHaveLength(1))
   expect(calls[0].url).toBe('/api/user/marketplace/channels')
