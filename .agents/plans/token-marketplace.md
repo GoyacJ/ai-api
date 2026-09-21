@@ -760,7 +760,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 | M6 | 已完成 | 2026-09-20 | 2026-09-21 | caf27e042, 79be68d60 | 通用门禁 + 前端门禁通过（见 14.1 M6 记录） |
 | R1 | 已完成 | 2026-09-20 | 2026-09-21 | 3b754ec60, 66870bca5 | 全部门禁通过；端到端 68/68（见 14.1 R1 记录） |
 | C1 | 已完成 | 2026-09-21 | 2026-09-21 | a67a1b509 | 通用门禁 + 安全门禁通过（见 14.1 C1 记录） |
-| C2 | 未开始 | | | | |
+| C2 | 已完成 | 2026-09-21 | 2026-09-21 | 7b4d61acc | 通用门禁 + 计费门禁通过（见 14.1 C2 记录） |
 | C3 | 未开始 | | | | |
 | C4 | 未开始 | | | | |
 | C5 | 未开始 | | | | |
@@ -1421,6 +1421,142 @@ D9 override 字段（11.6 第 3 条）：
      收紧了白名单）。
   2. 仅允许 443 端口；若上游以非标端口提供服务，需运营者调整
      MarketplaceCustomBaseURLPort。当前按 C1「端口白名单 443」执行。
+```
+
+### C2 本地计数结算（提交 7b4d61acc）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>                          结果: 输出为空
+命令: GOWORK=off go build ./...                    结果: 通过
+命令: GOWORK=off go vet ./...                      结果: 通过
+命令: make test                                    结果: 全部包 ok（含新增测试）
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配
+命令: cd relaykit && GOWORK=off go build ./...      结果: 通过
+新增测试文件: 0 个（全部扩展既有文件：
+  service/text_quota_test.go、controller/marketplace_seller_test.go、
+  relay/relay_task_test.go）
+测试断言: testify/require + testify/assert
+未在 docs/、plugins/ 新增文件；未改 relaykit/ 与 go.mod；未改 GORM/驱动版本
+未覆盖: 无
+```
+
+计费门禁（11.4）：
+
+```
+1. 已通读 .agents/rules/billing.md（本次改动触及 service/text_quota.go）
+2. 额度换算：本次未新增额度换算。结算仍走 marketplaceTextQuota →
+   common.QuotaFromDecimalChecked → noteQuotaClamp → attachQuotaSaturation；
+   本地计数只产出 int 计数，不参与额度数学。
+   命令: grep -n 'int(' <改动文件>  结果: 仅分页 total、sjson 时间戳等
+   非计费转换，无新增裸转换。
+3. 缺价拒绝而非回退：沿用一期 ModelPriceHelper 的市场分支
+   （relay/helper/price_marketplace.go），命中快照缺失即 400
+   "模型 %s 不在该市场订单的定价快照内，拒绝请求"，
+   由 TestMarketplaceTextQuotaUsesSnapshotPrices 所在套件覆盖。
+4. 预扣费 → 结算 → 退款链与 7.5 不变量：
+   命令: go test ./service/ -run 'Marketplace' -count=1  结果: ok
+   TestMarketplaceSettlementDatabaseMatrix（SQLite/MySQL/PostgreSQL 三库）、
+   TestMarketplaceSellerSettlementReleasesIncome、
+   TestMarketplaceTextQuotaUsesSnapshotPrices 均继续通过。
+5. 买家钱包不变（D2）：
+   TestMarketplaceTextQuotaUsesSnapshotPrices 断言市场请求后买家 Quota 不变。
+6. 未改内置价格与 ratio_setting 数据。
+```
+
+本地计数规则验证：
+
+```
+命令: go test ./service/ -run 'TestMarketplaceCustomChannel|TestMarketplaceOfficialChannel' -count=1
+结果: ok
+
+上游 usage 虚报 100 倍 → 扣费不变
+  TestMarketplaceCustomChannelIgnoresInflatedUpstreamUsage
+  同一 RelayInfo 下 honest(usage=本地值) 与 inflated(usage=100×) 的
+  summary.Quota 相等，且 PromptTokens/CompletionTokens 等于本地计数；
+  缓存/图片/音频 tokens 置 999 也不改变扣费，summary 中三者归零。
+上游 usage 缺失 → 扣费正常
+  TestMarketplaceCustomChannelBillsWhenUpstreamUsageMissing
+  usage 为空结构体与 nil 两种情况下 Quota 都等于本地计数定价，
+  hasBillableUsage() 为 true（不会被判为"无法扣费"）。
+流式中断 → 按已收到文本计费
+  TestMarketplaceCustomChannelStreamInterruptionBillsReceivedText
+  SetMarketplaceResponseText("partial answer") 的 CompletionTokens 等于
+  CountTextToken("partial answer")，且严格小于完整文本的扣费。
+official 渠道仍按上游 usage
+  TestMarketplaceOfficialChannelKeepsUpstreamUsage
+  ChannelTrustLevel=1 时 PromptTokens/CompletionTokens 直接取上游 1234/567，
+  已发布的正文文本被忽略。
+```
+
+端点限定验证：
+
+```
+命令: go test ./controller/ -run TestMarketplaceCustomChannelEndpointGate -count=1
+命令: go test ./relay/ -run TestRelayTaskSubmitRejectsCustomMarketplaceChannel -count=1
+结果: ok
+
+- controller.Relay 在渠道选定后、分发前统一判定：
+  OpenAI 文本对话放行；Claude 仅 channel.Type = Anthropic；Gemini 仅
+  channel.Type = Gemini 且路径不含 embed；其余
+  （图片、Embedding、Rerank、音频、Realtime、ResponsesCompact、AlphaSearch）
+  返回 400 invalid_request "自定义上游渠道仅支持文本对话类端点" + SkipRetry。
+- 任务类端点不经 controller.Relay，故在 relay/relay_task.go 的
+  RelayTaskSubmit 于 InitChannelMeta 之后直接拒绝（TaskError code
+  invalid_request / 400）。
+- Responses WebSocket 在 relay/responses_websocket.go 的
+  selectResponsesWSChannel 中同样拒绝。
+- official 挂单（trust_level = 1）与订单外的 custom 渠道不受影响，保持原有
+  各端点计费路径。
+```
+
+实现要点：
+
+```
+- RelayInfo.marketplaceResponseText（string，非 builder）承载本次上游尝试的
+  回复正文；SetMarketplaceResponseText / MarketplaceResponseText 访问，
+  InitChannelMeta 每次尝试前清空，避免重试继承上一次正文。
+  选 string 而非 gin context key 是因为 service 不能 import relay，
+  而 relay/common 可被 service import；写入发生在 handler 返回前，
+  与既有 ResponseText2Usage 回退依赖同一 happens-before 顺序。
+- 发布正文的位置：OpenAI 流式/非流式（relay-openai.go）、OpenAI Responses
+  与两条桥接（relay_responses.go、chat_via_responses.go、
+  responses_via_chat.go）、Claude 流式/非流式（HandleStreamFinalResponse、
+  HandleClaudeResponseData）、Gemini 流式/非流式/原生/Responses 桥接、
+  Responses WebSocket（finishResponsesWSAccumulator 在每次 Finish 前重发）。
+- ResponsesUsageAccumulator 新增 OutputText() 导出访问器，暴露私有
+  outputText builder。
+- 结算入口：calculateTextQuotaSummary 在市场订单分支内，仅当
+  ChannelTrustLevel == ChannelTrustLevelCustom 时以本地计数替换
+  prompt/completion，并把缓存/音频/图片/推理折扣项与工具调用附加费归零；
+  marketplaceTextQuota 只按快照输入/输出单价计价，因此缓存等项归零后
+  不再影响扣费。
+- 输入计数用 CountRequestToken（非 EstimateRequestToken，后者在
+  constant.CountToken 关闭时返回 0），失败时回退到
+  GetEstimatePromptTokens 并 LogWarn。
+- 日志：custom 渠道写 other.admin_info.usage_billing_path =
+  "marketplace-local-count"，并把上游自报 usage 原样写入
+  other.admin_info.upstream_usage{prompt_tokens, completion_tokens,
+  total_tokens}；不参与扣费。
+- 偏差告警：|upstream_total - local_total| / max(...) 超过
+  marketplace_setting.custom_channel_usage_deviation_threshold 时
+  logger.LogWarn；阈值为 0 表示关闭。
+- 新增配置键（已获用户批准）：
+  marketplace_setting.custom_channel_usage_deviation_threshold（0–1，
+  默认 0.5，0 关闭告警），经管理员设置接口读写，校验
+  "自定义渠道用量偏差阈值必须在 0 到 1 之间"。
+- 未新增表/字段/状态；本里程碑不改 schema，故未触发数据库门禁。
+```
+
+未解决:
+
+```
+1. 结算依赖 handler 是否发布了正文。文本对话端点在 custom 渠道上全部
+   覆盖；若某个文本端点未发布正文，输出按 0 计费（仍不使用上游 usage），
+   这是刻意选择：宁可少收也不让不可信上游决定扣费。
+2. 偏差阈值只产生告警，不会自动暂停挂单；自动处置属于 C3 探针的职责。
 ```
 
 ---
