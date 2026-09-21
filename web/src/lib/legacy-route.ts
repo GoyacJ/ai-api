@@ -34,6 +34,20 @@ const legacyConsoleRoutes: Record<string, string> = {
   '/console/task': '/usage-logs/task',
 }
 
+/**
+ * Marketplace self-service pages that moved into the wallet's tabs.
+ *
+ * The routes themselves are gone. These mappings keep a bookmark (and the
+ * marketplace-token deep link) working: the target carries the tab, and
+ * buildTargetHref forwards the remaining parameters, so
+ * `/marketplace/my/orders?order=42` lands on `/wallet?tab=orders&order=42`.
+ */
+const legacyMarketplaceRoutes: Record<string, string> = {
+  '/marketplace/my/orders': '/wallet?tab=orders',
+  '/marketplace/my/listings': '/wallet?tab=listings',
+  '/marketplace/my/ledger': '/wallet?tab=earnings',
+}
+
 const legacySettingsTabs: Record<string, string> = {
   operation: '/system-settings/operations/behavior',
   dashboard: '/system-settings/content/dashboard',
@@ -54,9 +68,21 @@ function normalizeLegacyPath(pathname: string): string {
   return pathname.replace(/\/+$/, '')
 }
 
+/**
+ * Build the redirect target, forwarding the source's query and hash.
+ *
+ * The target's own parameters win: a mapping such as
+ * `/marketplace/my/orders -> /wallet?tab=orders` must not end up with a second
+ * `tab` from the source URL. Two values for one key reach the target as an
+ * array, which every `validateSearch` schema rejects, and a schema that
+ * `.catch()`es the failure would silently drop the parameter the redirect
+ * exists to set (landing the user on the wrong wallet tab).
+ */
 function buildTargetHref(targetPath: string, source: URL): string {
   const target = new URL(targetPath, legacyOrigin)
+  const reserved = new Set(target.searchParams.keys())
   source.searchParams.forEach((value, key) => {
+    if (reserved.has(key)) return
     target.searchParams.append(key, value)
   })
   target.hash = source.hash
@@ -93,6 +119,9 @@ export function resolveLegacyRoute(rawHref: string): string | null {
     const chatID = pathname.slice('/console/chat/'.length)
     return buildTargetHref(chatID ? `/chat/${chatID}` : '/dashboard', source)
   }
+
+  const marketplaceTarget = legacyMarketplaceRoutes[pathname]
+  if (marketplaceTarget) return buildTargetHref(marketplaceTarget, source)
 
   const target = legacyConsoleRoutes[pathname]
   if (target) return buildTargetHref(target, source)

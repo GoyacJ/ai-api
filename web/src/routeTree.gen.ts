@@ -61,9 +61,6 @@ import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$model
 import { Route as AuthenticatedMarketplaceAdminListingsRouteImport } from './routes/_authenticated/marketplace/admin/listings'
 import { Route as AuthenticatedMarketplaceAdminOrdersRouteImport } from './routes/_authenticated/marketplace/admin/orders'
 import { Route as AuthenticatedMarketplaceMyChannelsRouteImport } from './routes/_authenticated/marketplace/my/channels'
-import { Route as AuthenticatedMarketplaceMyLedgerRouteImport } from './routes/_authenticated/marketplace/my/ledger'
-import { Route as AuthenticatedMarketplaceMyListingsRouteImport } from './routes/_authenticated/marketplace/my/listings'
-import { Route as AuthenticatedMarketplaceMyOrdersRouteImport } from './routes/_authenticated/marketplace/my/orders'
 import { Route as AuthenticatedSystemSettingsAuthIndexRouteImport } from './routes/_authenticated/system-settings/auth/index'
 import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
 import { Route as AuthenticatedSystemSettingsBillingIndexRouteImport } from './routes/_authenticated/system-settings/billing/index'
@@ -361,24 +358,6 @@ const AuthenticatedMarketplaceMyChannelsRoute =
     path: '/marketplace/my/channels',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedMarketplaceMyLedgerRoute =
-  AuthenticatedMarketplaceMyLedgerRouteImport.update({
-    id: '/marketplace/my/ledger',
-    path: '/marketplace/my/ledger',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedMarketplaceMyListingsRoute =
-  AuthenticatedMarketplaceMyListingsRouteImport.update({
-    id: '/marketplace/my/listings',
-    path: '/marketplace/my/listings',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedMarketplaceMyOrdersRoute =
-  AuthenticatedMarketplaceMyOrdersRouteImport.update({
-    id: '/marketplace/my/orders',
-    path: '/marketplace/my/orders',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedSystemSettingsAuthIndexRoute =
   AuthenticatedSystemSettingsAuthIndexRouteImport.update({
     id: '/auth/',
@@ -527,9 +506,6 @@ export interface FileRoutesByFullPath {
   '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
   '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
-  '/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
-  '/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
-  '/marketplace/my/orders': typeof AuthenticatedMarketplaceMyOrdersRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -597,9 +573,6 @@ export interface FileRoutesByTo {
   '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
   '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
-  '/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
-  '/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
-  '/marketplace/my/orders': typeof AuthenticatedMarketplaceMyOrdersRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -671,9 +644,6 @@ export interface FileRoutesById {
   '/_authenticated/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/_authenticated/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
   '/_authenticated/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
-  '/_authenticated/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
-  '/_authenticated/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
-  '/_authenticated/marketplace/my/orders': typeof AuthenticatedMarketplaceMyOrdersRoute
   '/_authenticated/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/_authenticated/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/_authenticated/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -744,9 +714,6 @@ export interface FileRouteTypes {
     | '/marketplace/admin/listings'
     | '/marketplace/admin/orders'
     | '/marketplace/my/channels'
-    | '/marketplace/my/ledger'
-    | '/marketplace/my/listings'
-    | '/marketplace/my/orders'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -814,9 +781,6 @@ export interface FileRouteTypes {
     | '/marketplace/admin/listings'
     | '/marketplace/admin/orders'
     | '/marketplace/my/channels'
-    | '/marketplace/my/ledger'
-    | '/marketplace/my/listings'
-    | '/marketplace/my/orders'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -887,9 +851,6 @@ export interface FileRouteTypes {
     | '/_authenticated/marketplace/admin/listings'
     | '/_authenticated/marketplace/admin/orders'
     | '/_authenticated/marketplace/my/channels'
-    | '/_authenticated/marketplace/my/ledger'
-    | '/_authenticated/marketplace/my/listings'
-    | '/_authenticated/marketplace/my/orders'
     | '/_authenticated/system-settings/auth/$section'
     | '/_authenticated/system-settings/billing/$section'
     | '/_authenticated/system-settings/content/$section'
@@ -1295,27 +1256,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMarketplaceMyChannelsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/marketplace/my/ledger': {
-      id: '/_authenticated/marketplace/my/ledger'
-      path: '/marketplace/my/ledger'
-      fullPath: '/marketplace/my/ledger'
-      preLoaderRoute: typeof AuthenticatedMarketplaceMyLedgerRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/marketplace/my/listings': {
-      id: '/_authenticated/marketplace/my/listings'
-      path: '/marketplace/my/listings'
-      fullPath: '/marketplace/my/listings'
-      preLoaderRoute: typeof AuthenticatedMarketplaceMyListingsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/marketplace/my/orders': {
-      id: '/_authenticated/marketplace/my/orders'
-      path: '/marketplace/my/orders'
-      fullPath: '/marketplace/my/orders'
-      preLoaderRoute: typeof AuthenticatedMarketplaceMyOrdersRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/system-settings/auth/': {
       id: '/_authenticated/system-settings/auth/'
       path: '/auth'
@@ -1546,9 +1486,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMarketplaceAdminListingsRoute: typeof AuthenticatedMarketplaceAdminListingsRoute
   AuthenticatedMarketplaceAdminOrdersRoute: typeof AuthenticatedMarketplaceAdminOrdersRoute
   AuthenticatedMarketplaceMyChannelsRoute: typeof AuthenticatedMarketplaceMyChannelsRoute
-  AuthenticatedMarketplaceMyLedgerRoute: typeof AuthenticatedMarketplaceMyLedgerRoute
-  AuthenticatedMarketplaceMyListingsRoute: typeof AuthenticatedMarketplaceMyListingsRoute
-  AuthenticatedMarketplaceMyOrdersRoute: typeof AuthenticatedMarketplaceMyOrdersRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1582,10 +1519,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedMarketplaceAdminOrdersRoute,
   AuthenticatedMarketplaceMyChannelsRoute:
     AuthenticatedMarketplaceMyChannelsRoute,
-  AuthenticatedMarketplaceMyLedgerRoute: AuthenticatedMarketplaceMyLedgerRoute,
-  AuthenticatedMarketplaceMyListingsRoute:
-    AuthenticatedMarketplaceMyListingsRoute,
-  AuthenticatedMarketplaceMyOrdersRoute: AuthenticatedMarketplaceMyOrdersRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

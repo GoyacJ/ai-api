@@ -244,6 +244,8 @@ describe('marketplace sidebar entries', () => {
     expect(urls).not.toContain('/marketplace/my/listings')
     expect(urls).not.toContain('/marketplace/my/ledger')
     expect(urls).toContain('/marketplace/my/channels')
+    // Those three are now wallet tabs, so the wallet is the only entry point.
+    expect(urls).toContain('/wallet')
   })
 
   it('drops the standalone marketplace settings entry from the admin group', () => {

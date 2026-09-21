@@ -81,6 +81,45 @@ describe('legacy frontend route migration', () => {
     )
   })
 
+  test('forwards retired marketplace self-service pages into their wallet tab', () => {
+    // The routes were deleted when orders, listings and earnings moved into the
+    // wallet tabs; a bookmark must still land on the right tab.
+    expect(resolveLegacyRoute('/marketplace/my/orders')).toBe(
+      '/wallet?tab=orders'
+    )
+    expect(resolveLegacyRoute('/marketplace/my/listings')).toBe(
+      '/wallet?tab=listings'
+    )
+    expect(resolveLegacyRoute('/marketplace/my/ledger')).toBe(
+      '/wallet?tab=earnings'
+    )
+
+    // The marketplace-token deep link keeps both its tab and its order.
+    expect(resolveLegacyRoute('/marketplace/my/orders?order=42')).toBe(
+      '/wallet?tab=orders&order=42'
+    )
+    // Pagination and filters survive the move too.
+    expect(
+      resolveLegacyRoute('/marketplace/my/orders?page=3&pageSize=50&status=active')
+    ).toBe('/wallet?tab=orders&page=3&pageSize=50&status=active')
+    // The mapping's own `tab` wins over a stale one already in the URL. Letting
+    // both through would make `tab` an array, which the wallet's schema rejects
+    // (silently falling back to the Wallet tab).
+    expect(resolveLegacyRoute('/marketplace/my/ledger?tab=old#top')).toBe(
+      '/wallet?tab=earnings#top'
+    )
+  })
+
+  test('leaves the marketplace pages that did not move alone', () => {
+    // My Channels is still a real route, and the public / admin marketplace
+    // pages must not be rewritten by the legacy map.
+    expect(resolveLegacyRoute('/marketplace/my/channels')).toBe(null)
+    expect(resolveLegacyRoute('/marketplace')).toBe(null)
+    expect(resolveLegacyRoute('/marketplace/listings/7')).toBe(null)
+    expect(resolveLegacyRoute('/marketplace/admin/listings')).toBe(null)
+    expect(resolveLegacyRoute('/wallet?tab=orders')).toBe(null)
+  })
+
   test('safely redirects unknown console locations without touching new routes', () => {
     expect(resolveLegacyRoute('/console/removed?page=2#old')).toBe(
       '/dashboard?page=2#old'

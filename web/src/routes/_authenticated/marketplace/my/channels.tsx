@@ -16,25 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { QueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { MarketplaceSellerChannelsRoute } from '@/features/marketplace'
 import { getMarketplaceGateForGuard } from '@/features/marketplace/lib/marketplace-status'
 
-/** Shared guard: marketplace routes vanish while the operator switch is off. */
-export async function guardMarketplaceRoute(queryClient: QueryClient) {
-  const gate = await getMarketplaceGateForGuard(queryClient)
-  if (gate === 'disabled') {
-    throw redirect({ to: '/dashboard' })
-  }
-}
-
 export const Route = createFileRoute(
   '/_authenticated/marketplace/my/channels'
 )({
+  // The marketplace vanishes while the operator switch is off. The orders,
+  // listings and earnings pages that shared this guard moved into the wallet's
+  // tabs (see lib/legacy-route.ts), so the guard is inlined here rather than
+  // kept as an exported helper with a single caller.
   beforeLoad: async ({ context }) => {
-    await guardMarketplaceRoute(context.queryClient)
+    const gate = await getMarketplaceGateForGuard(context.queryClient)
+    if (gate === 'disabled') {
+      throw redirect({ to: '/dashboard' })
+    }
   },
   component: MarketplaceSellerChannelsRoute,
 })
