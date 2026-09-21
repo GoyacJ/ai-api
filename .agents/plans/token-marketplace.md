@@ -759,7 +759,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 | M5 | 已完成 | 2026-09-20 | 2026-09-20 | 364816480 | 通用门禁 + 数据库门禁通过（见 14.1 M5 记录） |
 | M6 | 已完成 | 2026-09-20 | 2026-09-21 | caf27e042, 79be68d60 | 通用门禁 + 前端门禁通过（见 14.1 M6 记录） |
 | R1 | 已完成 | 2026-09-20 | 2026-09-21 | 3b754ec60, 66870bca5 | 全部门禁通过；端到端 68/68（见 14.1 R1 记录） |
-| C1 | 未开始 | | | | |
+| C1 | 已完成 | 2026-09-21 | 2026-09-21 | a67a1b509 | 通用门禁 + 安全门禁通过（见 14.1 C1 记录） |
 | C2 | 未开始 | | | | |
 | C3 | 未开始 | | | | |
 | C4 | 未开始 | | | | |
@@ -1334,6 +1334,96 @@ R1 期间发现并修复的真实缺陷：
 ```
 
 --- 
+
+### C1 自定义上游与 SSRF（提交 a67a1b509）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>                          结果: 输出为空
+命令: GOWORK=off go build ./...                    结果: 通过
+命令: GOWORK=off go vet ./...                      结果: 通过
+命令: make test                                    结果: 全部包 ok（含新增测试）
+命令: rg -n 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配
+命令: rg -n 'default:true' <改动文件>               结果: 无匹配
+新增测试文件: 0 个（全部扩展既有文件：
+  service/protected_fetch_client_test.go、controller/marketplace_seller_test.go、
+  relay/channel/api_request_redirect_test.go）
+测试断言: testify/require + testify/assert
+未在 docs/、plugins/ 新增文件；未改 relaykit/ 与 go.mod；未改 GORM/驱动版本
+未覆盖: 无
+```
+
+安全门禁（11.6）：
+
+```
+命令: go test ./service/ -run 'MarketplaceCustom|ValidateMarketplaceCustom' -count=1
+      结果: ok
+命令: go test ./relay/channel/ -run 'TestRelayOutboundClient' -count=1
+      结果: ok
+命令: go test ./controller/ -run 'Marketplace' -count=1
+      结果: ok
+
+SSRF 用例（11.6 第 1 条）全部拒绝，测试与断言：
+  私网 IPv4   127.0.0.1 / 10.0.0.5 / 192.168.1.10 / 172.20.0.1
+              → TestValidateMarketplaceCustomBaseURLRejectsUnsafeTargets
+  保留地址    169.254.169.254（云元数据）
+  回环 IPv6   [::1]；唯一本地 IPv6 [fd00::1]
+  http://     http://api.example.com/v1
+  非 443       https://api.example.com:8443
+  用户信息     https://user:pass@api.example.com/v1
+  查询串       https://api.example.com/v1?token=abc
+  DNS 私网解析 https://localhost/v1
+              → TestValidateMarketplaceCustomBaseURLRejectsDomainResolvingToPrivateIP
+  重定向       自定义渠道客户端 CheckRedirect 返回 ErrUseLastResponse；
+              且指向 loopback 的请求被受保护传输直接拒绝，
+              断言 privateHits == 0（目标从未被访问）
+              → TestMarketplaceCustomChannelClientBlocksRedirectToPrivateTarget
+  公网字面量   https://93.184.216.34、https://[2606:2800:...] 正常通过
+              → TestValidateMarketplaceCustomBaseURLAcceptsPublicHTTPS
+  防护关闭后仍生效：fetch_setting.enable_ssrf_protection=false 与
+  allow_private_ip=true 时上述拒绝依旧成立（策略硬编码 allowPrivateIp=false、
+  端口仅 443、强制 https），并由
+  TestMarketplaceCustomChannelClientStaysProtectedWhenSSRFProtectionDisabled
+  断言 custom 客户端不会回退到无防护客户端
+
+official 出站路径未改变（11.6 第 2 条）：
+  TestRelayOutboundClientSelectsProtectedClientForCustomChannels 逐条断言
+  trust_level 0/1 仍返回 GetHttpClient()（原默认策略客户端），仅 2 走防护
+  客户端；TestDoRequestReturnsUpstreamRedirectWithoutFollowing 继续通过。
+
+D9 override 字段（11.6 第 3 条）：
+  TestMarketplaceSellerCustomChannelStillRejectsOverrideFields 覆盖
+  model_mapping / param_override / header_override / setting /
+  status_code_mapping / auto_ban / group / owner_user_id / trust_level
+  在 custom 渠道创建请求体中出现即被拒绝（白名单外一律 400）。
+
+实现要点：
+  - constant.MarketplaceCustomChannelTypes = {OpenAI, Anthropic, Gemini}，
+    仅这三个协议族允许自定义 base_url。
+  - service.ValidateMarketplaceCustomBaseURL：https、端口仅 443、禁 userinfo/
+    query/fragment、经 SSRFProtection.ValidateURL 校验域名与解析后 IP。
+  - service.newMarketplaceCustomChannelHTTPClient 使用
+    marketplaceCustomProtection()（allowPrivateIp 恒为 false、端口仅 443、
+    ApplyIPFilterForDomain=true），CheckRedirect 拒绝跟随。
+  - RelayInfo/ChannelMeta.ChannelTrustLevel 由 middleware/distributor.go 从
+    channel.TrustLevel 写入 context；api_request.relayOutboundClient 据此分流。
+  - 渠道测试（testChannel）与发布探针复用同一 relay 出站路径，因此自动继承
+    防护；TestMarketplaceChannelTestUsesSSRFProtectionForCustomChannels
+    断言同一 loopback 地址在 trust_level=2 时测试失败、在平台渠道时成功。
+  - listing.upstream_mode 由渠道 trust_level 推导，不接受客户端传入，
+    防止用 official 挂单包装 custom 渠道绕过 C4 知情确认与 C3 审核。
+
+未解决:
+  1. base_url 校验在保存与发布时各执行一次 DNS 解析；运行期出站另有拨号时
+     校验，因此 DNS 重绑定不构成绕过。发布时的重复解析是刻意的（运营者可能
+     收紧了白名单）。
+  2. 仅允许 443 端口；若上游以非标端口提供服务，需运营者调整
+     MarketplaceCustomBaseURLPort。当前按 C1「端口白名单 443」执行。
+```
+
+---
 
 ## 15. 验证命令速查
 
