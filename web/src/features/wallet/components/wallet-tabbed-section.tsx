@@ -72,9 +72,15 @@ export function WalletTabbedSection(props: WalletTabbedSectionProps) {
         <TabsTrigger value='earnings'>{t('Earnings')}</TabsTrigger>
       </TabsList>
 
+      {/*
+        Only the active panel is mounted. `DataTablePage` renders its pagination
+        through `PageFooterPortal` into the wallet's single page footer, so two
+        mounted tables would each append a pagination bar and the footer would
+        show duplicates. Unmounting the inactive panels also avoids firing their
+        queries (orders, listings, ledger) just because the wallet was opened.
+      */}
       <TabsContent
         value='wallet'
-        keepMounted
         className='min-h-0 flex-1 overflow-y-auto'
       >
         {props.overview}
@@ -82,7 +88,6 @@ export function WalletTabbedSection(props: WalletTabbedSectionProps) {
 
       <TabsContent
         value='orders'
-        keepMounted
         className='flex min-h-0 flex-1 flex-col'
       >
         <BuyerOrdersBody
@@ -93,7 +98,6 @@ export function WalletTabbedSection(props: WalletTabbedSectionProps) {
 
       <TabsContent
         value='listings'
-        keepMounted
         className='flex min-h-0 flex-1 flex-col'
       >
         {availability.enabled && (
@@ -110,7 +114,6 @@ export function WalletTabbedSection(props: WalletTabbedSectionProps) {
 
       <TabsContent
         value='earnings'
-        keepMounted
         className='min-h-0 flex-1 overflow-y-auto'
       >
         <SellerLedgerBody />

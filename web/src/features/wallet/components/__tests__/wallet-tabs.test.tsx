@@ -130,15 +130,17 @@ it('lands on the wallet tab so top-up stays the default view', () => {
 it('opens the tab named by the URL instead of the default one', async () => {
   renderTabs('earnings')
   expect(await screen.findByText('No ledger entries yet')).toBeVisible()
-  // The wallet tab keeps its state mounted but must not be the visible one.
-  expect(screen.getByText('Top-up overview')).not.toBeVisible()
+  // Inactive panels are unmounted, not merely hidden: several mounted tables
+  // each portal their own pagination into the single page footer, which showed
+  // duplicate bars on every tab.
+  expect(screen.queryByText('Top-up overview')).toBeNull()
 })
 
 it('reports tab changes so the route can persist them in the URL', async () => {
   const user = userEvent.setup()
   renderTabs()
   await user.click(screen.getByRole('tab', { name: 'My Orders' }))
-  expect(screen.getByText('Top-up overview')).not.toBeVisible()
+  expect(screen.queryByText('Top-up overview')).toBeNull()
   expect(screen.getByRole('tab', { name: 'My Orders' })).toHaveAttribute(
     'aria-selected',
     'true'
@@ -154,6 +156,41 @@ it('opens the listing drawer from the create action inside the listings tab', as
   const create = await screen.findByRole('button', { name: 'Create listing' })
   await user.click(create)
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
+})
+
+it('renders one pagination bar per tab, not one per mounted table', async () => {
+  // Regression: the orders and listings tables each portal their pagination
+  // into the wallet's single page footer. While every tab stayed mounted, both
+  // tables appended a bar at once, so each tab showed the footer stacked twice.
+  //
+  // The assertion counts the tables that rendered a `tbody` inside the footer
+  // ... which is a portal, so instead count the pagination page-size selects:
+  // `DataTablePagination` renders exactly one per mounted table.
+  const user = userEvent.setup()
+  renderTabs()
+
+  for (const tab of ['My Orders', 'My Listings']) {
+    await user.click(screen.getByRole('tab', { name: tab }))
+    // Scope to the page footer: that is where every table's pagination lands.
+    const footer = document.querySelector('.empty\\:hidden')
+    expect(footer, 'the layout must expose a page footer').not.toBeNull()
+    expect(
+      footer?.querySelectorAll('[data-slot="select-trigger"]').length,
+      `${tab} must contribute exactly one pagination bar to the footer`
+    ).toBe(1)
+  }
+})
+
+it('only requests the active tab so opening the wallet is not four queries', async () => {
+  // The same unmounting keeps the inactive tabs from fetching: /wallet must not
+  // pull orders, listings and the ledger just because it was opened.
+  renderTabs('wallet')
+  const requested = vi
+    .mocked(api.get)
+    .mock.calls.map(([url]) => String(url))
+  expect(requested.some((url) => url.startsWith('/api/user/marketplace'))).toBe(
+    false
+  )
 })
 
 it('renders exactly one page shell and header for the wallet route', () => {
