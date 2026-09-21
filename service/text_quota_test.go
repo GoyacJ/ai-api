@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -1480,6 +1481,133 @@ func TestCalculateTextQuotaSummaryImageGenerationUsesStructuredSurcharge(t *test
 	assert.True(t, expectedSurcharge.Equal(summary.ToolCallSurchargeQuota),
 		"got %s want %s", summary.ToolCallSurchargeQuota, expectedSurcharge)
 	assert.Greater(t, summary.Quota, 0)
+}
+
+// --- C2: custom marketplace channels settle from local counting (D12) ---
+
+// marketplaceLocalCountFixture builds a request context whose prompt is exactly
+// "hello" and returns the number of tokens CountRequestToken derives from it.
+func marketplaceLocalCountFixture(t *testing.T) (*gin.Context, *relaycommon.RelayInfo, int) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	common.SetContextKey(ctx, constant.ContextKeyOriginalModel, "gpt-4o-mini")
+
+	request := &dto.GeneralOpenAIRequest{
+		Model:    "gpt-4o-mini",
+		Messages: []dto.Message{{Role: "user", Content: "hello"}},
+	}
+	meta := request.GetTokenCountMeta()
+	info := &relaycommon.RelayInfo{
+		RelayFormat:     types.RelayFormatOpenAI,
+		Request:         request,
+		ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: 1, ChannelTrustLevel: constant.ChannelTrustLevelCustom},
+		OriginModelName: "gpt-4o-mini",
+	}
+	expectedPrompt, err := CountRequestToken(ctx, meta, info)
+	require.NoError(t, err)
+	require.Greater(t, expectedPrompt, 0)
+	return ctx, info, expectedPrompt
+}
+
+// TestMarketplaceCustomChannelIgnoresInflatedUpstreamUsage proves a dishonest
+// custom upstream cannot change the charge: a 100x over-reported usage bills the
+// same as the honest one, because only the local count is priced.
+func TestMarketplaceCustomChannelIgnoresInflatedUpstreamUsage(t *testing.T) {
+	ctx, info, localPrompt := marketplaceLocalCountFixture(t)
+	const localCompletion = 40
+	info.SetMarketplaceResponseText(strings.Repeat("a", localCompletion))
+	info.MarketplaceOrderId = 1
+	info.MarketplaceInputPrice = 1
+	info.MarketplaceOutputPrice = 1
+
+	honest := calculateTextQuotaSummary(ctx, info, &dto.Usage{
+		PromptTokens: localPrompt, CompletionTokens: localCompletion,
+	})
+	inflated := calculateTextQuotaSummary(ctx, info, &dto.Usage{
+		PromptTokens: localPrompt * 100, CompletionTokens: localCompletion * 100,
+	})
+
+	require.Greater(t, honest.Quota, 0)
+	assert.Equal(t, honest.Quota, inflated.Quota,
+		"upstream usage must never change a custom channel charge")
+	assert.Equal(t, localPrompt, inflated.PromptTokens)
+	assert.Equal(t, CountTextToken(info.MarketplaceResponseText(), info.GetBillingModelName()), inflated.CompletionTokens)
+
+	// Cache, audio and image tokens are not discount items on a custom channel.
+	discounted := calculateTextQuotaSummary(ctx, info, &dto.Usage{
+		PromptTokens: localPrompt, CompletionTokens: localCompletion,
+		PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 999, ImageTokens: 999, AudioTokens: 999},
+	})
+	assert.Equal(t, honest.Quota, discounted.Quota)
+	assert.Zero(t, discounted.CacheTokens)
+	assert.Zero(t, discounted.ImageTokens)
+	assert.Zero(t, discounted.AudioTokens)
+}
+
+// TestMarketplaceCustomChannelBillsWhenUpstreamUsageMissing proves settlement
+// still charges normally when the upstream omits usage entirely.
+func TestMarketplaceCustomChannelBillsWhenUpstreamUsageMissing(t *testing.T) {
+	ctx, info, localPrompt := marketplaceLocalCountFixture(t)
+	info.SetMarketplaceResponseText(strings.Repeat("b", 25))
+	info.MarketplaceOrderId = 1
+	info.MarketplaceInputPrice = 2
+	info.MarketplaceOutputPrice = 4
+
+	empty := calculateTextQuotaSummary(ctx, info, &dto.Usage{})
+	missing := calculateTextQuotaSummary(ctx, info, nil)
+
+	expected := marketplaceTextQuota(info, &textQuotaSummary{
+		PromptTokens:     localPrompt,
+		CompletionTokens: CountTextToken(info.MarketplaceResponseText(), info.GetBillingModelName()),
+	})
+	require.Greater(t, expected, 0)
+	assert.Equal(t, expected, empty.Quota)
+	assert.Equal(t, expected, missing.Quota)
+	assert.True(t, empty.hasBillableUsage())
+	assert.True(t, missing.hasBillableUsage())
+}
+
+// TestMarketplaceCustomChannelStreamInterruptionBillsReceivedText proves an
+// interrupted stream is billed from the text that actually arrived.
+func TestMarketplaceCustomChannelStreamInterruptionBillsReceivedText(t *testing.T) {
+	ctx, info, localPrompt := marketplaceLocalCountFixture(t)
+	info.IsStream = true
+	info.MarketplaceOrderId = 1
+	info.MarketplaceInputPrice = 1
+	info.MarketplaceOutputPrice = 1
+
+	info.SetMarketplaceResponseText("partial answer")
+	interrupted := calculateTextQuotaSummary(ctx, info, &dto.Usage{})
+
+	info.SetMarketplaceResponseText("partial answer and then a great deal more output text")
+	complete := calculateTextQuotaSummary(ctx, info, &dto.Usage{})
+
+	require.Greater(t, interrupted.CompletionTokens, 0)
+	assert.Less(t, interrupted.CompletionTokens, complete.CompletionTokens)
+	assert.Equal(t, localPrompt, interrupted.PromptTokens)
+	assert.Equal(t,
+		CountTextToken("partial answer", info.GetBillingModelName()),
+		interrupted.CompletionTokens)
+	assert.Less(t, interrupted.Quota, complete.Quota)
+}
+
+// TestMarketplaceOfficialChannelKeepsUpstreamUsage proves the local-count rule
+// is scoped to custom channels: an official listing still bills upstream usage.
+func TestMarketplaceOfficialChannelKeepsUpstreamUsage(t *testing.T) {
+	ctx, info, _ := marketplaceLocalCountFixture(t)
+	info.ChannelMeta = &relaycommon.ChannelMeta{ChannelId: 1, ChannelTrustLevel: constant.ChannelTrustLevelOfficial}
+	info.MarketplaceOrderId = 1
+	info.MarketplaceInputPrice = 1
+	info.MarketplaceOutputPrice = 1
+	info.SetMarketplaceResponseText("this text must be ignored for official channels")
+
+	usage := &dto.Usage{PromptTokens: 1234, CompletionTokens: 567}
+	summary := calculateTextQuotaSummary(ctx, info, usage)
+
+	assert.Equal(t, 1234, summary.PromptTokens)
+	assert.Equal(t, 567, summary.CompletionTokens)
+	assert.Equal(t, marketplaceTextQuota(info, &textQuotaSummary{PromptTokens: 1234, CompletionTokens: 567}), summary.Quota)
 }
 
 func TestAppendToolSurchargeLogInfoWritesOnlyStructuredFields(t *testing.T) {

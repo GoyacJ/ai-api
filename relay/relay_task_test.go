@@ -399,3 +399,33 @@ func TestSharedTaskBillingExpressionSelectionAndFrozenSettlement(t *testing.T) {
 		})
 	}
 }
+
+// TestRelayTaskSubmitRejectsCustomMarketplaceChannel pins the C2 endpoint rule:
+// task endpoints have no local-count billing basis, so a custom marketplace
+// channel must be refused before any upstream submission.
+func TestRelayTaskSubmitRejectsCustomMarketplaceChannel(t *testing.T) {
+	c, info := newTaskSubmitContext(t, "custom-video", "")
+	common.SetContextKey(c, constant.ContextKeyChannelTrustLevel, constant.ChannelTrustLevelCustom)
+	common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeOpenAI)
+	info.MarketplaceOrderId = 1
+
+	result, taskErr := RelayTaskSubmit(c, info)
+	require.Nil(t, result)
+	require.NotNil(t, taskErr)
+	assert.Equal(t, "invalid_request", taskErr.Code)
+	assert.Equal(t, http.StatusBadRequest, taskErr.StatusCode)
+
+	// A platform channel on the same endpoint keeps the normal path, and so does
+	// a custom channel outside a marketplace order.
+	common.SetContextKey(c, constant.ContextKeyChannelTrustLevel, constant.ChannelTrustLevelPlatform)
+	_, platformErr := RelayTaskSubmit(c, info)
+	if platformErr != nil {
+		assert.NotEqual(t, "invalid_request", platformErr.Code)
+	}
+	common.SetContextKey(c, constant.ContextKeyChannelTrustLevel, constant.ChannelTrustLevelCustom)
+	info.MarketplaceOrderId = 0
+	_, noOrderErr := RelayTaskSubmit(c, info)
+	if noOrderErr != nil {
+		assert.NotEqual(t, "invalid_request", noOrderErr.Code)
+	}
+}

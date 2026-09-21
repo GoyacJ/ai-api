@@ -199,6 +199,15 @@ func ApplyOriginTaskAffinity(c *gin.Context, info *relaycommon.RelayInfo) *dto.T
 func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitResult, *dto.TaskError) {
 	info.InitChannelMeta(c)
 
+	// 任务类端点没有本地计数可依据的输入/输出文本，custom 渠道一律拒绝（D12）。
+	if info.ChannelTrustLevel == constant.ChannelTrustLevelCustom && info.MarketplaceOrderId != 0 {
+		return nil, service.TaskErrorWrapperLocal(
+			errors.New("自定义上游渠道仅支持文本对话类端点"),
+			"invalid_request",
+			http.StatusBadRequest,
+		)
+	}
+
 	// 1. 确定 platform → 创建适配器 → 验证请求
 	platform := constant.TaskPlatform(c.GetString("platform"))
 	if platform == "" {

@@ -239,6 +239,8 @@ func countClaudeStreamBillableTools(c *gin.Context, info *relaycommon.RelayInfo,
 }
 
 func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo) {
+	// 回复正文是 custom 渠道本地计数的唯一输出依据（C2）。
+	info.SetMarketplaceResponseText(claudeInfo.ResponseText.String())
 	if claudeInfo.Usage.PromptTokens == 0 {
 		//上游出错
 	}
@@ -343,6 +345,19 @@ func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		claudeInfo.Usage.ClaudeCacheCreation5mTokens = claudeResponse.Usage.GetCacheCreation5mTokens()
 		claudeInfo.Usage.ClaudeCacheCreation1hTokens = claudeResponse.Usage.GetCacheCreation1hTokens()
 	}
+	// 非流式 Claude 响应的正文只存在于 Content 块里；本地计数结算需要它（C2）。
+	// 推理块与文本块一样计入输出 token，但不单独计价（D12）。
+	var marketplaceResponseText strings.Builder
+	for _, block := range claudeResponse.Content {
+		if block.Text != nil {
+			marketplaceResponseText.WriteString(*block.Text)
+		}
+		if block.Thinking != nil {
+			marketplaceResponseText.WriteString(*block.Thinking)
+		}
+	}
+	info.SetMarketplaceResponseText(marketplaceResponseText.String())
+
 	var responseData []byte
 	switch info.RelayFormat {
 	case types.RelayFormatOpenAI:

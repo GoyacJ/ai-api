@@ -16,11 +16,62 @@ import (
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 )
+
+// marketplaceLocalTokenCount counts a custom-channel marketplace request from
+// the request and the reply text instead of the upstream usage (D12).
+//
+// The input side reuses CountRequestToken, which counts the same prompt the
+// platform path estimates. The output side counts the reply text the handler
+// published through SetMarketplaceResponseText; a handler that published
+// nothing (non-text endpoints are rejected earlier) yields zero completion
+// tokens rather than trusting upstream. Local counting must never be reduced to
+// an estimate that a seller can inflate, so upstream usage is deliberately
+// ignored here and only compared for the deviation warning.
+func marketplaceLocalTokenCount(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) (int, int) {
+	promptTokens := relayInfo.GetEstimatePromptTokens()
+	if relayInfo.Request != nil {
+		counted, err := CountRequestToken(ctx, relayInfo.Request.GetTokenCountMeta(), relayInfo)
+		if err != nil {
+			// Counting can fail on an unreadable remote media file. Fall back to
+			// the pre-consume estimate instead of charging nothing for the prompt.
+			logger.LogWarn(ctx, fmt.Sprintf("marketplace local prompt count failed: order_id=%d err=%v", relayInfo.MarketplaceOrderId, err))
+		} else {
+			promptTokens = counted
+		}
+	}
+	completionTokens := CountTextToken(relayInfo.MarketplaceResponseText(), relayInfo.GetBillingModelName())
+	return max(promptTokens, 0), max(completionTokens, 0)
+}
+
+// logMarketplaceUsageDeviation warns when a custom upstream reports usage far
+// from the locally counted tokens. It only produces a log line: the charge is
+// always the local count, so a dishonest upstream cannot change it.
+func logMarketplaceUsageDeviation(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, upstream *dto.Usage, localPrompt, localCompletion int) {
+	threshold := marketplace_setting.GetMarketplaceSetting().CustomChannelUsageDeviationThreshold
+	if upstream == nil || threshold <= 0 {
+		return
+	}
+	upstreamTotal := upstream.PromptTokens + upstream.CompletionTokens
+	localTotal := localPrompt + localCompletion
+	larger := max(upstreamTotal, localTotal)
+	if larger <= 0 {
+		return
+	}
+	deviation := math.Abs(float64(upstreamTotal-localTotal)) / float64(larger)
+	if deviation <= threshold {
+		return
+	}
+	logger.LogWarn(ctx, fmt.Sprintf(
+		"marketplace custom channel usage deviation: order_id=%d channel_id=%d model=%s upstream_prompt=%d upstream_completion=%d local_prompt=%d local_completion=%d deviation=%.4f threshold=%.4f",
+		relayInfo.MarketplaceOrderId, relayInfo.ChannelId, relayInfo.GetBillingModelName(),
+		upstream.PromptTokens, upstream.CompletionTokens, localPrompt, localCompletion, deviation, threshold))
+}
 
 // ToolSurchargeItem is one billable tool-call line for consume logs.
 type ToolSurchargeItem struct {
@@ -266,6 +317,25 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 	// 市场订单按订单快照定价，不使用平台倍率，也不给缓存/音频/图片折扣（D5/D6）。
 	// 这里必须早于任何平台倍率分支返回，避免快照价格被平台逻辑覆盖。
 	if relayInfo.MarketplaceOrderId != 0 {
+		// custom 上游不可信：上游 usage 可能虚报或缺失，一律按本地计数结算
+		// （D12）。上游 usage 只作为对照写入日志，不参与扣费。
+		if relayInfo.ChannelMeta != nil && relayInfo.ChannelTrustLevel == constant.ChannelTrustLevelCustom {
+			localPrompt, localCompletion := marketplaceLocalTokenCount(ctx, relayInfo)
+			logMarketplaceUsageDeviation(ctx, relayInfo, usage, localPrompt, localCompletion)
+			summary.PromptTokens = localPrompt
+			summary.CompletionTokens = localCompletion
+			summary.TotalTokens = localPrompt + localCompletion
+			// 缓存/音频/图片/推理都不再作为折扣项，只保留输入/输出两档单价。
+			summary.CacheTokens = 0
+			summary.CacheCreationTokens = 0
+			summary.CacheCreationTokens5m = 0
+			summary.CacheCreationTokens1h = 0
+			summary.ImageTokens = 0
+			summary.AudioTokens = 0
+			// 工具调用附加费是平台定价项，不适用于按快照单价计费的市场订单。
+			summary.ToolSurchargeItems = nil
+			summary.ToolCallSurchargeQuota = decimal.Zero
+		}
 		summary.Quota = marketplaceTextQuota(relayInfo, &summary)
 		return summary
 	}
@@ -507,6 +577,18 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		other = GenerateTextOtherInfo(ctx, relayInfo, summary.ModelRatio, summary.GroupRatio, summary.CompletionRatio, summary.CacheTokens, summary.CacheRatio, summary.ModelPrice, relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio)
 	}
 	appendUsageBillingPathForLog(other, common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens), originUsage)
+	if relayInfo.MarketplaceOrderId != 0 && relayInfo.ChannelMeta != nil && relayInfo.ChannelTrustLevel == constant.ChannelTrustLevelCustom {
+		// custom 渠道的扣费来自本地计数而不是上游 usage；日志必须写明真实来源，
+		// 并把上游自报的 usage 原样留档，便于对账与偏差排查（C2）。
+		other.SetAdmin("usage_billing_path", usageBillingPathMarketplaceLocal)
+		if originUsage != nil {
+			other.SetAdmin("upstream_usage", map[string]any{
+				"prompt_tokens":     originUsage.PromptTokens,
+				"completion_tokens": originUsage.CompletionTokens,
+				"total_tokens":      originUsage.TotalTokens,
+			})
+		}
+	}
 	if adminRejectReason != "" {
 		other.SetAdmin("reject_reason", adminRejectReason)
 	}

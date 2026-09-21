@@ -230,6 +230,8 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		}
 	})
 	info.StreamStatus.RequireTerminal()
+	// 流式 Gemini 的正文由本地累积；custom 渠道按它本地计数（C2）。
+	info.SetMarketplaceResponseText(responseText.String())
 
 	if !hasBillableUsageMetadata {
 		if info.ReceivedResponseCount > 0 {
@@ -426,6 +428,8 @@ func GeminiChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.R
 	fullTextResponse := responseGeminiChat2OpenAI(c, &geminiResponse)
 	fullTextResponse.Model = info.UpstreamModelName
 	usage := buildUsageFromGeminiResponse(c, info, &geminiResponse)
+	// 非流式 Gemini 正文取自同一响应；custom 渠道按它本地计数（C2）。
+	info.SetMarketplaceResponseText(geminiResponseUsageText(&geminiResponse))
 
 	fullTextResponse.Usage = usage
 

@@ -17,6 +17,10 @@ type MarketplaceSetting struct {
 	CustomRequireReview        bool    `json:"custom_require_review"`
 	CustomSellerMinAccountAge  int64   `json:"custom_seller_min_account_age_seconds"`
 	CustomProbeIntervalSeconds int64   `json:"custom_probe_interval_seconds"`
+	// CustomChannelUsageDeviationThreshold 是 custom 渠道本地计数与上游 usage
+	// 的相对偏差告警阈值（0 到 1，0 表示关闭告警）。custom 渠道始终按本地计数
+	// 扣费，该阈值只影响是否记录告警日志（C2）。
+	CustomChannelUsageDeviationThreshold float64 `json:"custom_channel_usage_deviation_threshold"`
 }
 
 // 一期允许的官方渠道类型：OpenAI、Anthropic、Zhipu、Ali、Gemini、Moonshot、DeepSeek。
@@ -33,6 +37,8 @@ var defaultMarketplaceSetting = MarketplaceSetting{
 	CustomRequireReview:        true,
 	CustomSellerMinAccountAge:  604800,
 	CustomProbeIntervalSeconds: 3600,
+	// 本地计数与上游 usage 相差超过较大者的 50% 时告警。
+	CustomChannelUsageDeviationThreshold: 0.5,
 }
 
 func init() {

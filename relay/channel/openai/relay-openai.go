@@ -184,6 +184,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		usage = service.ResponseText2Usage(c, responseTextBuilder.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 		usage.CompletionTokens += toolCount * 7
 	}
+	info.SetMarketplaceResponseText(responseTextBuilder.String())
 
 	applyUsagePostProcessing(info, usage, common.StringToByteSlice(usageFrame))
 
@@ -321,6 +322,13 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 	}
 
 	applyUsagePostProcessing(info, &simpleResponse.Usage, responseBody)
+
+	var responseTextBuilder strings.Builder
+	for _, choice := range simpleResponse.Choices {
+		responseTextBuilder.WriteString(choice.Message.StringContent())
+		responseTextBuilder.WriteString(choice.Message.GetReasoningContent())
+	}
+	info.SetMarketplaceResponseText(responseTextBuilder.String())
 
 	switch info.RelayFormat {
 	case types.RelayFormatOpenAI:

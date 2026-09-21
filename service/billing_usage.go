@@ -14,6 +14,9 @@ const (
 	usageBillingPathAnthropicEstimated = "billing-usage-anthropic-estimated"
 	usageBillingPathGemini             = "billing-usage-gemini"
 	usageBillingPathGeminiEstimated    = "billing-usage-gemini-estimated"
+	// usageBillingPathMarketplaceLocal marks a custom marketplace channel, whose
+	// charge always comes from local counting and never from upstream usage (D12).
+	usageBillingPathMarketplaceLocal = "marketplace-local-count"
 )
 
 func effectiveBillingUsage(usage *dto.Usage) *dto.Usage {

@@ -66,6 +66,8 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	}
 	imageCounter.Commit(info)
 
+	info.SetMarketplaceResponseText(service.ExtractOutputTextFromResponses(&responsesResponse))
+
 	return usage, nil
 }
 
@@ -97,7 +99,11 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 
 	common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, info.StreamStatus)
 	info.StreamStatus.RequireTerminal()
-	return accumulator.Finish(), nil
+	usage := accumulator.Finish()
+	// The reply text lives in the accumulator's private builder; publish it for
+	// local-count settlement of a custom marketplace channel (C2).
+	info.SetMarketplaceResponseText(accumulator.OutputText())
+	return usage, nil
 }
 
 func rewriteSGLangResponsesCreatedAt(info *relaycommon.RelayInfo, payload []byte, path string, createdAt dto.IntValue) []byte {

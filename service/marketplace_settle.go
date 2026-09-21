@@ -254,6 +254,9 @@ type MarketplaceSettingsUpdate struct {
 	CustomRequireReview        *bool
 	CustomSellerMinAccountAge  *int64
 	CustomProbeIntervalSeconds *int64
+	// CustomChannelUsageDeviationThreshold 是 custom 渠道本地计数与上游 usage 的
+	// 偏差告警阈值，取值 [0,1]（C2）。
+	CustomChannelUsageDeviationThreshold *float64
 }
 
 // UpdateMarketplaceSettings 校验并写入市场运营配置。
@@ -276,6 +279,10 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	}
 	if update.PauseRefundAfterSeconds != nil && *update.PauseRefundAfterSeconds < 0 {
 		return fmt.Errorf("自动退款阈值不能为负")
+	}
+	if update.CustomChannelUsageDeviationThreshold != nil &&
+		(*update.CustomChannelUsageDeviationThreshold < 0 || *update.CustomChannelUsageDeviationThreshold > 1) {
+		return fmt.Errorf("自定义渠道用量偏差阈值必须在 0 到 1 之间")
 	}
 	for _, channelType := range update.AllowedChannelTypes {
 		if !marketplace_setting.IsChannelTypeAllowed(channelType) {
@@ -318,6 +325,9 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	}
 	if update.CustomProbeIntervalSeconds != nil {
 		settings.CustomProbeIntervalSeconds = *update.CustomProbeIntervalSeconds
+	}
+	if update.CustomChannelUsageDeviationThreshold != nil {
+		settings.CustomChannelUsageDeviationThreshold = *update.CustomChannelUsageDeviationThreshold
 	}
 	// 内存中的配置必须先落库，否则重启后所有改动都会丢失（早期版本就是
 	// 只改了内存，运营者会发现开关在重启后自己关回去）。

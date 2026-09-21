@@ -15,6 +15,8 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -790,4 +792,55 @@ func TestMarketplaceChannelTestUsesSSRFProtectionForCustomChannels(t *testing.T)
 	channel.TrustLevel = constant.ChannelTrustLevelPlatform
 	result = testChannel(context.Background(), channel, userId, "gpt-4o", "", false)
 	require.NoError(t, result.localErr)
+}
+
+// TestMarketplaceCustomChannelEndpointGate pins the C2 endpoint rule: a custom
+// marketplace channel prices text input/output tokens only, so non-text relay
+// formats must be refused before dispatch instead of falling back to platform
+// pricing. Official listings keep every endpoint.
+func TestMarketplaceCustomChannelEndpointGate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	custom := &model.Channel{Id: 1, Type: constant.ChannelTypeOpenAI, TrustLevel: constant.ChannelTrustLevelCustom}
+
+	gate := func(path string, format types.RelayFormat, channel *model.Channel, orderId int) *types.NewAPIError {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPost, path, nil)
+		common.SetContextKey(ctx, constant.ContextKeyChannelTrustLevel, channel.TrustLevel)
+		return rejectUnsupportedMarketplaceCustomEndpoint(ctx, &relaycommon.RelayInfo{MarketplaceOrderId: orderId}, format, channel)
+	}
+
+	assert.Nil(t, gate("/v1/chat/completions", types.RelayFormatOpenAI, custom, 1))
+
+	anthropic := &model.Channel{Id: 2, Type: constant.ChannelTypeAnthropic, TrustLevel: constant.ChannelTrustLevelCustom}
+	assert.Nil(t, gate("/v1/messages", types.RelayFormatClaude, anthropic, 1))
+	// A Claude-format request on a non-Anthropic custom channel has no defined
+	// text protocol to count.
+	require.NotNil(t, gate("/v1/messages", types.RelayFormatClaude, custom, 1))
+
+	gemini := &model.Channel{Id: 3, Type: constant.ChannelTypeGemini, TrustLevel: constant.ChannelTrustLevelCustom}
+	assert.Nil(t, gate("/v1beta/models/gemini-2.0-flash:generateContent", types.RelayFormatGemini, gemini, 1))
+	require.NotNil(t, gate("/v1beta/models/gemini-embedding-001:embedContent", types.RelayFormatGemini, gemini, 1))
+	require.NotNil(t, gate("/v1beta/models/gemini-2.0-flash:generateContent", types.RelayFormatGemini, custom, 1))
+
+	for _, format := range []types.RelayFormat{
+		types.RelayFormatOpenAIImage,
+		types.RelayFormatEmbedding,
+		types.RelayFormatRerank,
+		types.RelayFormatOpenAIAudio,
+		types.RelayFormatOpenAIRealtime,
+		types.RelayFormatOpenAIResponsesCompaction,
+		types.RelayFormatOpenAIAlphaSearch,
+	} {
+		gateErr := gate("/v1/whatever", format, custom, 1)
+		require.NotNil(t, gateErr, "format %s must be rejected on a custom channel", format)
+		assert.Equal(t, http.StatusBadRequest, gateErr.StatusCode)
+		assert.Contains(t, gateErr.Error(), "仅支持文本对话类端点")
+	}
+
+	// An official listing keeps every endpoint, and a custom channel outside a
+	// marketplace order is not gated at all.
+	official := &model.Channel{Id: 4, Type: constant.ChannelTypeOpenAI, TrustLevel: constant.ChannelTrustLevelOfficial}
+	assert.Nil(t, gate("/v1/images/generations", types.RelayFormatOpenAIImage, official, 1))
+	assert.Nil(t, gate("/v1/embeddings", types.RelayFormatEmbedding, custom, 0))
 }

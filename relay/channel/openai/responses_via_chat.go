@@ -53,6 +53,7 @@ func OaiChatToResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		usage = service.ResponseText2Usage(c, text, info.UpstreamModelName, info.GetEstimatePromptTokens())
 		responsesResp.Usage = relayconvert.UsageFromChatUsage(usage)
 	}
+	info.SetMarketplaceResponseText(service.ExtractOutputTextFromResponses(responsesResp))
 
 	responseBody, err := common.Marshal(responsesResp)
 	if err != nil {
@@ -175,6 +176,7 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		usage = service.ResponseText2Usage(c, state.UsageText(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 		state.SetUsage(usage)
 	}
+	info.SetMarketplaceResponseText(state.UsageText())
 
 	finalResults, err := service.FinalizeStreamResponse(c, info, state)
 	if err != nil {

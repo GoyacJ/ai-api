@@ -167,6 +167,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			break
 		}
 		service.AppendUsedChannel(c, channel.Id)
+		if gateErr := rejectUnsupportedMarketplaceCustomEndpoint(c, relayInfo, relayFormat, channel); gateErr != nil {
+			newAPIError = gateErr
+			break
+		}
 		if billingErr := service.PrepareTieredBillingForSelectedGroup(c, relayInfo); billingErr != nil {
 			newAPIError = billingErr
 			break
@@ -291,6 +295,47 @@ func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service
 		return nil, newAPIError
 	}
 	return channel, nil
+}
+
+// rejectUnsupportedMarketplaceCustomEndpoint rejects non-text endpoints on a
+// custom marketplace channel. Custom listings only price text input/output
+// tokens (D12), so image, audio, embedding, rerank and task endpoints have no
+// defined charge and must be refused instead of silently falling back to
+// platform pricing. Official listings are unaffected: they keep the platform
+// pricing path for every endpoint.
+func rejectUnsupportedMarketplaceCustomEndpoint(c *gin.Context, info *relaycommon.RelayInfo, relayFormat types.RelayFormat, channel *model.Channel) *types.NewAPIError {
+	if channel == nil || info.MarketplaceOrderId == 0 {
+		return nil
+	}
+	// ChannelMeta is not built yet at this point: on the first attempt the channel
+	// comes from the distributor through the request context, and on a retry from
+	// getChannel. SetupContextForSelectedChannel publishes the trust level for
+	// both, so either source may report a custom channel.
+	if channel.TrustLevel != constant.ChannelTrustLevelCustom &&
+		common.GetContextKeyInt(c, constant.ContextKeyChannelTrustLevel) != constant.ChannelTrustLevelCustom {
+		return nil
+	}
+	supported := false
+	switch relayFormat {
+	case types.RelayFormatOpenAI:
+		supported = true
+	case types.RelayFormatClaude:
+		supported = channel.Type == constant.ChannelTypeAnthropic
+	case types.RelayFormatGemini:
+		// Gemini native text generation only; the embedding paths under the same
+		// relay format are not text-chat endpoints.
+		supported = channel.Type == constant.ChannelTypeGemini &&
+			!strings.Contains(c.Request.URL.Path, "embed")
+	}
+	if supported {
+		return nil
+	}
+	return types.NewErrorWithStatusCode(
+		errors.New("自定义上游渠道仅支持文本对话类端点"),
+		types.ErrorCodeInvalidRequest,
+		http.StatusBadRequest,
+		types.ErrOptionWithSkipRetry(),
+	)
 }
 
 func processChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {

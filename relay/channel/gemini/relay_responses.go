@@ -55,6 +55,8 @@ func GeminiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *h
 	}
 
 	usage := buildUsageFromGeminiResponse(c, info, &geminiResponse)
+	// 非流式 Gemini Responses 桥接同样要发布正文给 custom 渠道本地计数（C2）。
+	info.SetMarketplaceResponseText(geminiResponseUsageText(&geminiResponse))
 
 	convertResult, err := service.ConvertResponse(c, info, types.RelayFormatOpenAIResponses, &geminiResponse)
 	if err != nil {

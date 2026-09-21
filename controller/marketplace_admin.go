@@ -301,6 +301,8 @@ type marketplaceSettingsRequest struct {
 	CustomRequireReview        *bool    `json:"custom_require_review"`
 	CustomSellerMinAccountAge  *int64   `json:"custom_seller_min_account_age_seconds"`
 	CustomProbeIntervalSeconds *int64   `json:"custom_probe_interval_seconds"`
+	// CustomChannelUsageDeviationThreshold 见 setting/marketplace_setting（C2）。
+	CustomChannelUsageDeviationThreshold *float64 `json:"custom_channel_usage_deviation_threshold"`
 }
 
 // UpdateAdminMarketplaceSettings 更新市场运营配置。费率与上限在服务端校验，
@@ -312,18 +314,19 @@ func UpdateAdminMarketplaceSettings(c *gin.Context) {
 		return
 	}
 	if err := service.UpdateMarketplaceSettings(service.MarketplaceSettingsUpdate{
-		Enabled:                    request.Enabled,
-		FeeRate:                    request.FeeRate,
-		AllowedChannelTypes:        request.AllowedChannelTypes,
-		PauseRefundAfterSeconds:    request.PauseRefundAfterSeconds,
-		MaxListingsPerSeller:       request.MaxListingsPerSeller,
-		MaxPackageDurationSeconds:  request.MaxPackageDurationSeconds,
-		MaxPackageQuota:            request.MaxPackageQuota,
-		CustomEnabled:              request.CustomEnabled,
-		CustomHoldSeconds:          request.CustomHoldSeconds,
-		CustomRequireReview:        request.CustomRequireReview,
-		CustomSellerMinAccountAge:  request.CustomSellerMinAccountAge,
-		CustomProbeIntervalSeconds: request.CustomProbeIntervalSeconds,
+		Enabled:                              request.Enabled,
+		FeeRate:                              request.FeeRate,
+		AllowedChannelTypes:                  request.AllowedChannelTypes,
+		PauseRefundAfterSeconds:              request.PauseRefundAfterSeconds,
+		MaxListingsPerSeller:                 request.MaxListingsPerSeller,
+		MaxPackageDurationSeconds:            request.MaxPackageDurationSeconds,
+		MaxPackageQuota:                      request.MaxPackageQuota,
+		CustomEnabled:                        request.CustomEnabled,
+		CustomHoldSeconds:                    request.CustomHoldSeconds,
+		CustomRequireReview:                  request.CustomRequireReview,
+		CustomSellerMinAccountAge:            request.CustomSellerMinAccountAge,
+		CustomProbeIntervalSeconds:           request.CustomProbeIntervalSeconds,
+		CustomChannelUsageDeviationThreshold: request.CustomChannelUsageDeviationThreshold,
 	}); err != nil {
 		common.ApiError(c, err)
 		return
@@ -342,17 +345,18 @@ func UpdateAdminMarketplaceSettings(c *gin.Context) {
 func marketplaceSettingsResponse() gin.H {
 	settings := marketplace_setting.GetMarketplaceSetting()
 	return gin.H{
-		"enabled":                               settings.Enabled,
-		"fee_rate":                              settings.FeeRate,
-		"allowed_channel_types":                 settings.AllowedChannelTypes,
-		"pause_refund_after_seconds":            settings.PauseRefundAfterSeconds,
-		"max_listings_per_seller":               settings.MaxListingsPerSeller,
-		"max_package_duration_seconds":          settings.MaxPackageDurationSeconds,
-		"max_package_quota":                     settings.MaxPackageQuota,
-		"custom_enabled":                        settings.CustomEnabled,
-		"custom_hold_seconds":                   settings.CustomHoldSeconds,
-		"custom_require_review":                 settings.CustomRequireReview,
-		"custom_seller_min_account_age_seconds": settings.CustomSellerMinAccountAge,
-		"custom_probe_interval_seconds":         settings.CustomProbeIntervalSeconds,
+		"enabled":                                  settings.Enabled,
+		"fee_rate":                                 settings.FeeRate,
+		"allowed_channel_types":                    settings.AllowedChannelTypes,
+		"pause_refund_after_seconds":               settings.PauseRefundAfterSeconds,
+		"max_listings_per_seller":                  settings.MaxListingsPerSeller,
+		"max_package_duration_seconds":             settings.MaxPackageDurationSeconds,
+		"max_package_quota":                        settings.MaxPackageQuota,
+		"custom_enabled":                           settings.CustomEnabled,
+		"custom_hold_seconds":                      settings.CustomHoldSeconds,
+		"custom_require_review":                    settings.CustomRequireReview,
+		"custom_seller_min_account_age_seconds":    settings.CustomSellerMinAccountAge,
+		"custom_probe_interval_seconds":            settings.CustomProbeIntervalSeconds,
+		"custom_channel_usage_deviation_threshold": settings.CustomChannelUsageDeviationThreshold,
 	}
 }

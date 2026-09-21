@@ -224,6 +224,16 @@ func (s *responsesWSSession) runRequest(state *responsesWSCallState, message []b
 	}
 }
 
+// finishResponsesWSAccumulator finalizes the per-response usage accumulator and
+// publishes the accumulated reply text for custom-channel local counting (C2).
+// One websocket session handles several responses in a row, so the text must be
+// republished before every settlement.
+func finishResponsesWSAccumulator(info *relaycommon.RelayInfo, accumulator *service.ResponsesUsageAccumulator) *dto.Usage {
+	usage := accumulator.Finish()
+	info.SetMarketplaceResponseText(accumulator.OutputText())
+	return usage
+}
+
 func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState, create responsesWSCreateRequest) (apiErr *types.NewAPIError) {
 	policy := service.RequestPolicy(c)
 	modelName := create.Request.Model
@@ -377,7 +387,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 			if incoming.err != nil {
 				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonScannerErr, incoming.err)
 				state.closeAfter = true
-				ConsumeResponsesQuota(c, info, accumulator.Finish())
+				ConsumeResponsesQuota(c, info, finishResponsesWSAccumulator(info, accumulator))
 				return nil
 			}
 			info.SetFirstResponseTime()
@@ -428,7 +438,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 						info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
 						s.lastResponseID = responseID
 						state.terminal, state.closeAfter = &incoming, ambiguous
-						ConsumeResponsesQuota(c, info, accumulator.Finish())
+						ConsumeResponsesQuota(c, info, finishResponsesWSAccumulator(info, accumulator))
 						return nil
 					}
 					if rejection.Error == nil {
@@ -461,7 +471,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 				}
 				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
 				state.terminal = &incoming
-				ConsumeResponsesQuota(c, info, accumulator.Finish())
+				ConsumeResponsesQuota(c, info, finishResponsesWSAccumulator(info, accumulator))
 				return nil
 			}
 			if err := s.writeClient(incoming.kind, incoming.body); err != nil {
@@ -490,11 +500,11 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 		case <-idle.C:
 			info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonTimeout, context.DeadlineExceeded)
 			state.closeAfter = true
-			ConsumeResponsesQuota(c, info, accumulator.Finish())
+			ConsumeResponsesQuota(c, info, finishResponsesWSAccumulator(info, accumulator))
 			return nil
 		case <-s.ctx.Done():
 			info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, s.ctx.Err())
-			ConsumeResponsesQuota(c, info, accumulator.Finish())
+			ConsumeResponsesQuota(c, info, finishResponsesWSAccumulator(info, accumulator))
 			return nil
 		}
 	}
@@ -934,6 +944,15 @@ func selectResponsesWSChannel(c *gin.Context, modelName string, retryParam *serv
 	}
 	if err := middleware.SetupContextForSelectedChannel(c, channel, modelName); err != nil {
 		return nil, err
+	}
+	// Responses WebSocket 不是文本对话端点，custom 渠道没有可用的本地计数依据（D12）。
+	if channel.TrustLevel == appconstant.ChannelTrustLevelCustom && common.GetContextKeyInt(c, appconstant.ContextKeyMarketplaceOrderId) != 0 {
+		return nil, types.NewErrorWithStatusCode(
+			errors.New("自定义上游渠道仅支持文本对话类端点"),
+			types.ErrorCodeInvalidRequest,
+			http.StatusBadRequest,
+			types.ErrOptionWithSkipRetry(),
+		)
 	}
 	return channel, nil
 }

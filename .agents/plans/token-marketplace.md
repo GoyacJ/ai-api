@@ -559,19 +559,19 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `marketplace_setting.custom_enabled` 开关；关闭时 `upstream_mode = custom` 的挂单不可发布、不可购买
-- [ ] 卖家渠道接口开放 `base_url`（仅 custom）；发布时 `ValidateSSRFProtectedFetchURL`；强制 https；端口白名单 443
-- [ ] custom 渠道类型仅允许 OpenAI 兼容、Claude 兼容、Gemini 兼容
-- [ ] `RelayInfo` 携带 `ChannelTrustLevel`；`api_request.go` 出站在 `trust_level = 2` 时使用 `GetSSRFProtectedHTTPClient` 且 `CheckRedirect` 拒绝
-- [ ] 渠道测试与探针对 custom 渠道使用同一防护客户端
-- [ ] D9 字段禁用继续生效
+- [x] `marketplace_setting.custom_enabled` 开关；关闭时 `upstream_mode = custom` 的挂单不可发布、不可购买
+- [x] 卖家渠道接口开放 `base_url`（仅 custom）；发布时 `ValidateSSRFProtectedFetchURL`；强制 https；端口白名单 443
+- [x] custom 渠道类型仅允许 OpenAI 兼容、Claude 兼容、Gemini 兼容
+- [x] `RelayInfo` 携带 `ChannelTrustLevel`；`api_request.go` 出站在 `trust_level = 2` 时使用 `GetSSRFProtectedHTTPClient` 且 `CheckRedirect` 拒绝
+- [x] 渠道测试与探针对 custom 渠道使用同一防护客户端
+- [x] D9 字段禁用继续生效
 
 测试（扩展 `service/protected_fetch_client_test.go` 或 `controller/marketplace_seller_test.go`）：
 
-- [ ] `127.0.0.1`、`10.0.0.0/8`、`169.254.169.254`、`::1`、`http://` 均拒绝
-- [ ] 解析到私网 IP 的域名拒绝
-- [ ] 重定向到内网地址被阻断
-- [ ] official 挂单出站客户端不变
+- [x] `127.0.0.1`、`10.0.0.0/8`、`169.254.169.254`、`::1`、`http://` 均拒绝
+- [x] 解析到私网 IP 的域名拒绝
+- [x] 重定向到内网地址被阻断
+- [x] official 挂单出站客户端不变
 
 门禁：通用门禁 + 安全门禁。
 
@@ -581,18 +581,18 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] `trust_level = 2` 时结算忽略上游 usage：输入 `CountRequestToken`，输出对响应文本 `CountTextToken`；流式响应累计文本
-- [ ] 缓存、音频、图片、推理 token 全部不计折扣项，只按输入/输出
-- [ ] custom 挂单模型限定文本对话类端点；图片生成、任务类端点在 custom 渠道上拒绝
-- [ ] 上游 usage 记入 `other.upstream_usage`，不参与扣费
-- [ ] 本地计数与上游 usage 偏差超过配置阈值时 `logger.LogWarn`
+- [x] `trust_level = 2` 时结算忽略上游 usage：输入 `CountRequestToken`，输出对响应文本 `CountTextToken`；流式响应累计文本
+- [x] 缓存、音频、图片、推理 token 全部不计折扣项，只按输入/输出
+- [x] custom 挂单模型限定文本对话类端点；图片生成、任务类端点在 custom 渠道上拒绝
+- [x] 上游 usage 记入 `other.upstream_usage`，不参与扣费
+- [x] 本地计数与上游 usage 偏差超过配置阈值时 `logger.LogWarn`
 
 测试（扩展 `service/text_quota_test.go`）：
 
-- [ ] 上游 usage 虚报 100 倍，扣费不变
-- [ ] 上游 usage 缺失，扣费正常
-- [ ] 流式中断，按已收到文本计费
-- [ ] official 渠道仍按上游 usage
+- [x] 上游 usage 虚报 100 倍，扣费不变
+- [x] 上游 usage 缺失，扣费正常
+- [x] 流式中断，按已收到文本计费
+- [x] official 渠道仍按上游 usage
 
 门禁：通用门禁 + 计费门禁。
 

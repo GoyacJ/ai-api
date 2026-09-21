@@ -213,6 +213,14 @@ type RelayInfo struct {
 	PerformanceOutputTokens      int64
 	PerformanceBusinessRejection bool
 
+	// marketplaceResponseText is the assistant text this attempt received from
+	// upstream. A custom marketplace channel is billed from local token counting
+	// (D12), so settlement counts the text actually received instead of the
+	// usage the upstream reported. Handlers that already accumulate reply text
+	// (OpenAI/Claude/Gemini) publish it through SetMarketplaceResponseText once
+	// the reply is complete. Per-attempt: InitChannelMeta clears it.
+	marketplaceResponseText string
+
 	// convOptions caches the converter settings snapshot (see ConvOptions).
 	convOptions *convmeta.Options
 
@@ -267,6 +275,9 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	info.SendResponseCount = 0
 	info.ClaudeToChatStreamState = nil
 	info.ChatToGeminiStreamState = nil
+	// Reply text belongs to one upstream attempt; a retry must not inherit the
+	// previous attempt's text into local-count billing (C2).
+	info.marketplaceResponseText = ""
 	channelType := common.GetContextKeyInt(c, constant.ContextKeyChannelType)
 	paramOverride := common.GetContextKeyStringMap(c, constant.ContextKeyChannelParamOverride)
 	headerOverride := common.GetContextKeyStringMap(c, constant.ContextKeyChannelHeaderOverride)
@@ -833,6 +844,27 @@ func (info *RelayInfo) GetEstimatePromptTokens() int {
 		return 0
 	}
 	return info.estimatePromptTokens
+}
+
+// SetMarketplaceResponseText publishes the assistant reply text received on this
+// attempt so a custom marketplace channel can be billed by local counting
+// (C2/D12). Handlers call it once the reply is complete, which keeps the value
+// settled with the same happens-before ordering the existing text-based usage
+// fallbacks rely on.
+func (info *RelayInfo) SetMarketplaceResponseText(text string) {
+	if info == nil {
+		return
+	}
+	info.marketplaceResponseText = text
+}
+
+// MarketplaceResponseText returns the reply text captured for this attempt, or
+// "" when the selected handler did not publish any.
+func (info *RelayInfo) MarketplaceResponseText() string {
+	if info == nil {
+		return ""
+	}
+	return info.marketplaceResponseText
 }
 
 // ---------------------------------------------------------------------------

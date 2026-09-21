@@ -110,6 +110,15 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 	return a.usage
 }
 
+// OutputText returns the assistant text accumulated from the stream so far.
+// Marketplace settlement counts it locally for custom channels (C2).
+func (a *ResponsesUsageAccumulator) OutputText() string {
+	if a == nil {
+		return ""
+	}
+	return a.outputText.String()
+}
+
 // ObserveResponsesOutcome records the protocol outcome of one Responses event
 // on the stream status for health classification. Only codes and types are
 // kept; messages never leave the event.
