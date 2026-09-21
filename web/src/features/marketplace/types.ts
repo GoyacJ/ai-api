@@ -245,21 +245,6 @@ export interface BanListingResult {
   refunded: number
 }
 
-export type MarketplaceSettingsUpdateRequest = Partial<{
-  enabled: boolean
-  fee_rate: number
-  allowed_channel_types: number[]
-  pause_refund_after_seconds: number
-  max_listings_per_seller: number
-  max_package_duration_seconds: number
-  max_package_quota: number
-  custom_enabled: boolean
-  custom_hold_seconds: number
-  custom_require_review: boolean
-  custom_seller_min_account_age_seconds: number
-  custom_probe_interval_seconds: number
-}>
-
 // ============================================================================
 // Shared response types
 // ============================================================================

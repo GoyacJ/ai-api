@@ -60,7 +60,6 @@ import { Route as MarketplaceListingsIdRouteImport } from './routes/marketplace/
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
 import { Route as AuthenticatedMarketplaceAdminListingsRouteImport } from './routes/_authenticated/marketplace/admin/listings'
 import { Route as AuthenticatedMarketplaceAdminOrdersRouteImport } from './routes/_authenticated/marketplace/admin/orders'
-import { Route as AuthenticatedMarketplaceAdminSettingsRouteImport } from './routes/_authenticated/marketplace/admin/settings'
 import { Route as AuthenticatedMarketplaceMyChannelsRouteImport } from './routes/_authenticated/marketplace/my/channels'
 import { Route as AuthenticatedMarketplaceMyLedgerRouteImport } from './routes/_authenticated/marketplace/my/ledger'
 import { Route as AuthenticatedMarketplaceMyListingsRouteImport } from './routes/_authenticated/marketplace/my/listings'
@@ -356,12 +355,6 @@ const AuthenticatedMarketplaceAdminOrdersRoute =
     path: '/marketplace/admin/orders',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedMarketplaceAdminSettingsRoute =
-  AuthenticatedMarketplaceAdminSettingsRouteImport.update({
-    id: '/marketplace/admin/settings',
-    path: '/marketplace/admin/settings',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedMarketplaceMyChannelsRoute =
   AuthenticatedMarketplaceMyChannelsRouteImport.update({
     id: '/marketplace/my/channels',
@@ -533,7 +526,6 @@ export interface FileRoutesByFullPath {
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
   '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
-  '/marketplace/admin/settings': typeof AuthenticatedMarketplaceAdminSettingsRoute
   '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
   '/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
   '/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
@@ -604,7 +596,6 @@ export interface FileRoutesByTo {
   '/pricing/$modelId': typeof PricingModelIdIndexRoute
   '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
-  '/marketplace/admin/settings': typeof AuthenticatedMarketplaceAdminSettingsRoute
   '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
   '/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
   '/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
@@ -679,7 +670,6 @@ export interface FileRoutesById {
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
   '/_authenticated/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/_authenticated/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
-  '/_authenticated/marketplace/admin/settings': typeof AuthenticatedMarketplaceAdminSettingsRoute
   '/_authenticated/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
   '/_authenticated/marketplace/my/ledger': typeof AuthenticatedMarketplaceMyLedgerRoute
   '/_authenticated/marketplace/my/listings': typeof AuthenticatedMarketplaceMyListingsRoute
@@ -753,7 +743,6 @@ export interface FileRouteTypes {
     | '/pricing/$modelId/'
     | '/marketplace/admin/listings'
     | '/marketplace/admin/orders'
-    | '/marketplace/admin/settings'
     | '/marketplace/my/channels'
     | '/marketplace/my/ledger'
     | '/marketplace/my/listings'
@@ -824,7 +813,6 @@ export interface FileRouteTypes {
     | '/pricing/$modelId'
     | '/marketplace/admin/listings'
     | '/marketplace/admin/orders'
-    | '/marketplace/admin/settings'
     | '/marketplace/my/channels'
     | '/marketplace/my/ledger'
     | '/marketplace/my/listings'
@@ -898,7 +886,6 @@ export interface FileRouteTypes {
     | '/pricing/$modelId/'
     | '/_authenticated/marketplace/admin/listings'
     | '/_authenticated/marketplace/admin/orders'
-    | '/_authenticated/marketplace/admin/settings'
     | '/_authenticated/marketplace/my/channels'
     | '/_authenticated/marketplace/my/ledger'
     | '/_authenticated/marketplace/my/listings'
@@ -1301,13 +1288,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMarketplaceAdminOrdersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/marketplace/admin/settings': {
-      id: '/_authenticated/marketplace/admin/settings'
-      path: '/marketplace/admin/settings'
-      fullPath: '/marketplace/admin/settings'
-      preLoaderRoute: typeof AuthenticatedMarketplaceAdminSettingsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/marketplace/my/channels': {
       id: '/_authenticated/marketplace/my/channels'
       path: '/marketplace/my/channels'
@@ -1565,7 +1545,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWalletIndexRoute: typeof AuthenticatedWalletIndexRoute
   AuthenticatedMarketplaceAdminListingsRoute: typeof AuthenticatedMarketplaceAdminListingsRoute
   AuthenticatedMarketplaceAdminOrdersRoute: typeof AuthenticatedMarketplaceAdminOrdersRoute
-  AuthenticatedMarketplaceAdminSettingsRoute: typeof AuthenticatedMarketplaceAdminSettingsRoute
   AuthenticatedMarketplaceMyChannelsRoute: typeof AuthenticatedMarketplaceMyChannelsRoute
   AuthenticatedMarketplaceMyLedgerRoute: typeof AuthenticatedMarketplaceMyLedgerRoute
   AuthenticatedMarketplaceMyListingsRoute: typeof AuthenticatedMarketplaceMyListingsRoute
@@ -1601,8 +1580,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedMarketplaceAdminListingsRoute,
   AuthenticatedMarketplaceAdminOrdersRoute:
     AuthenticatedMarketplaceAdminOrdersRoute,
-  AuthenticatedMarketplaceAdminSettingsRoute:
-    AuthenticatedMarketplaceAdminSettingsRoute,
   AuthenticatedMarketplaceMyChannelsRoute:
     AuthenticatedMarketplaceMyChannelsRoute,
   AuthenticatedMarketplaceMyLedgerRoute: AuthenticatedMarketplaceMyLedgerRoute,

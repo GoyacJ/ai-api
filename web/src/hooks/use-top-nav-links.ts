@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { isMarketplaceVisible } from '@/features/marketplace/lib/marketplace-status'
 import { useStatus } from '@/hooks/use-status'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
@@ -84,6 +85,24 @@ export function useTopNavLinks(): TopNavLink[] {
   if (rankings && typeof rankings === 'object' && rankings.enabled) {
     const requiresAuth = rankings.requireAuth && !isAuthed
     links.push({ title: t('Rankings'), href: '/rankings', requiresAuth })
+  }
+
+  // Token Market
+  //
+  // Two independent switches decide this entry. `HeaderNavModules.marketplace`
+  // is the operator's navigation preference, while the marketplace's own
+  // enable switch is reported separately on `/api/status`. An unreported
+  // marketplace switch means "unknown", not "off", so it must not hide the
+  // link — the same rule {@link isMarketplaceVisible} applies to the sidebar.
+  const marketplace = modules?.marketplace
+  if (
+    marketplace &&
+    typeof marketplace === 'object' &&
+    marketplace.enabled &&
+    isMarketplaceVisible(status as Record<string, unknown> | null)
+  ) {
+    const requiresAuth = marketplace.requireAuth && !isAuthed
+    links.push({ title: t('Token Market'), href: '/marketplace', requiresAuth })
   }
 
   // Docs (supports external links)

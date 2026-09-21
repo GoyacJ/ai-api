@@ -97,9 +97,7 @@ export function getChannelFormSchema(
   })
 }
 
-export type ChannelFormValues = z.infer<
-  ReturnType<typeof getChannelFormSchema>
->
+export type ChannelFormValues = z.infer<ReturnType<typeof getChannelFormSchema>>
 
 export const CHANNEL_FORM_DEFAULTS: ChannelFormValues = {
   type: 0,
@@ -108,9 +106,7 @@ export const CHANNEL_FORM_DEFAULTS: ChannelFormValues = {
   models: [],
 }
 
-export function channelToFormValues(
-  channel: SellerChannel
-): ChannelFormValues {
+export function channelToFormValues(channel: SellerChannel): ChannelFormValues {
   return {
     type: channel.type,
     name: channel.name,
@@ -146,9 +142,7 @@ export function parseModelList(models: string | null | undefined): string[] {
 export function getListingFormSchema(t: TFunction, limits: ListingLimits) {
   const modelPriceSchema = z.object({
     model: z.string().trim().min(1, t('Model name is required')),
-    input_price: z.coerce
-      .number()
-      .min(0, t('Input price cannot be negative')),
+    input_price: z.coerce.number().min(0, t('Input price cannot be negative')),
     output_price: z.coerce
       .number()
       .min(0, t('Output price cannot be negative')),
@@ -166,9 +160,12 @@ export function getListingFormSchema(t: TFunction, limits: ListingLimits) {
 
   return z
     .object({
-      channel_id: z.number().int().positive({
-        message: t('Please select a channel'),
-      }),
+      channel_id: z
+        .number()
+        .int()
+        .positive({
+          message: t('Please select a channel'),
+        }),
       title: z
         .string()
         .trim()
@@ -216,7 +213,8 @@ export function getListingFormSchema(t: TFunction, limits: ListingLimits) {
           })
         }
 
-        const seconds = item.duration_value * durationUnitSeconds(item.duration_unit)
+        const seconds =
+          item.duration_value * durationUnitSeconds(item.duration_unit)
         if (
           limits.maxDurationSeconds > 0 &&
           seconds > limits.maxDurationSeconds
@@ -231,9 +229,7 @@ export function getListingFormSchema(t: TFunction, limits: ListingLimits) {
     })
 }
 
-export type ListingFormValues = z.infer<
-  ReturnType<typeof getListingFormSchema>
->
+export type ListingFormValues = z.infer<ReturnType<typeof getListingFormSchema>>
 
 export const EMPTY_LISTING_FORM_VALUES: ListingFormValues = {
   channel_id: 0,
@@ -253,7 +249,10 @@ export const EMPTY_LISTING_FORM_VALUES: ListingFormValues = {
 
 /** Server snapshots are in quota units; the form edits the display amount. */
 export function listingToFormValues(
-  listing: Pick<SellerListing, 'channel_id' | 'title' | 'description' | 'models' | 'packages'>
+  listing: Pick<
+    SellerListing,
+    'channel_id' | 'title' | 'description' | 'models' | 'packages'
+  >
 ): ListingFormValues {
   return {
     channel_id: listing.channel_id,
@@ -292,7 +291,8 @@ export function formValuesToListingInput(
     id: item.id.trim(),
     quota: parseQuotaFromDollars(Number(item.quota || 0)),
     duration_seconds:
-      Number(item.duration_value || 0) * durationUnitSeconds(item.duration_unit),
+      Number(item.duration_value || 0) *
+      durationUnitSeconds(item.duration_unit),
     price: parseQuotaFromDollars(Number(item.price || 0)),
   }))
 
@@ -304,45 +304,3 @@ export function formValuesToListingInput(
     packages,
   }
 }
-
-// ============================================================================
-// Admin settings form
-// ============================================================================
-
-export function getAdminSettingsSchema(t: TFunction) {
-  return z.object({
-    enabled: z.boolean(),
-    fee_rate: z.coerce
-      .number()
-      .min(0, t('Fee rate must be between 0 and 1'))
-      .max(1, t('Fee rate must be between 0 and 1')),
-    pause_refund_after_seconds: z.coerce
-      .number()
-      .min(0, t('This value cannot be negative')),
-    max_listings_per_seller: z.coerce
-      .number()
-      .int()
-      .min(1, t('This value must be greater than 0')),
-    max_package_quota: z.coerce
-      .number()
-      .min(1, t('This value must be greater than 0')),
-    max_package_duration_seconds: z.coerce
-      .number()
-      .min(1, t('This value must be greater than 0')),
-    custom_enabled: z.boolean(),
-    custom_hold_seconds: z.coerce
-      .number()
-      .min(0, t('This value cannot be negative')),
-    custom_require_review: z.boolean(),
-    custom_seller_min_account_age_seconds: z.coerce
-      .number()
-      .min(0, t('This value cannot be negative')),
-    custom_probe_interval_seconds: z.coerce
-      .number()
-      .min(0, t('This value cannot be negative')),
-  })
-}
-
-export type AdminSettingsFormValues = z.infer<
-  ReturnType<typeof getAdminSettingsSchema>
->

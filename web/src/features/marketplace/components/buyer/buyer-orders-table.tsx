@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,15 +37,36 @@ import { DataTableRowActions } from './data-table-row-actions'
 import { OrderTokenCell } from './order-token-cell'
 import { OrderUsageBar } from './order-usage-bar'
 
-const route = getRouteApi('/_authenticated/marketplace/my/orders')
 const DEFAULT_PAGE_SIZE = 20
 
-export function BuyerOrdersTable() {
+export interface BuyerOrdersTableProps {
+  /**
+   * Optional URL-backed state.
+   *
+   * The standalone marketplace route and the wallet tab both render this
+   * table, and each owns a different route: the route module has no single
+   * route id the table could bind to. The caller therefore passes its own
+   * search state and navigation callback, and the table stays route-agnostic.
+   */
+  search?: BuyerOrdersSearch
+  onSearchChange?: (next: BuyerOrdersSearch) => void
+}
+
+export interface BuyerOrdersSearch {
+  page?: number
+  pageSize?: number
+  status?: string[]
+  /** Deep link target: the order minted by a marketplace token row. */
+  order?: number
+}
+
+export function BuyerOrdersTable(props: BuyerOrdersTableProps) {
   const { t } = useTranslation()
   const { refreshTrigger } = useMarketplaceOrders()
-  const search = route.useSearch()
-  const navigate = route.useNavigate()
+  const search = props.search ?? {}
+  const navigate = props.onSearchChange
 
+  const highlightOrderId = search.order
   const page = search.page && search.page > 0 ? search.page : 1
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE
   const status = search.status?.[0] ?? ''
@@ -86,14 +106,11 @@ export function BuyerOrdersTable() {
     totalCount: total,
     pagination,
     onPaginationChange: (updater) => {
-      const next =
-        typeof updater === 'function' ? updater(pagination) : updater
-      void navigate({
-        search: (previous: Record<string, unknown>) => ({
-          ...previous,
-          page: next.pageIndex + 1,
-          pageSize: next.pageSize,
-        }),
+      const next = typeof updater === 'function' ? updater(pagination) : updater
+      navigate?.({
+        ...search,
+        page: next.pageIndex + 1,
+        pageSize: next.pageSize,
       })
     },
   })
@@ -114,6 +131,11 @@ export function BuyerOrdersTable() {
         'Purchases you make in the token marketplace appear here.'
       )}
       skeletonKeyPrefix='marketplace-order-skeleton'
+      getRowClassName={(row) =>
+        row.original.id === highlightOrderId
+          ? 'bg-primary/5 ring-primary/30 ring-1 ring-inset'
+          : undefined
+      }
       toolbarProps={{
         hideViewOptions: true,
         filters: [

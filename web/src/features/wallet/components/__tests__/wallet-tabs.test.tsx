@@ -1,0 +1,165 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createInstance } from 'i18next'
+import { useState } from 'react'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { SectionPageLayout } from '@/components/layout'
+import { api } from '@/lib/api'
+
+import type { WalletTab } from '../../lib/wallet-tabs'
+import { WalletTabbedSection } from '../wallet-tabbed-section'
+
+const i18n = createInstance()
+await i18n.init({
+  lng: 'en',
+  resources: { en: { translation: {} } },
+  initAsync: false,
+})
+
+const clients: QueryClient[] = []
+
+/** Minimal seller channel so the listings tab's create action is enabled. */
+const sellerChannel = {
+  id: 7,
+  name: 'Existing channel',
+  type: 1,
+  models: 'gpt-4o',
+  group: 'default',
+  status: 2,
+  key_masked: 'sk-****',
+  trust_level: 0,
+  created_time: 0,
+  listing_id: 0,
+}
+
+/**
+ * Harness that mirrors the route: the active tab lives outside the component,
+ * exactly as the `?tab=` search parameter owns it.
+ */
+function TabHarness(props: { initialTab?: WalletTab }) {
+  const [tab, setTab] = useState<WalletTab>(props.initialTab ?? 'wallet')
+  return (
+    <SectionPageLayout fixedContent>
+      <SectionPageLayout.Title>Wallet</SectionPageLayout.Title>
+      <SectionPageLayout.Content>
+        <WalletTabbedSection
+          tab={tab}
+          onTabChange={setTab}
+          limits={{ maxQuota: 0, maxDurationSeconds: 0 }}
+          overview={<p>Top-up overview</p>}
+        />
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
+  )
+}
+
+function renderTabs(initialTab?: WalletTab) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  // The marketplace is on, so the orders/earnings tabs request normally.
+  client.setQueryData(['status'], { marketplace_enabled: true })
+  clients.push(client)
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <TabHarness initialTab={initialTab} />
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+}
+
+beforeEach(() => {
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (url.startsWith('/api/user/marketplace/orders')) {
+      return { data: { success: true, data: { items: [], total: 0 } } }
+    }
+    if (url.startsWith('/api/user/marketplace/ledger/summary')) {
+      return {
+        data: {
+          success: true,
+          data: { pending: 0, available: 0, held: 0, withdrawable: 0 },
+        },
+      }
+    }
+    if (url.startsWith('/api/user/marketplace/ledger')) {
+      return { data: { success: true, data: { items: [], total: 0 } } }
+    }
+    if (url.startsWith('/api/user/marketplace/channels')) {
+      return { data: { success: true, data: [sellerChannel] } }
+    }
+    if (url.startsWith('/api/channel/models')) {
+      return { data: { success: true, data: [{ id: 'gpt-4o' }] } }
+    }
+    return { data: { success: true, data: [] } }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  clients.splice(0).forEach((client) => client.clear())
+  vi.restoreAllMocks()
+})
+
+it('lands on the wallet tab so top-up stays the default view', () => {
+  renderTabs()
+  expect(screen.getByText('Top-up overview')).toBeInTheDocument()
+})
+
+it('opens the tab named by the URL instead of the default one', async () => {
+  renderTabs('earnings')
+  expect(await screen.findByText('No ledger entries yet')).toBeVisible()
+  // The wallet tab keeps its state mounted but must not be the visible one.
+  expect(screen.getByText('Top-up overview')).not.toBeVisible()
+})
+
+it('reports tab changes so the route can persist them in the URL', async () => {
+  const user = userEvent.setup()
+  renderTabs()
+  await user.click(screen.getByRole('tab', { name: 'My Orders' }))
+  expect(screen.getByText('Top-up overview')).not.toBeVisible()
+  expect(screen.getByRole('tab', { name: 'My Orders' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+})
+
+it('opens the listing drawer from the create action inside the listings tab', async () => {
+  const user = userEvent.setup()
+  renderTabs('listings')
+
+  // The action and the drawer must share dialog state: without one provider
+  // around both, clicking create would do nothing.
+  const create = await screen.findByRole('button', { name: 'Create listing' })
+  await user.click(create)
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+})
+
+it('renders exactly one page shell and header for the wallet route', () => {
+  renderTabs('orders')
+  // One <main> and one level-2 title: the wallet's. A tab body that embedded a
+  // whole marketplace page would add a second of each.
+  expect(screen.getAllByRole('main')).toHaveLength(1)
+  expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+})

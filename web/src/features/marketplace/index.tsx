@@ -16,19 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { AdminSettingsPage } from './components/admin/admin-settings-page'
-import { AdminListingsPage, AdminOrdersPage } from './components/admin/admin-pages'
-import { BuyerOrdersPage } from './components/buyer/buyer-orders-page'
+import {
+  AdminListingsPage,
+  AdminOrdersPage,
+} from './components/admin/admin-pages'
 import { MarketplaceListingDetail } from './components/marketplace-listing-detail'
 import { MarketplacePublicListingsPage } from './components/marketplace-public-listings-page'
 import { SellerChannelsPage } from './components/seller/seller-channels-page'
-import { SellerLedgerPage } from './components/seller/seller-ledger-page'
-import { SellerListingsPage } from './components/seller/seller-listings-page'
-import {
-  useChannelTypeLabel,
-  useMarketplaceOperatorLimits,
-} from './hooks/use-marketplace-operator-limits'
 import { useMarketplaceChannelOptions } from './hooks/use-marketplace-channel-options'
+import { useChannelTypeLabel } from './hooks/use-marketplace-operator-limits'
 
 export function MarketplacePublicListingsRoute() {
   return <MarketplacePublicListingsPage />
@@ -36,10 +32,6 @@ export function MarketplacePublicListingsRoute() {
 
 export function MarketplaceListingDetailRoute(props: { listingId: number }) {
   return <MarketplaceListingDetail listingId={props.listingId} />
-}
-
-export function MarketplaceBuyerOrdersRoute() {
-  return <BuyerOrdersPage />
 }
 
 export function MarketplaceSellerChannelsRoute() {
@@ -54,32 +46,10 @@ export function MarketplaceSellerChannelsRoute() {
   )
 }
 
-export function MarketplaceSellerListingsRoute() {
-  const { limits } = useMarketplaceOperatorLimits()
-  return (
-    <SellerListingsPage
-      limits={{
-        maxQuota: limits.maxQuota,
-        maxDurationSeconds: limits.maxDurationSeconds,
-      }}
-    />
-  )
-}
-
-export function MarketplaceSellerLedgerRoute() {
-  return <SellerLedgerPage />
-}
-
 export function MarketplaceAdminListingsRoute() {
   return <AdminListingsPage />
 }
 
 export function MarketplaceAdminOrdersRoute() {
   return <AdminOrdersPage />
-}
-
-export function MarketplaceAdminSettingsRoute() {
-  const labelForType = useChannelTypeLabel()
-  const { channelTypeOptions } = useMarketplaceChannelOptions(labelForType)
-  return <AdminSettingsPage channelTypeOptions={channelTypeOptions} />
 }

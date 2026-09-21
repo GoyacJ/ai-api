@@ -19,9 +19,16 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import z from 'zod'
 
-import { MarketplaceBuyerOrdersRoute } from '@/features/marketplace'
 import { getMarketplaceGateForGuard } from '@/features/marketplace/lib/marketplace-status'
 
+/**
+ * Orders moved into the wallet's "My Orders" tab.
+ *
+ * The route stays so a bookmarked URL, and the deep link from a marketplace
+ * token row, still land somewhere useful: the guard first applies the same
+ * marketplace gate as before, then forwards every order parameter to the
+ * wallet so the tab and the highlighted order are preserved.
+ */
 const orderSearchSchema = z.object({
   page: z.number().optional().catch(1),
   pageSize: z.number().optional().catch(undefined),
@@ -33,11 +40,20 @@ const orderSearchSchema = z.object({
 
 export const Route = createFileRoute('/_authenticated/marketplace/my/orders')({
   validateSearch: orderSearchSchema,
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, search }) => {
     const gate = await getMarketplaceGateForGuard(context.queryClient)
     if (gate === 'disabled') {
       throw redirect({ to: '/dashboard' })
     }
+    throw redirect({
+      to: '/wallet',
+      search: {
+        tab: 'orders',
+        order: search.order,
+        page: search.page,
+        pageSize: search.pageSize,
+        status: search.status,
+      },
+    })
   },
-  component: MarketplaceBuyerOrdersRoute,
 })

@@ -386,6 +386,18 @@ export type OperationsSettings = {
   'perf_metrics_setting.flush_interval': number
   'perf_metrics_setting.bucket_time': 'hour' | 'minute' | '5min'
   'perf_metrics_setting.retention_days': number
+  'marketplace_setting.enabled': boolean
+  'marketplace_setting.fee_rate': number
+  'marketplace_setting.allowed_channel_types': number[]
+  'marketplace_setting.pause_refund_after_seconds': number
+  'marketplace_setting.max_listings_per_seller': number
+  'marketplace_setting.max_package_duration_seconds': number
+  'marketplace_setting.max_package_quota': number
+  'marketplace_setting.custom_enabled': boolean
+  'marketplace_setting.custom_hold_seconds': number
+  'marketplace_setting.custom_require_review': boolean
+  'marketplace_setting.custom_seller_min_account_age_seconds': number
+  'marketplace_setting.custom_probe_interval_seconds': number
 }
 
 export type SecuritySettings = {

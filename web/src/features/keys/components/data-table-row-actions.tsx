@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Link as RouterLink } from '@tanstack/react-router'
 import type { Row } from '@tanstack/react-table'
 import {
   Trash2,
@@ -28,7 +29,6 @@ import {
   Link,
   Loader2,
 } from 'lucide-react'
-import { Link as RouterLink } from '@tanstack/react-router'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -211,8 +211,11 @@ export function DataTableRowActions<TData>({
                 nativeButton={false}
                 render={
                   <RouterLink
-                    to='/marketplace/my/orders'
-                    search={{ order: apiKey.marketplace_order_id ?? undefined }}
+                    to='/wallet'
+                    search={{
+                      tab: 'orders',
+                      order: apiKey.marketplace_order_id ?? undefined,
+                    }}
                   />
                 }
               />

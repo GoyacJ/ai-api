@@ -23,13 +23,12 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { getCurrencyLabel } from '@/lib/currency'
+import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -56,7 +55,14 @@ function parseAmountToQuota(amount: string): number {
   return parseQuotaFromDollars(parsed)
 }
 
-export function SellerLedgerPage() {
+/**
+ * Earnings ledger: summary, entries, pagination and the withdraw action.
+ *
+ * The page shell is separate because the wallet renders this same content in a
+ * tab, and `SectionPageLayout` would otherwise nest a second `<Main>`/header.
+ * The withdraw confirm dialog is rendered by the body, so both callers get it.
+ */
+export function SellerLedgerBody() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
@@ -66,8 +72,7 @@ export function SellerLedgerPage() {
 
   const summaryQuery = useQuery({
     queryKey: marketplaceQueryKeys.ledgerSummary(),
-    queryFn: async () =>
-      requireServerSuccess(await getSellerLedgerSummary()),
+    queryFn: async () => requireServerSuccess(await getSellerLedgerSummary()),
     meta: { errorToast: false },
     retry: (failureCount, error) => {
       if (isMarketplaceDisabledError(error)) return false
@@ -78,9 +83,7 @@ export function SellerLedgerPage() {
   const ledgerQuery = useQuery({
     queryKey: marketplaceQueryKeys.ledger({ page, size: PAGE_SIZE }),
     queryFn: async () =>
-      requireServerSuccess(
-        await getSellerLedger({ p: page, size: PAGE_SIZE })
-      ),
+      requireServerSuccess(await getSellerLedger({ p: page, size: PAGE_SIZE })),
     meta: { errorToast: false },
     retry: (failureCount, error) => {
       if (isMarketplaceDisabledError(error)) return false
@@ -130,25 +133,16 @@ export function SellerLedgerPage() {
 
   const withdrawable = summary?.withdrawable ?? 0
   const requestedQuota = parseAmountToQuota(amount)
-  const withdrawDisabled =
-    requestedQuota <= 0 || requestedQuota > withdrawable
+  const withdrawDisabled = requestedQuota <= 0 || requestedQuota > withdrawable
 
   if (disabled) {
-    return (
-      <SectionPageLayout>
-        <SectionPageLayout.Title>{t('Earnings')}</SectionPageLayout.Title>
-        <SectionPageLayout.Content>
-          <MarketplaceUnavailableState />
-        </SectionPageLayout.Content>
-      </SectionPageLayout>
-    )
+    return <MarketplaceUnavailableState />
   }
 
   return (
     <>
-      <SectionPageLayout>
-        <SectionPageLayout.Title>{t('Earnings')}</SectionPageLayout.Title>
-        <SectionPageLayout.Actions>
+      <div className='space-y-4'>
+        <div className='flex flex-wrap items-center justify-end gap-2'>
           <Button
             size='sm'
             disabled={!summary || summary.withdrawable <= 0}
@@ -157,119 +151,113 @@ export function SellerLedgerPage() {
             <Wallet className='size-4' aria-hidden='true' />
             {t('Withdraw')}
           </Button>
-        </SectionPageLayout.Actions>
-        <SectionPageLayout.Content>
-          <div className='space-y-4'>
-            <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-              <SummaryCard
-                label={t('Pending release')}
-                value={summary ? formatQuota(summary.pending) : '-'}
-                description={t('Held until the dispute window closes.')}
-              />
-              <SummaryCard
-                label={t('Held')}
-                value={summary ? formatQuota(summary.held) : '-'}
-                description={t('Reserved for orders that are still open.')}
-              />
-              <SummaryCard
-                label={t('Available')}
-                value={summary ? formatQuota(summary.available) : '-'}
-                description={t('Released earnings ready to withdraw.')}
-              />
-              <SummaryCard
-                label={t('Withdrawable')}
-                value={summary ? formatQuota(summary.withdrawable) : '-'}
-                description={t('Refunds can push this below zero.')}
-              />
-            </div>
+        </div>
 
-            <div className='overflow-hidden rounded-lg border'>
-              <table className='w-full text-sm'>
-                <caption className='sr-only'>{t('Ledger')}</caption>
-                <thead className='bg-muted/40 text-muted-foreground text-xs'>
-                  <tr>
-                    <th scope='col' className='px-3 py-2 text-left font-medium'>
-                      {t('Type')}
-                    </th>
-                    <th scope='col' className='px-3 py-2 text-right font-medium'>
-                      {t('Amount')}
-                    </th>
-                    <th scope='col' className='px-3 py-2 text-right font-medium'>
-                      {t('Pending')}
-                    </th>
-                    <th scope='col' className='px-3 py-2 text-right font-medium'>
-                      {t('Available')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <tr key={entry.id} className='border-t'>
-                      <th
-                        scope='row'
-                        className='px-3 py-2 text-left font-normal'
-                      >
-                        <LedgerTypeBadge type={entry.type} />
-                      </th>
-                      <td className='px-3 py-2 text-right tabular-nums'>
-                        {formatQuota(entry.amount)}
-                      </td>
-                      <td className='text-muted-foreground px-3 py-2 text-right tabular-nums'>
-                        {formatQuota(entry.balance_pending)}
-                      </td>
-                      <td className='text-muted-foreground px-3 py-2 text-right tabular-nums'>
-                        {formatQuota(entry.balance_available)}
-                      </td>
-                    </tr>
-                  ))}
-                  {entries.length === 0 && !ledgerQuery.isLoading && (
-                    <tr className='border-t'>
-                      <td
-                        colSpan={4}
-                        className='text-muted-foreground px-3 py-6 text-center'
-                      >
-                        {t('No ledger entries yet')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+        <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+          <SummaryCard
+            label={t('Pending release')}
+            value={summary ? formatQuota(summary.pending) : '-'}
+            description={t('Held until the dispute window closes.')}
+          />
+          <SummaryCard
+            label={t('Held')}
+            value={summary ? formatQuota(summary.held) : '-'}
+            description={t('Reserved for orders that are still open.')}
+          />
+          <SummaryCard
+            label={t('Available')}
+            value={summary ? formatQuota(summary.available) : '-'}
+            description={t('Released earnings ready to withdraw.')}
+          />
+          <SummaryCard
+            label={t('Withdrawable')}
+            value={summary ? formatQuota(summary.withdrawable) : '-'}
+            description={t('Refunds can push this below zero.')}
+          />
+        </div>
 
-            {totalPages > 1 && (
-              <nav
-                aria-label={t('Page')}
-                className='flex items-center justify-between gap-3 text-sm'
+        <div className='overflow-hidden rounded-lg border'>
+          <table className='w-full text-sm'>
+            <caption className='sr-only'>{t('Ledger')}</caption>
+            <thead className='bg-muted/40 text-muted-foreground text-xs'>
+              <tr>
+                <th scope='col' className='px-3 py-2 text-left font-medium'>
+                  {t('Type')}
+                </th>
+                <th scope='col' className='px-3 py-2 text-right font-medium'>
+                  {t('Amount')}
+                </th>
+                <th scope='col' className='px-3 py-2 text-right font-medium'>
+                  {t('Pending')}
+                </th>
+                <th scope='col' className='px-3 py-2 text-right font-medium'>
+                  {t('Available')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr key={entry.id} className='border-t'>
+                  <th scope='row' className='px-3 py-2 text-left font-normal'>
+                    <LedgerTypeBadge type={entry.type} />
+                  </th>
+                  <td className='px-3 py-2 text-right tabular-nums'>
+                    {formatQuota(entry.amount)}
+                  </td>
+                  <td className='text-muted-foreground px-3 py-2 text-right tabular-nums'>
+                    {formatQuota(entry.balance_pending)}
+                  </td>
+                  <td className='text-muted-foreground px-3 py-2 text-right tabular-nums'>
+                    {formatQuota(entry.balance_available)}
+                  </td>
+                </tr>
+              ))}
+              {entries.length === 0 && !ledgerQuery.isLoading && (
+                <tr className='border-t'>
+                  <td
+                    colSpan={4}
+                    className='text-muted-foreground px-3 py-6 text-center'
+                  >
+                    {t('No ledger entries yet')}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <nav
+            aria-label={t('Page')}
+            className='flex items-center justify-between gap-3 text-sm'
+          >
+            <span className='text-muted-foreground'>
+              {t('Total:')} {total}
+            </span>
+            <div className='flex items-center gap-2'>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={page <= 1}
+                onClick={() => setPage((current) => current - 1)}
               >
-                <span className='text-muted-foreground'>
-                  {t('Total:')} {total}
-                </span>
-                <div className='flex items-center gap-2'>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    disabled={page <= 1}
-                    onClick={() => setPage((current) => current - 1)}
-                  >
-                    {t('Previous')}
-                  </Button>
-                  <span className='tabular-nums'>
-                    {page} / {totalPages}
-                  </span>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((current) => current + 1)}
-                  >
-                    {t('Next')}
-                  </Button>
-                </div>
-              </nav>
-            )}
-          </div>
-        </SectionPageLayout.Content>
-      </SectionPageLayout>
+                {t('Previous')}
+              </Button>
+              <span className='tabular-nums'>
+                {page} / {totalPages}
+              </span>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={page >= totalPages}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                {t('Next')}
+              </Button>
+            </div>
+          </nav>
+        )}
+      </div>
 
       <ConfirmDialog
         open={withdrawOpen}
@@ -308,6 +296,7 @@ export function SellerLedgerPage() {
   )
 }
 
+/** One of the four earnings totals shown above the ledger table. */
 function SummaryCard(props: {
   label: string
   value: string

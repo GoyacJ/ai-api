@@ -55,6 +55,8 @@ const headerNavSchema = z.object({
   pricingRequireAuth: z.boolean(),
   rankingsEnabled: z.boolean(),
   rankingsRequireAuth: z.boolean(),
+  marketplaceEnabled: z.boolean(),
+  marketplaceRequireAuth: z.boolean(),
   docs: z.boolean(),
   about: z.boolean(),
 })
@@ -89,6 +91,14 @@ const toFormValues = (config: HeaderNavModulesConfig): HeaderNavFormValues => ({
     config.rankings?.requireAuth === undefined
       ? HEADER_NAV_DEFAULT.rankings.requireAuth
       : Boolean(config.rankings.requireAuth),
+  marketplaceEnabled:
+    config.marketplace?.enabled === undefined
+      ? HEADER_NAV_DEFAULT.marketplace.enabled
+      : Boolean(config.marketplace.enabled),
+  marketplaceRequireAuth:
+    config.marketplace?.requireAuth === undefined
+      ? HEADER_NAV_DEFAULT.marketplace.requireAuth
+      : Boolean(config.marketplace.requireAuth),
   docs:
     config.docs === undefined ? HEADER_NAV_DEFAULT.docs : Boolean(config.docs),
   about:
@@ -130,6 +140,11 @@ export function HeaderNavigationSection({
         ...(config.rankings ?? HEADER_NAV_DEFAULT.rankings),
         enabled: values.rankingsEnabled,
         requireAuth: values.rankingsRequireAuth,
+      },
+      marketplace: {
+        ...(config.marketplace ?? HEADER_NAV_DEFAULT.marketplace),
+        enabled: values.marketplaceEnabled,
+        requireAuth: values.marketplaceRequireAuth,
       },
     }
 
@@ -178,7 +193,10 @@ export function HeaderNavigationSection({
   const accessModules: Array<{
     enabledKey: keyof HeaderNavFormValues
     requireAuthKey: keyof HeaderNavFormValues
-    requireAuthDependsOn: 'pricingEnabled' | 'rankingsEnabled'
+    requireAuthDependsOn:
+      | 'pricingEnabled'
+      | 'rankingsEnabled'
+      | 'marketplaceEnabled'
     title: string
     description: string
     requireAuthTitle: string
@@ -204,6 +222,17 @@ export function HeaderNavigationSection({
       requireAuthTitle: t('Require login to view rankings'),
       requireAuthDescription: t(
         'Visitors must authenticate before accessing the rankings page.'
+      ),
+    },
+    {
+      enabledKey: 'marketplaceEnabled',
+      requireAuthKey: 'marketplaceRequireAuth',
+      requireAuthDependsOn: 'marketplaceEnabled',
+      title: t('Token Market'),
+      description: t('Public token marketplace listings page.'),
+      requireAuthTitle: t('Require login to view the token market'),
+      requireAuthDescription: t(
+        'Visitors must authenticate before browsing marketplace listings.'
       ),
     },
   ]

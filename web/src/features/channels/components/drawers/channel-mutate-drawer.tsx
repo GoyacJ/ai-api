@@ -241,6 +241,11 @@ import {
 } from './channel-configuration'
 import { ChannelProviderPicker } from './channel-provider-picker'
 import {
+  ChannelKeyField,
+  ChannelModelsField,
+  ChannelNameField,
+} from './fields/channel-shared-fields'
+import {
   ChannelApiAccessSection,
   ChannelAuthSection,
   ChannelBasicSection,
@@ -2544,19 +2549,7 @@ export function ChannelMutateDrawer({
     <div className='scroll-mt-4'>
       <ChannelBasicSection>
         <div className='grid gap-4'>
-          <FormField
-            control={form.control}
-            name='name'
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel required>{t('Name')}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t(FIELD_PLACEHOLDERS.NAME)} {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <ChannelNameField form={form} placeholder={FIELD_PLACEHOLDERS.NAME} />
         </div>
 
         {!isEditing && (
@@ -3080,50 +3073,34 @@ export function ChannelMutateDrawer({
       <ChannelModelsSection>
         <div className='space-y-5'>
           <div className='border-border/60 bg-muted/10 rounded-lg border p-4'>
-            <FormField
-              control={form.control}
-              name='models'
-              render={() => (
-                <FormItem
-                  role='group'
-                  aria-label={t('Models')}
-                  className='space-y-3'
+            <ChannelModelsField
+              selection={currentModelsArray}
+              onChange={handleModelsChange}
+              options={modelOptions}
+              placeholder='Select models or add custom ones'
+              allowCreate
+              createLabel='Add custom model "{{value}}"'
+              maxVisibleChips={8}
+              copyChipOnClick
+              required
+              description={t(FIELD_DESCRIPTIONS.MODELS)}
+              header={
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setModelConfiguration({})}
+                  disabled={
+                    currentModelsArray.length === 0 &&
+                    !pluginExtensions.some((plugin) => plugin.models.length > 0)
+                  }
                 >
-                  <div className='flex items-start justify-between gap-3'>
-                    <div className='min-w-0 space-y-1'>
-                      <FormLabel required>{t('Models')}</FormLabel>
-                      <FormDescription>
-                        {t(FIELD_DESCRIPTIONS.MODELS)}
-                      </FormDescription>
-                    </div>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={() => setModelConfiguration({})}
-                      disabled={
-                        currentModelsArray.length === 0 &&
-                        !pluginExtensions.some(
-                          (plugin) => plugin.models.length > 0
-                        )
-                      }
-                    >
-                      <Settings className='mr-2 h-4 w-4' aria-hidden='true' />
-                      {t('Configure Models')}
-                    </Button>
-                  </div>
-                  <FormControl>
-                    <MultiSelect
-                      options={modelOptions}
-                      selected={currentModelsArray}
-                      onChange={handleModelsChange}
-                      placeholder={t('Select models or add custom ones')}
-                      allowCreate
-                      createLabel='Add custom model "{{value}}"'
-                      maxVisibleChips={8}
-                      copyChipOnClick
-                    />
-                  </FormControl>
+                  <Settings className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('Configure Models')}
+                </Button>
+              }
+              after={
+                <>
                   <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs'>
                     <Route className='size-3.5 shrink-0' aria-hidden='true' />
                     {mappingCount > 0 && (
@@ -3215,9 +3192,8 @@ export function ChannelMutateDrawer({
                       </AlertDescription>
                     </Alert>
                   )}
-                  <FormMessage />
-                </FormItem>
-              )}
+                </>
+              }
             />
 
             {MODEL_FETCHABLE_TYPES.has(currentType) && (
@@ -4237,7 +4213,7 @@ export function ChannelMutateDrawer({
               <FormField
                 control={form.control}
                 name='key'
-                render={({ field }) => {
+                render={() => {
                   let keyPlaceholder = t(getKeyPromptForType(currentType))
                   if (isEditing) {
                     keyPlaceholder = t('Leave empty to keep existing key')
@@ -4293,89 +4269,87 @@ export function ChannelMutateDrawer({
                     )
                   }
                   return (
-                    <FormItem>
-                      <FormLabel required>{t('API Key')}</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder={keyPlaceholder}
-                          rows={isBatchMode ? 8 : 4}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        <span className='flex flex-col gap-2'>
-                          <span>{keyDescription}</span>
-                          {!isEditing && isBatchMode && (
-                            <Button
-                              type='button'
-                              variant='outline'
-                              size='sm'
-                              onClick={handleDeduplicateKeys}
-                              className='w-fit'
-                            >
-                              <Trash2 className='mr-2 h-4 w-4' />
-                              {t('Remove Duplicates')}
-                            </Button>
-                          )}
-                        </span>
-                      </FormDescription>
-                      {isEditing && canRevealChannelKey && (
-                        <div className='border-border/60 mt-4 flex flex-col gap-3 border-y border-dashed py-4'>
-                          <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-                            <div>
-                              <p className='text-sm font-medium'>
-                                {t('Current key')}
-                              </p>
-                              <p className='text-muted-foreground text-xs'>
-                                {t(
-                                  'Verification required to reveal the saved key.'
-                                )}
-                              </p>
-                            </div>
-                            <div className='flex items-center gap-2'>
-                              <Button
-                                type='button'
-                                variant='outline'
-                                size='sm'
-                                onClick={handleRevealKey}
-                                disabled={
-                                  isChannelKeyLoading || verification.isActive
-                                }
-                              >
-                                {isChannelKeyLoading ||
-                                verification.isActive ? (
-                                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-                                ) : (
-                                  <Eye className='mr-2 h-4 w-4' />
-                                )}
-                                {t('Reveal key')}
-                              </Button>
-                              <Button
-                                type='button'
-                                variant='ghost'
-                                size='sm'
-                                onClick={async () => {
-                                  if (channelKey) {
-                                    await copyToClipboard(channelKey)
+                    <ChannelKeyField
+                      form={form}
+                      isEditing={isEditing}
+                      required
+                      label='API Key'
+                      placeholder={keyPlaceholder}
+                      description={keyDescription}
+                      descriptionActions={
+                        !isEditing &&
+                        isBatchMode && (
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={handleDeduplicateKeys}
+                            className='w-fit'
+                          >
+                            <Trash2 className='mr-2 h-4 w-4' />
+                            {t('Remove Duplicates')}
+                          </Button>
+                        )
+                      }
+                      extras={
+                        isEditing &&
+                        canRevealChannelKey && (
+                          <div className='border-border/60 mt-4 flex flex-col gap-3 border-y border-dashed py-4'>
+                            <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
+                              <div>
+                                <p className='text-sm font-medium'>
+                                  {t('Current key')}
+                                </p>
+                                <p className='text-muted-foreground text-xs'>
+                                  {t(
+                                    'Verification required to reveal the saved key.'
+                                  )}
+                                </p>
+                              </div>
+                              <div className='flex items-center gap-2'>
+                                <Button
+                                  type='button'
+                                  variant='outline'
+                                  size='sm'
+                                  onClick={handleRevealKey}
+                                  disabled={
+                                    isChannelKeyLoading || verification.isActive
                                   }
-                                }}
-                                disabled={!channelKey}
-                              >
-                                <Copy className='mr-2 h-4 w-4' />
-                                {t('Copy')}
-                              </Button>
+                                >
+                                  {isChannelKeyLoading ||
+                                  verification.isActive ? (
+                                    <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                                  ) : (
+                                    <Eye className='mr-2 h-4 w-4' />
+                                  )}
+                                  {t('Reveal key')}
+                                </Button>
+                                <Button
+                                  type='button'
+                                  variant='ghost'
+                                  size='sm'
+                                  onClick={async () => {
+                                    if (channelKey) {
+                                      await copyToClipboard(channelKey)
+                                    }
+                                  }}
+                                  disabled={!channelKey}
+                                >
+                                  <Copy className='mr-2 h-4 w-4' />
+                                  {t('Copy')}
+                                </Button>
+                              </div>
                             </div>
+                            <Input
+                              readOnly
+                              value={channelKey ?? ''}
+                              placeholder={t('Hidden — verify to reveal')}
+                              className='font-mono'
+                            />
                           </div>
-                          <Input
-                            readOnly
-                            value={channelKey ?? ''}
-                            placeholder={t('Hidden — verify to reveal')}
-                            className='font-mono'
-                          />
-                        </div>
-                      )}
-                      <FormMessage />
-                    </FormItem>
+                        )
+                      }
+                    />
                   )
                 }}
               />

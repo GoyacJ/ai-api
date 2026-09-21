@@ -203,16 +203,14 @@ describe('marketplace sidebar entries', () => {
     expect(titles).not.toContain('Marketplace listings')
   })
 
-  it('shows the buyer and seller entries once the operator switch is on', () => {
+  it('shows only My Channels in the personal group once the operator switch is on', () => {
     const { result } = sidebarFor(undefined, undefined, true, true)
     const personal =
       result.current.find((group) => group.id === 'personal')?.items ?? []
+    // Orders, listings and earnings live in the wallet tabs now.
     expect(personal.map((item) => item.title)).toEqual([
       'Wallet',
-      'My Orders',
       'My Channels',
-      'My Listings',
-      'Earnings',
       'Profile',
       'Security & Access',
     ])
@@ -223,7 +221,7 @@ describe('marketplace sidebar entries', () => {
     ).toBe(true)
   })
 
-  it('honours the sidebar_modules toggle for the marketplace entries', () => {
+  it('honours the sidebar_modules toggle for My Channels', () => {
     const { result } = sidebarFor(
       { personal: { enabled: true, marketplace: false } },
       undefined,
@@ -233,7 +231,26 @@ describe('marketplace sidebar entries', () => {
     const titles = result.current
       .flatMap((group) => group.items)
       .map((item) => item.title)
-    expect(titles).not.toContain('My Orders')
+    expect(titles).not.toContain('My Channels')
     expect(titles).toContain('Profile')
+  })
+
+  it('removes the standalone marketplace orders, listings and earnings entries', () => {
+    const { result } = sidebarFor(undefined, undefined, true, true)
+    const urls = result.current.flatMap((group) =>
+      group.items.map((item) => ('url' in item ? item.url : undefined))
+    )
+    expect(urls).not.toContain('/marketplace/my/orders')
+    expect(urls).not.toContain('/marketplace/my/listings')
+    expect(urls).not.toContain('/marketplace/my/ledger')
+    expect(urls).toContain('/marketplace/my/channels')
+  })
+
+  it('drops the standalone marketplace settings entry from the admin group', () => {
+    const { result } = sidebarFor(undefined, undefined, true, true)
+    const urls = result.current.flatMap((group) =>
+      group.items.map((item) => ('url' in item ? item.url : undefined))
+    )
+    expect(urls).not.toContain('/marketplace/admin/settings')
   })
 })

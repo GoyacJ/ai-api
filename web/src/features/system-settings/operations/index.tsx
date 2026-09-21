@@ -56,6 +56,19 @@ const defaultOperationsSettings: OperationsSettings = {
   'perf_metrics_setting.flush_interval': 5,
   'perf_metrics_setting.bucket_time': 'hour',
   'perf_metrics_setting.retention_days': 0,
+  // Defaults mirror setting/marketplace_setting/marketplace_setting.go.
+  'marketplace_setting.enabled': false,
+  'marketplace_setting.fee_rate': 0.1,
+  'marketplace_setting.allowed_channel_types': [1, 14, 16, 17, 24, 25, 43],
+  'marketplace_setting.pause_refund_after_seconds': 86400,
+  'marketplace_setting.max_listings_per_seller': 10,
+  'marketplace_setting.max_package_duration_seconds': 7776000,
+  'marketplace_setting.max_package_quota': 500000000000,
+  'marketplace_setting.custom_enabled': false,
+  'marketplace_setting.custom_hold_seconds': 604800,
+  'marketplace_setting.custom_require_review': true,
+  'marketplace_setting.custom_seller_min_account_age_seconds': 604800,
+  'marketplace_setting.custom_probe_interval_seconds': 3600,
 }
 
 export function OperationsSettings() {

@@ -20,9 +20,21 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { Wallet } from '@/features/wallet'
+import { WALLET_TABS, type WalletTab } from '@/features/wallet/lib/wallet-tabs'
 
+/**
+ * Wallet search state.
+ *
+ * `tab` keeps the in-page tab set shareable and survives a refresh; the order
+ * fields are the marketplace token deep link (`?tab=orders&order=42`).
+ */
 const walletSearchSchema = z.object({
   show_history: z.boolean().optional(),
+  tab: z.enum(WALLET_TABS).optional().catch(undefined),
+  order: z.number().optional().catch(undefined),
+  page: z.number().optional().catch(undefined),
+  pageSize: z.number().optional().catch(undefined),
+  status: z.array(z.string()).optional().catch([]),
 })
 
 export const Route = createFileRoute('/_authenticated/wallet/')({
@@ -31,6 +43,30 @@ export const Route = createFileRoute('/_authenticated/wallet/')({
 })
 
 function RouteComponent() {
-  const { show_history } = Route.useSearch()
-  return <Wallet initialShowHistory={show_history} />
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+
+  return (
+    <Wallet
+      initialShowHistory={search.show_history}
+      tab={search.tab}
+      onTabChange={(tab: WalletTab) => {
+        void navigate({
+          search: (previous: Record<string, unknown>) => ({
+            ...previous,
+            tab,
+          }),
+        })
+      }}
+      ordersSearch={search}
+      onOrdersSearchChange={(next) => {
+        void navigate({
+          search: (previous: Record<string, unknown>) => ({
+            ...previous,
+            ...next,
+          }),
+        })
+      }}
+    />
+  )
 }

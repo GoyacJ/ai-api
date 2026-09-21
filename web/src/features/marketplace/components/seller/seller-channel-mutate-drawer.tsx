@@ -17,14 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { KeyRound, ServerCog } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { MultiSelect } from '@/components/multi-select'
-import { TagInput } from '@/components/tag-input'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -35,15 +34,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   Sheet,
   SheetClose,
@@ -53,7 +43,18 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { getAllModels } from '@/features/channels/api'
+import {
+  ChannelKeyField,
+  ChannelModelsField,
+  ChannelNameField,
+} from '@/features/channels/components/drawers/fields/channel-shared-fields'
+import {
+  ChannelBasicSection,
+  ChannelModelsSection,
+} from '@/features/channels/components/drawers/sections'
 import { handleServerError } from '@/lib/handle-server-error'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { createSellerChannel, updateSellerChannel } from '../../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../../constants'
@@ -77,11 +78,23 @@ export interface SellerChannelMutateDrawerProps {
 /**
  * Create/update a seller channel.
  *
- * The API only accepts `type`, `key`, `models` and `name`, so the form exposes
- * exactly those fields. On update the key is optional: the response only ever
- * carries a masked key, so a blank field means "keep the stored secret".
+ * The seller API (`/api/user/marketplace/channels`) accepts only `type`, `key`,
+ * `models` and `name` on create, and only `key`, `models` and `name` on update.
+ * `base_url` is rejected in phase one, and `model_mapping`, `param_override`,
+ * `header_override`, `setting` and `status_code_mapping` are forbidden outright
+ * (decision D9). The form therefore renders nothing the API would reject: it
+ * reuses the admin drawer's shared field components for the controls both
+ * paths need, and the admin-only sections of that drawer — provider picker,
+ * base URL, groups, model mapping, overrides, multi-key and batch controls —
+ * are simply absent on the seller path rather than disabled, so a seller can
+ * never submit a field the API refuses.
+ *
+ * On update the key is optional: the response only ever carries a masked key,
+ * so a blank field means "keep the stored secret".
  */
-export function SellerChannelMutateDrawer(props: SellerChannelMutateDrawerProps) {
+export function SellerChannelMutateDrawer(
+  props: SellerChannelMutateDrawerProps
+) {
   const { t } = useTranslation()
   const { open, setOpen, currentRow, triggerRefresh } = useSellerChannels()
   const isEdit = Boolean(currentRow)
@@ -102,6 +115,16 @@ export function SellerChannelMutateDrawer(props: SellerChannelMutateDrawerProps)
     defaultValues: CHANNEL_FORM_DEFAULTS,
   })
 
+  // Same catalogue query the admin drawer uses, so both pickers list identical
+  // upstream model names. The endpoint is readable by every authenticated user.
+  const { data: catalogue } = useQuery({
+    queryKey: ['channel_models'],
+    queryFn: async () => requireServerSuccess(await getAllModels()),
+    enabled: props.open,
+    meta: { errorToast: false },
+    staleTime: 5 * 60 * 1000,
+  })
+
   useEffect(() => {
     if (!open) return
     if (currentRow) {
@@ -111,6 +134,16 @@ export function SellerChannelMutateDrawer(props: SellerChannelMutateDrawerProps)
     const firstType = props.allowedChannelTypes.at(0)?.value ?? 0
     form.reset({ ...CHANNEL_FORM_DEFAULTS, type: firstType })
   }, [open, currentRow, form, props.allowedChannelTypes])
+
+  // The picker offers the platform catalogue plus whatever the page already
+  // resolved; anything already selected stays visible through the form value.
+  const pickerOptions = useMemo(() => {
+    const names = new Set<string>([
+      ...(catalogue?.data?.map((model) => model.id).filter(Boolean) ?? []),
+      ...props.modelOptions,
+    ])
+    return [...names].map((name) => ({ label: name, value: name }))
+  }, [catalogue, props.modelOptions])
 
   const onSubmit = async (values: ChannelFormValues) => {
     setIsSubmitting(true)
@@ -149,6 +182,9 @@ export function SellerChannelMutateDrawer(props: SellerChannelMutateDrawerProps)
     }
   }
 
+  const currentType = form.watch('type')
+  const currentModels = form.watch('models')
+
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
       <SheetContent className='flex h-dvh w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg'>
@@ -169,137 +205,87 @@ export function SellerChannelMutateDrawer(props: SellerChannelMutateDrawerProps)
             onSubmit={form.handleSubmit(onSubmit)}
             className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 sm:px-6'
           >
-            <FormField
-              control={form.control}
-              name='type'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Channel type')}</FormLabel>
-                  <Select
-                    items={props.allowedChannelTypes}
-                    value={String(field.value)}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                    disabled={isEdit}
-                  >
+            <ChannelBasicSection>
+              <FormField
+                control={form.control}
+                name='type'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel required>{t('Channel type')}</FormLabel>
                     <FormControl>
-                      <SelectTrigger className='w-full'>
-                        <SelectValue />
-                      </SelectTrigger>
+                      <MultiSelect
+                        options={props.allowedChannelTypes.map((option) => ({
+                          label: option.label,
+                          value: String(option.value),
+                        }))}
+                        selected={[String(field.value)]}
+                        onChange={(values) => {
+                          const next = Number(values.at(-1))
+                          if (Number.isFinite(next)) field.onChange(next)
+                        }}
+                        disabled={isEdit}
+                        placeholder={t('Select channel types')}
+                      />
                     </FormControl>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        {props.allowedChannelTypes.map((option) => (
-                          <SelectItem
-                            key={option.value}
-                            value={String(option.value)}
-                          >
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    {t('Only channel types enabled by the operator are listed.')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    {isEdit ? (
+                      <FormDescription>
+                        {t(
+                          'The channel type cannot be changed after creation.'
+                        )}
+                      </FormDescription>
+                    ) : (
+                      <FormDescription>
+                        {t(
+                          'Only channel types enabled by the operator are listed.'
+                        )}
+                      </FormDescription>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-            <FormField
-              control={form.control}
-              name='name'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Name')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      placeholder={t('Channel name')}
-                      autoComplete='off'
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+              <ChannelNameField
+                form={form}
+                placeholder='Channel name'
+                label='Name'
+              />
 
-            <FormField
-              control={form.control}
-              name='key'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className='flex items-center gap-1.5'>
-                    <KeyRound className='size-4' aria-hidden='true' />
-                    {t('Channel key')}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      type='password'
-                      placeholder={
-                        isEdit
-                          ? t('Leave blank to keep the current key')
-                          : t('Enter the upstream API key')
-                      }
-                      autoComplete='new-password'
-                    />
-                  </FormControl>
-                  {isEdit && currentRow && (
-                    <FormDescription>
+              <ChannelKeyField
+                form={form}
+                isEditing={isEdit}
+                descriptionActions={
+                  isEdit && currentRow ? (
+                    <span className='text-muted-foreground'>
                       {t('Current key: {{key}}', {
                         key: currentRow.key_masked || '-',
                       })}
-                    </FormDescription>
-                  )}
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    </span>
+                  ) : undefined
+                }
+              />
+            </ChannelBasicSection>
 
-            <FormField
-              control={form.control}
-              name='models'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className='flex items-center gap-1.5'>
-                    <ServerCog className='size-4' aria-hidden='true' />
-                    {t('Models')}
-                  </FormLabel>
-                  {props.modelOptions.length > 0 ? (
-                    <FormControl>
-                      <MultiSelect
-                        options={props.modelOptions.map((model) => ({
-                          label: model,
-                          value: model,
-                        }))}
-                        selected={field.value}
-                        onChange={field.onChange}
-                        allowCreate
-                        placeholder={t('Select models')}
-                      />
-                    </FormControl>
-                  ) : (
-                    // Without a fetched catalogue the seller still needs to
-                    // enter the exact upstream model names.
-                    <FormControl>
-                      <TagInput
-                        value={field.value}
-                        onChange={field.onChange}
-                        placeholder={t('One model per entry')}
-                      />
-                    </FormControl>
-                  )}
-                  <FormDescription>
-                    {t(
-                      'Every model listed here must pass a connectivity test before publishing.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <ChannelModelsSection>
+              <ChannelModelsField
+                selection={currentModels}
+                onChange={(values) => form.setValue('models', values)}
+                options={pickerOptions}
+                allowCreate
+                required
+                placeholder='Select models or add custom ones'
+                description={t(
+                  'Every model listed here must pass a connectivity test before publishing.'
+                )}
+              />
+            </ChannelModelsSection>
+
+            <p className='text-muted-foreground text-xs'>
+              {t('Current:')}{' '}
+              {props.allowedChannelTypes.find(
+                (option) => option.value === currentType
+              )?.label ?? `#${currentType}`}
+            </p>
           </form>
         </Form>
 

@@ -16,17 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
-
-import { MarketplaceSellerListingsRoute } from '@/features/marketplace'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { guardMarketplaceRoute } from './channels'
 
-export const Route = createFileRoute(
-  '/_authenticated/marketplace/my/listings'
-)({
-  beforeLoad: async ({ context }) => {
-    await guardMarketplaceRoute(context.queryClient)
-  },
-  component: MarketplaceSellerListingsRoute,
-})
+/** Listings moved into the wallet's "My Listings" tab. */
+export const Route = createFileRoute('/_authenticated/marketplace/my/listings')(
+  {
+    beforeLoad: async ({ context }) => {
+      await guardMarketplaceRoute(context.queryClient)
+      throw redirect({ to: '/wallet', search: { tab: 'listings' } })
+    },
+  }
+)

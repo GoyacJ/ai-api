@@ -135,27 +135,14 @@ export function useSidebarData(): SidebarData {
             url: '/wallet',
             icon: Wallet,
           },
+          // Orders, listings and earnings moved into the wallet tabs; only the
+          // channel manager stays a top-level personal entry.
           ...(showMarketplace
             ? [
-                {
-                  title: t('My Orders'),
-                  url: '/marketplace/my/orders',
-                  icon: ShoppingBag,
-                },
                 {
                   title: t('My Channels'),
                   url: '/marketplace/my/channels',
                   icon: PlugZap,
-                },
-                {
-                  title: t('My Listings'),
-                  url: '/marketplace/my/listings',
-                  icon: Store,
-                },
-                {
-                  title: t('Earnings'),
-                  url: '/marketplace/my/ledger',
-                  icon: Wallet,
                 },
               ]
             : []),
@@ -200,14 +187,8 @@ export function useSidebarData(): SidebarData {
             url: '/subscriptions',
             icon: CreditCard,
           },
-          // The settings entry stays visible while the marketplace is off: it is
-          // the only place an operator can turn it on. The other two entries
-          // only make sense once the marketplace is serving traffic.
-          {
-            title: t('Marketplace settings'),
-            url: '/marketplace/admin/settings',
-            icon: Settings,
-          },
+          // Marketplace settings live under System Settings → Operations; these
+          // two entries only make sense once the marketplace is serving traffic.
           ...(showMarketplace
             ? [
                 {

@@ -35,7 +35,6 @@ import {
   type MarketplaceOrder,
   type MarketplacePage,
   type MarketplaceSettings,
-  type MarketplaceSettingsUpdateRequest,
   type PublicListing,
   type PurchaseOrderRequest,
   type RefundResult,
@@ -342,9 +341,7 @@ export interface AdminListingQuery {
 export async function getAdminListings(
   params: AdminListingQuery = {}
 ): Promise<MarketplaceApiResponse<MarketplacePage<SellerListing>>> {
-  const res = await api.get(
-    `/api/marketplace/admin/listings${toQuery(params)}`
-  )
+  const res = await api.get(`/api/marketplace/admin/listings${toQuery(params)}`)
   const body = res.data as MarketplaceApiResponse<MarketplacePage<unknown>>
   return {
     ...body,
@@ -385,14 +382,6 @@ export async function getAdminSettings(): Promise<
   MarketplaceApiResponse<MarketplaceSettings>
 > {
   const res = await api.get('/api/marketplace/admin/settings')
-  const body = res.data as MarketplaceApiResponse<MarketplaceSettings>
-  return { ...body, data: parseSettings(body.data) }
-}
-
-export async function updateAdminSettings(
-  data: MarketplaceSettingsUpdateRequest
-): Promise<MarketplaceApiResponse<MarketplaceSettings>> {
-  const res = await api.put('/api/marketplace/admin/settings', data)
   const body = res.data as MarketplaceApiResponse<MarketplaceSettings>
   return { ...body, data: parseSettings(body.data) }
 }

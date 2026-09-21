@@ -150,7 +150,9 @@ it('keeps edit and delete off a marketplace token row while leaving the status s
   await renderKeysPage([regularKey, marketplaceKey])
 
   const marketplaceRow = rowFor(marketplaceKey.name)
-  expect(within(marketplaceRow).queryByRole('button', { name: 'Edit' })).toBeNull()
+  expect(
+    within(marketplaceRow).queryByRole('button', { name: 'Edit' })
+  ).toBeNull()
   expect(
     within(marketplaceRow).queryByRole('button', { name: 'Open menu' })
   ).toBeNull()
@@ -179,14 +181,14 @@ it('links a marketplace token row to the order that minted it', async () => {
   const orderLink = within(marketplaceRow)
     .getByLabelText('Managed by the marketplace order')
     .closest('a')
+  // Orders moved into the wallet, so the deep link targets its My Orders tab
+  // and keeps the order id for the highlight.
+  expect(orderLink).toHaveAttribute('href', expect.stringContaining('/wallet'))
   expect(orderLink).toHaveAttribute(
     'href',
-    expect.stringContaining('/marketplace/my/orders')
+    expect.stringContaining('tab=orders')
   )
-  expect(orderLink).toHaveAttribute(
-    'href',
-    expect.stringContaining('order=42')
-  )
+  expect(orderLink).toHaveAttribute('href', expect.stringContaining('order=42'))
 })
 
 it('does not open the edit drawer when the marketplace row status is toggled', async () => {

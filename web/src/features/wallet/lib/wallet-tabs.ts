@@ -16,27 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useTranslation } from 'react-i18next'
+/**
+ * In-page wallet tabs.
+ *
+ * Kept outside the component module so both the tab component and the route's
+ * `validateSearch` schema can import them without breaking fast refresh.
+ */
+export const WALLET_TABS = ['wallet', 'orders', 'listings', 'earnings'] as const
 
-import { SectionPageLayout } from '@/components/layout'
-
-import { BuyerOrderRefundDialog } from './buyer-order-refund-dialog'
-import {
-  MarketplaceOrdersProvider,
-} from './buyer-orders-provider'
-import { BuyerOrdersTable } from './buyer-orders-table'
-
-export function BuyerOrdersPage() {
-  const { t } = useTranslation()
-  return (
-    <MarketplaceOrdersProvider>
-      <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>{t('My Orders')}</SectionPageLayout.Title>
-        <SectionPageLayout.Content>
-          <BuyerOrdersTable />
-        </SectionPageLayout.Content>
-      </SectionPageLayout>
-      <BuyerOrderRefundDialog />
-    </MarketplaceOrdersProvider>
-  )
-}
+export type WalletTab = (typeof WALLET_TABS)[number]
