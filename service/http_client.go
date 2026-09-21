@@ -21,9 +21,11 @@ import (
 )
 
 var (
-	httpClient              *http.Client
-	ssrfProtectedHTTPClient *http.Client
-	proxyClients            = proxyHTTPClientCache{
+	httpClient                         *http.Client
+	ssrfProtectedHTTPClient            *http.Client
+	marketplaceCustomChannelHTTPClient *http.Client
+	marketplaceCustomChannelClientMu   sync.Mutex
+	proxyClients                       = proxyHTTPClientCache{
 		clients: make(map[string]*http.Client),
 		aliases: make(map[string]string),
 	}
@@ -141,6 +143,7 @@ func InitHttpClient() {
 	httpClient = newDirectHTTPClient(policy, nil)
 	proxyClients.store(clientCacheKey("", policy), httpClient)
 	ssrfProtectedHTTPClient = newProtectedFetchHTTPClient()
+	marketplaceCustomChannelHTTPClient = newMarketplaceCustomChannelHTTPClient()
 }
 
 // GetHttpClient returns the general outbound client used by relay/provider
@@ -161,6 +164,28 @@ func GetSSRFProtectedHTTPClient() *http.Client {
 		return GetHttpClient()
 	}
 	return ssrfProtectedHTTPClient
+}
+
+// GetMarketplaceCustomChannelHTTPClient returns the client used for relay
+// requests to a marketplace custom channel (trust_level = 2), whose base_url is
+// seller-controlled. It always applies the SSRF-protected dialer and never
+// follows redirects, so a seller cannot point the gateway at a private address
+// or bounce it there through a redirect.
+//
+// Unlike GetSSRFProtectedHTTPClient this does not fall back to the unprotected
+// client when the operator disabled SSRF protection globally: the marketplace
+// custom upstream is arbitrary third-party input, so the protected transport is
+// used unconditionally.
+func GetMarketplaceCustomChannelHTTPClient() *http.Client {
+	// InitHttpClient builds the client at startup. The lazy fallback keeps the
+	// getter safe for callers that run before startup wiring (and for tests),
+	// where a nil client would otherwise panic inside the relay request path.
+	marketplaceCustomChannelClientMu.Lock()
+	defer marketplaceCustomChannelClientMu.Unlock()
+	if marketplaceCustomChannelHTTPClient == nil {
+		marketplaceCustomChannelHTTPClient = newMarketplaceCustomChannelHTTPClient()
+	}
+	return marketplaceCustomChannelHTTPClient
 }
 
 func newProxyURLConfig(parsedURL *url.URL) *proxyURLConfig {

@@ -1,6 +1,7 @@
 package constant
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -41,6 +42,22 @@ const (
 	ChannelTrustLevelOfficial = 1
 	ChannelTrustLevelCustom   = 2
 )
+
+// MarketplaceCustomChannelTypes 是 custom 上游模式允许的渠道类型：只有
+// OpenAI、Anthropic、Gemini 三种协议族允许卖家自定义 base_url。其他渠道类型的
+// 请求构造依赖各自的官方地址或私有签名逻辑，指向任意主机没有意义，也放大了
+// SSRF 暴露面（C1）。
+var MarketplaceCustomChannelTypes = []int{
+	ChannelTypeOpenAI,
+	ChannelTypeAnthropic,
+	ChannelTypeGemini,
+}
+
+// IsMarketplaceCustomChannelType reports whether a channel type may be used with
+// a seller-provided base_url.
+func IsMarketplaceCustomChannelType(channelType int) bool {
+	return slices.Contains(MarketplaceCustomChannelTypes, channelType)
+}
 
 // MarketplaceGroupPrefix is the fixed prefix of a marketplace routing group;
 // the full group name is mkt_<listing_id>.

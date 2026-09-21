@@ -618,6 +618,9 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	// c.Request.Header.Set("Authorization", fmt.Sprintf("Bearer %s", key))
 	common.SetContextKey(c, constant.ContextKeyChannelKey, key)
 	common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, channel.GetBaseURL())
+	// 信任级别决定 relay 出站是否走 SSRF 防护客户端（C1）：平台渠道为 0，
+	// 市场 official 渠道为 1，市场 custom 渠道为 2。
+	common.SetContextKey(c, constant.ContextKeyChannelTrustLevel, channel.TrustLevel)
 
 	common.SetContextKey(c, constant.ContextKeySystemPromptOverride, false)
 

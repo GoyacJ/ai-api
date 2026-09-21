@@ -39,6 +39,9 @@ const (
 	ContextKeyChannelIsMultiKey        ContextKey = "channel_is_multi_key"
 	ContextKeyChannelMultiKeyIndex     ContextKey = "channel_multi_key_index"
 	ContextKeyChannelKey               ContextKey = "channel_key"
+	// ContextKeyChannelTrustLevel 携带渠道的信任级别（0 平台 / 1 official / 2 custom）。
+	// relay 出站据此决定是否启用 SSRF 防护客户端（C1）。
+	ContextKeyChannelTrustLevel ContextKey = "channel_trust_level"
 
 	ContextKeyAutoGroup           ContextKey = "auto_group"
 	ContextKeyAutoGroupIndex      ContextKey = "auto_group_index"

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	common2 "github.com/QuantumNous/new-api/common"
+	hostconstant "github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/constant"
@@ -517,8 +518,22 @@ func keepUpstreamRedirectResponse(_ *http.Request, _ []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
+// relayOutboundClient selects the HTTP client for one relay attempt.
+//
+// A marketplace custom channel (trust_level = 2) has a seller-controlled
+// base_url, so it always uses the SSRF-protected client; its channel setting is
+// platform-managed (D9 forbids the seller from writing proxy/setting fields), so
+// no proxy-policy variant is needed. Every other channel keeps the existing
+// policy/proxy client selection untouched.
+func relayOutboundClient(info *common.RelayInfo) (*http.Client, error) {
+	if info != nil && info.ChannelTrustLevel == hostconstant.ChannelTrustLevelCustom {
+		return service.GetMarketplaceCustomChannelHTTPClient(), nil
+	}
+	return service.GetHttpClientWithProxySettings(info.ChannelSetting.Proxy, info.ChannelSetting)
+}
+
 func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http.Response, error) {
-	client, err := service.GetHttpClientWithProxySettings(info.ChannelSetting.Proxy, info.ChannelSetting)
+	client, err := relayOutboundClient(info)
 	if err != nil {
 		return nil, fmt.Errorf("new proxy http client failed: %w", err)
 	}

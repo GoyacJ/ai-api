@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -562,4 +563,231 @@ func newMarketplaceChannelStub(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(server.Close)
 	return server
+}
+
+// ---------------------------------------------------------------------------
+// C1: custom upstream mode
+// ---------------------------------------------------------------------------
+
+// withMarketplaceCustomEnabled flips the custom switch for one test.
+func withMarketplaceCustomEnabled(t *testing.T, enabled bool) {
+	t.Helper()
+	settings := marketplace_setting.GetMarketplaceSetting()
+	original := *settings
+	t.Cleanup(func() { *settings = original })
+	settings.CustomEnabled = enabled
+}
+
+func TestMarketplaceSellerCustomChannelRequiresCustomSwitchAndType(t *testing.T) {
+	userId := setupMarketplaceSellerTest(t)
+
+	for _, tc := range []struct {
+		name    string
+		enabled bool
+		body    string
+	}{
+		{
+			name:    "custom disabled rejects base_url",
+			enabled: false,
+			body:    `{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"custom","base_url":"https://93.184.216.34"}`,
+		},
+		{
+			name:    "custom mode requires base_url",
+			enabled: true,
+			body:    `{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"custom"}`,
+		},
+		{
+			name:    "custom mode rejects non https base_url",
+			enabled: true,
+			body:    `{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"custom","base_url":"http://93.184.216.34"}`,
+		},
+		{
+			name:    "custom mode rejects private base_url",
+			enabled: true,
+			body:    `{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"custom","base_url":"https://127.0.0.1"}`,
+		},
+		{
+			name:    "custom mode rejects metadata endpoint",
+			enabled: true,
+			body:    `{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"custom","base_url":"https://169.254.169.254"}`,
+		},
+		{
+			name:    "custom mode rejects non 443 port",
+			enabled: true,
+			body:    `{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"custom","base_url":"https://93.184.216.34:8443"}`,
+		},
+		{
+			name:    "custom mode rejects unsupported channel type",
+			enabled: true,
+			body:    `{"type":43,"key":"sk-a","models":"deepseek-chat","name":"c","upstream_mode":"custom","base_url":"https://93.184.216.34"}`,
+		},
+		{
+			name:    "official mode still rejects base_url",
+			enabled: true,
+			body:    `{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"official","base_url":"https://93.184.216.34"}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			withMarketplaceCustomEnabled(t, tc.enabled)
+			ctx, recorder := marketplaceRequestContext(http.MethodPost, "/api/marketplace/seller/channels", tc.body, userId)
+			AddMarketplaceSellerChannel(ctx)
+			success, message := decodeMarketplaceResponse(t, recorder)
+			assert.False(t, success)
+			assert.NotEmpty(t, message)
+		})
+	}
+
+	var channelCount int64
+	require.NoError(t, model.DB.Model(&model.Channel{}).Where("owner_user_id = ?", userId).Count(&channelCount).Error)
+	assert.Zero(t, channelCount, "no rejected request may leave a channel behind")
+}
+
+func TestMarketplaceSellerCustomChannelStoresTrustLevelAndBaseURL(t *testing.T) {
+	userId := setupMarketplaceSellerTest(t)
+	withMarketplaceCustomEnabled(t, true)
+
+	ctx, recorder := marketplaceRequestContext(http.MethodPost, "/api/marketplace/seller/channels",
+		`{"type":1,"key":"sk-custom","models":"gpt-4o","name":"custom chan","upstream_mode":"custom","base_url":"https://93.184.216.34/v1/"}`,
+		userId)
+	AddMarketplaceSellerChannel(ctx)
+	success, message := decodeMarketplaceResponse(t, recorder)
+	require.True(t, success, message)
+
+	var channel model.Channel
+	require.NoError(t, model.DB.Where("owner_user_id = ?", userId).First(&channel).Error)
+	assert.Equal(t, constant.ChannelTrustLevelCustom, channel.TrustLevel)
+	require.NotNil(t, channel.BaseURL)
+	assert.Equal(t, "https://93.184.216.34/v1", *channel.BaseURL, "the trailing slash is normalized away")
+
+	// The seller may read the base_url back, but never the key.
+	var listed struct {
+		Data []struct {
+			BaseURL    string `json:"base_url"`
+			TrustLevel int    `json:"trust_level"`
+			KeyMasked  string `json:"key_masked"`
+		} `json:"data"`
+	}
+	listCtx, listRecorder := marketplaceRequestContext(http.MethodGet, "/api/marketplace/seller/channels", "", userId)
+	GetMarketplaceSellerChannels(listCtx)
+	require.NoError(t, common.Unmarshal(listRecorder.Body.Bytes(), &listed))
+	require.Len(t, listed.Data, 1)
+	assert.Equal(t, "https://93.184.216.34/v1", listed.Data[0].BaseURL)
+	assert.Equal(t, constant.ChannelTrustLevelCustom, listed.Data[0].TrustLevel)
+	assert.NotContains(t, listRecorder.Body.String(), "sk-custom")
+}
+
+func TestMarketplaceListingUpstreamModeFollowsChannelTrustLevel(t *testing.T) {
+	userId := setupMarketplaceSellerTest(t)
+	withMarketplaceCustomEnabled(t, true)
+
+	customChannel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: "sk-custom", Name: "custom", Models: "gpt-4o",
+		Status: common.ChannelStatusManuallyDisabled, OwnerUserId: userId,
+		TrustLevel: constant.ChannelTrustLevelCustom,
+	}
+	baseURL := "https://93.184.216.34/v1"
+	customChannel.BaseURL = &baseURL
+	require.NoError(t, model.DB.Create(customChannel).Error)
+
+	body := fmt.Sprintf(`{"title":"t","channel_id":%d,"models":[{"model":"gpt-4o","input_price":1,"output_price":2}],"packages":[{"id":"p1","quota":1000,"price":1,"duration_seconds":3600}]}`, customChannel.Id)
+	ctx, recorder := marketplaceRequestContext(http.MethodPost, "/api/marketplace/seller/listings", body, userId)
+	CreateMarketplaceSellerListing(ctx)
+	success, message := decodeMarketplaceResponse(t, recorder)
+	require.True(t, success, message)
+
+	var listing model.MarketplaceListing
+	require.NoError(t, model.DB.Where("channel_id = ?", customChannel.Id).First(&listing).Error)
+	assert.Equal(t, constant.MarketplaceUpstreamModeCustom, listing.UpstreamMode,
+		"a custom channel may not be packaged as an official listing")
+}
+
+// C1: D9 stays in force for custom channels. A seller may supply base_url, but
+// no override/header/setting field may appear in the request body at all.
+func TestMarketplaceSellerCustomChannelStillRejectsOverrideFields(t *testing.T) {
+	userId := setupMarketplaceSellerTest(t)
+	withMarketplaceCustomEnabled(t, true)
+
+	for _, field := range []string{
+		"model_mapping", "param_override", "header_override", "setting",
+		"status_code_mapping", "auto_ban", "group", "owner_user_id", "trust_level",
+	} {
+		t.Run(field, func(t *testing.T) {
+			body := fmt.Sprintf(
+				`{"type":1,"key":"sk-a","models":"gpt-4o","name":"c","upstream_mode":"custom","base_url":"https://93.184.216.34","%s":"x"}`,
+				field)
+			ctx, recorder := marketplaceRequestContext(http.MethodPost, "/api/marketplace/seller/channels", body, userId)
+			AddMarketplaceSellerChannel(ctx)
+			success, message := decodeMarketplaceResponse(t, recorder)
+			assert.False(t, success, "field %s must be rejected", field)
+			assert.NotEmpty(t, message)
+		})
+	}
+}
+
+// C1: publishing a custom listing must not be possible while the operator has
+// the custom switch off, even for a listing that already exists.
+func TestMarketplaceSellerPublishCustomListingRequiresCustomSwitch(t *testing.T) {
+	userId := setupMarketplaceSellerTest(t)
+	withMarketplaceCustomEnabled(t, false)
+
+	baseURL := "https://93.184.216.34/v1"
+	channel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: "sk-a", Name: "a", Models: "gpt-4o",
+		Status: common.ChannelStatusManuallyDisabled, OwnerUserId: userId,
+		TrustLevel: constant.ChannelTrustLevelCustom, BaseURL: &baseURL,
+	}
+	require.NoError(t, model.DB.Create(channel).Error)
+	listing := model.MarketplaceListing{
+		SellerId: userId, ChannelId: channel.Id, Title: "t",
+		UpstreamMode: constant.MarketplaceUpstreamModeCustom,
+		Models:       `[{"model":"gpt-4o","input_price":1,"output_price":2}]`,
+		Packages:     `[{"id":"p1","quota":100,"duration_seconds":100,"price":90}]`,
+		Status:       constant.MarketplaceListingStatusDraft,
+	}
+	require.NoError(t, model.DB.Create(&listing).Error)
+
+	ctx, recorder := marketplaceRequestContext(http.MethodPost,
+		fmt.Sprintf("/api/marketplace/seller/listings/%d/publish", listing.Id), "", userId)
+	ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprint(listing.Id)}}
+	PublishMarketplaceSellerListing(ctx)
+	success, message := decodeMarketplaceResponse(t, recorder)
+	assert.False(t, success)
+	assert.NotEmpty(t, message)
+
+	var reloaded model.MarketplaceListing
+	require.NoError(t, model.DB.First(&reloaded, listing.Id).Error)
+	assert.Equal(t, constant.MarketplaceListingStatusDraft, reloaded.Status)
+}
+
+// C1: the channel test (and therefore the publish probe) must run custom
+// channels through the same SSRF protection as a relay request. A custom channel
+// pointed at a loopback address must fail its test instead of reaching the local
+// service.
+func TestMarketplaceChannelTestUsesSSRFProtectionForCustomChannels(t *testing.T) {
+	userId := setupMarketplaceSellerTest(t)
+	withMarketplaceCustomEnabled(t, true)
+
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
+	}))
+	defer local.Close()
+
+	// httptest listens on 127.0.0.1; the custom channel points straight at it.
+	baseURL := local.URL
+	channel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: "sk-a", Name: "custom", Models: "gpt-4o",
+		Status: common.ChannelStatusManuallyDisabled, OwnerUserId: userId,
+		TrustLevel: constant.ChannelTrustLevelCustom, BaseURL: &baseURL,
+	}
+	require.NoError(t, model.DB.Create(channel).Error)
+
+	result := testChannel(context.Background(), channel, userId, "gpt-4o", "", false)
+	require.Error(t, result.localErr, "a loopback custom upstream must not pass the channel test")
+
+	// The same address is reachable for a platform channel, proving the failure
+	// comes from the custom-channel SSRF policy rather than from the stub.
+	channel.TrustLevel = constant.ChannelTrustLevelPlatform
+	result = testChannel(context.Background(), channel, userId, "gpt-4o", "", false)
+	require.NoError(t, result.localErr)
 }

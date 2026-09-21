@@ -74,6 +74,9 @@ type ChannelMeta struct {
 	UpstreamModelName    string
 	IsModelMapped        bool
 	SupportStreamOptions bool // 是否支持流式选项
+	// ChannelTrustLevel 是渠道信任级别（0 平台 / 1 official / 2 custom）。custom
+	// 渠道的 base_url 由卖家提供，出站必须走 SSRF 防护客户端（C1）。
+	ChannelTrustLevel int
 }
 
 type TokenCountMeta struct {
@@ -284,6 +287,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 		UpstreamModelName:    common.GetContextKeyString(c, constant.ContextKeyOriginalModel),
 		IsModelMapped:        false,
 		SupportStreamOptions: false,
+		ChannelTrustLevel:    common.GetContextKeyInt(c, constant.ContextKeyChannelTrustLevel),
 	}
 
 	if channelType == constant.ChannelTypeAzure {

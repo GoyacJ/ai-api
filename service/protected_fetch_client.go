@@ -59,6 +59,20 @@ func newProtectedFetchHTTPClient() *http.Client {
 	return newProtectedFetchHTTPClientWithDialer(nil, nil, nil)
 }
 
+// newMarketplaceCustomChannelHTTPClient builds the outbound client used for
+// marketplace custom channels (trust_level = 2). It applies the marketplace
+// custom SSRF policy (https/443 only, private and reserved targets always
+// rejected, DNS results re-validated before dialing) and refuses to follow
+// redirects: the seller picks the base_url, so a redirect would otherwise be a
+// second, unchecked hop to an arbitrary host.
+func newMarketplaceCustomChannelHTTPClient() *http.Client {
+	client := newProtectedFetchHTTPClientWithDialer(nil, nil, marketplaceCustomProtection)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	return client
+}
+
 func newProtectedFetchHTTPClientWithDialer(resolver ssrfResolver, dialContext func(ctx context.Context, network, address string) (net.Conn, error), getProtection func() (*common.SSRFProtection, bool, error)) *http.Client {
 	return newProtectedFetchHTTPClientWithProxy(resolver, dialContext, getProtection, http.ProxyFromEnvironment)
 }

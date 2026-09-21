@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -195,6 +196,12 @@ func PurchaseMarketplaceOrder(c *gin.Context) {
 	}
 	listing, err := model.GetMarketplaceListingById(request.ListingId)
 	if err != nil || listing.Status != constant.MarketplaceListingStatusActive {
+		common.ApiErrorMsg(c, "挂单不存在或未上架")
+		return
+	}
+	// 运营者关闭 custom 开关后，既有 custom 挂单不得再被购买（C1）。
+	if listing.UpstreamMode == constant.MarketplaceUpstreamModeCustom &&
+		!marketplace_setting.GetMarketplaceSetting().CustomEnabled {
 		common.ApiErrorMsg(c, "挂单不存在或未上架")
 		return
 	}

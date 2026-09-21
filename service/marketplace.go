@@ -14,14 +14,15 @@ import (
 )
 
 // MarketplaceChannelCreateFields 列出卖家渠道创建接口接受的字段。白名单之外的
-// 字段出现在请求体中一律 400（D9 / 8.2）。base_url 在列是为了让一期能给出明确的
-// 「一期不允许自定义 base_url」错误；二期 C1 会改为按 custom 模式放行。
+// 字段出现在请求体中一律 400（D9 / 8.2）。base_url 只在 custom 上游模式下被接受，
+// 由 ValidateMarketplaceChannelInput 按模式判定（一期 official 一律拒绝）。
 var MarketplaceChannelCreateFields = map[string]struct{}{
-	"type":     {},
-	"key":      {},
-	"models":   {},
-	"name":     {},
-	"base_url": {},
+	"type":          {},
+	"key":           {},
+	"models":        {},
+	"name":          {},
+	"base_url":      {},
+	"upstream_mode": {},
 }
 
 // MarketplaceChannelUpdateFields 是允许在更新接口中修改的字段子集。
@@ -33,11 +34,20 @@ var MarketplaceChannelUpdateFields = map[string]struct{}{
 
 // MarketplaceChannelInput 是卖家创建/更新渠道的白名单输入。
 type MarketplaceChannelInput struct {
-	Type    int
-	Key     string
-	Models  string
-	Name    string
-	BaseURL string
+	Type         int
+	Key          string
+	Models       string
+	Name         string
+	BaseURL      string
+	UpstreamMode string
+}
+
+// MarketplaceUpstreamMode 归一化上游模式：空值按官方模式处理。
+func MarketplaceUpstreamMode(raw string) string {
+	if strings.TrimSpace(raw) == constant.MarketplaceUpstreamModeCustom {
+		return constant.MarketplaceUpstreamModeCustom
+	}
+	return constant.MarketplaceUpstreamModeOfficial
 }
 
 // ValidateMarketplaceChannelFields 拒绝白名单外的任何字段。allowed 决定是否
@@ -51,10 +61,33 @@ func ValidateMarketplaceChannelFields(requestData map[string]any, allowed map[st
 	return nil
 }
 
-// ValidateMarketplaceChannelInput 校验卖家渠道字段取值是否符合一期规则。
+// ValidateMarketplaceChannelInput 校验卖家渠道字段取值是否符合当前模式规则。
+//
+// official（默认）：base_url 由渠道类型映射，请求体中出现即拒绝（D8）。
+// custom：要求 custom_enabled 已开启、渠道类型在 custom 白名单内、base_url 通过
+// ValidateMarketplaceCustomBaseURL（https/443、禁私网与保留地址）。
 func ValidateMarketplaceChannelInput(input MarketplaceChannelInput, requestData map[string]any) error {
-	if !marketplace_setting.IsChannelTypeAllowed(input.Type) {
-		return fmt.Errorf("渠道类型 %d 不在市场允许的范围内", input.Type)
+	mode := MarketplaceUpstreamMode(input.UpstreamMode)
+	if mode == constant.MarketplaceUpstreamModeOfficial {
+		if !marketplace_setting.IsChannelTypeAllowed(input.Type) {
+			return fmt.Errorf("渠道类型 %d 不在市场允许的范围内", input.Type)
+		}
+		if _, ok := requestData["base_url"]; ok {
+			return errors.New("official 模式不允许自定义 base_url")
+		}
+	} else {
+		if !marketplace_setting.GetMarketplaceSetting().CustomEnabled {
+			return errors.New("自定义上游模式未开放")
+		}
+		if !constant.IsMarketplaceCustomChannelType(input.Type) {
+			return fmt.Errorf("渠道类型 %d 不支持自定义上游", input.Type)
+		}
+		if strings.TrimSpace(input.BaseURL) == "" {
+			return errors.New("自定义上游必须提供 base_url")
+		}
+		if err := ValidateMarketplaceCustomBaseURL(input.BaseURL); err != nil {
+			return err
+		}
 	}
 	if strings.TrimSpace(input.Key) == "" {
 		return errors.New("渠道密钥不能为空")
@@ -62,10 +95,6 @@ func ValidateMarketplaceChannelInput(input MarketplaceChannelInput, requestData 
 	models := strings.TrimSpace(input.Models)
 	if models == "" {
 		return errors.New("渠道模型列表不能为空")
-	}
-	// 一期 base_url 由渠道类型映射，卖家不可填（D8）。
-	if _, ok := requestData["base_url"]; ok {
-		return errors.New("一期不允许自定义 base_url")
 	}
 	return nil
 }
@@ -88,7 +117,11 @@ func BuildMarketplaceChannel(sellerId int, input MarketplaceChannelInput) *model
 		AutoBan:     &autoBan,
 		CreatedTime: common.GetTimestamp(),
 	}
-	if baseURL := constant.GetChannelBaseURL(input.Type); baseURL != "" {
+	if MarketplaceUpstreamMode(input.UpstreamMode) == constant.MarketplaceUpstreamModeCustom {
+		baseURL := strings.TrimRight(strings.TrimSpace(input.BaseURL), "/")
+		channel.BaseURL = &baseURL
+		channel.TrustLevel = constant.ChannelTrustLevelCustom
+	} else if baseURL := constant.GetChannelBaseURL(input.Type); baseURL != "" {
 		channel.BaseURL = &baseURL
 	}
 	// D9：卖家渠道禁止这些字段。

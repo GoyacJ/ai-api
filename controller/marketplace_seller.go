@@ -32,14 +32,17 @@ func respondMarketplaceNotFound(c *gin.Context) {
 
 // marketplaceChannelResponse 是卖家渠道的响应结构，任何情况下都不含 Key 原文（8.2）。
 type marketplaceChannelResponse struct {
-	Id          int    `json:"id"`
-	Type        int    `json:"type"`
-	Name        string `json:"name"`
-	Models      string `json:"models"`
-	Group       string `json:"group"`
-	Status      int    `json:"status"`
-	KeyMasked   string `json:"key_masked"`
-	TrustLevel  int    `json:"trust_level"`
+	Id         int    `json:"id"`
+	Type       int    `json:"type"`
+	Name       string `json:"name"`
+	Models     string `json:"models"`
+	Group      string `json:"group"`
+	Status     int    `json:"status"`
+	KeyMasked  string `json:"key_masked"`
+	TrustLevel int    `json:"trust_level"`
+	// BaseURL 是渠道实际使用的上游地址：official 模式为类型映射值，custom 模式
+	// 为卖家填写的地址。它不含密钥，可以回显给卖家本人。
+	BaseURL     string `json:"base_url"`
 	CreatedTime int64  `json:"created_time"`
 	ListingId   int    `json:"listing_id"`
 }
@@ -54,6 +57,7 @@ func buildMarketplaceChannelResponse(channel *model.Channel, listingId int) mark
 		Status:      channel.Status,
 		KeyMasked:   model.MaskTokenKey(channel.Key),
 		TrustLevel:  channel.TrustLevel,
+		BaseURL:     channel.GetBaseURL(),
 		CreatedTime: channel.CreatedTime,
 		ListingId:   listingId,
 	}
@@ -87,11 +91,12 @@ func GetMarketplaceSellerChannels(c *gin.Context) {
 
 // marketplaceChannelRequest 是卖家渠道创建/更新的请求体。
 type marketplaceChannelRequest struct {
-	Type    int    `json:"type"`
-	Key     string `json:"key"`
-	Models  string `json:"models"`
-	Name    string `json:"name"`
-	BaseURL string `json:"base_url"`
+	Type         int    `json:"type"`
+	Key          string `json:"key"`
+	Models       string `json:"models"`
+	Name         string `json:"name"`
+	BaseURL      string `json:"base_url"`
+	UpstreamMode string `json:"upstream_mode"`
 }
 
 func readMarketplaceChannelRequest(c *gin.Context, allowed map[string]struct{}) (marketplaceChannelRequest, map[string]any, error) {
@@ -122,7 +127,8 @@ func AddMarketplaceSellerChannel(c *gin.Context) {
 		return
 	}
 	input := service.MarketplaceChannelInput{
-		Type: request.Type, Key: request.Key, Models: request.Models, Name: request.Name, BaseURL: request.BaseURL,
+		Type: request.Type, Key: request.Key, Models: request.Models, Name: request.Name,
+		BaseURL: request.BaseURL, UpstreamMode: request.UpstreamMode,
 	}
 	if err := service.ValidateMarketplaceChannelInput(input, requestData); err != nil {
 		common.ApiError(c, err)
@@ -313,11 +319,22 @@ func TestMarketplaceSellerChannel(c *gin.Context) {
 
 // marketplaceListingRequest 是挂单创建/更新的请求体。
 type marketplaceListingRequest struct {
-	Title       string                        `json:"title"`
-	Description string                        `json:"description"`
-	ChannelId   int                           `json:"channel_id"`
-	Models      []model.MarketplaceModelPrice `json:"models"`
-	Packages    []model.MarketplacePackage    `json:"packages"`
+	Title        string                        `json:"title"`
+	Description  string                        `json:"description"`
+	ChannelId    int                           `json:"channel_id"`
+	UpstreamMode string                        `json:"upstream_mode"`
+	Models       []model.MarketplaceModelPrice `json:"models"`
+	Packages     []model.MarketplacePackage    `json:"packages"`
+}
+
+// marketplaceListingUpstreamMode 由渠道信任级别推导挂单的上游模式。挂单模式不允许
+// 与渠道实际信任级别不一致：否则卖家可以用 official 挂单包装一个 custom 渠道，
+// 绕过 C4 的知情确认与 C3 的审核门槛。
+func marketplaceListingUpstreamMode(channel *model.Channel) string {
+	if channel.TrustLevel == constant.ChannelTrustLevelCustom {
+		return constant.MarketplaceUpstreamModeCustom
+	}
+	return constant.MarketplaceUpstreamModeOfficial
 }
 
 // marketplaceListingResponse 是挂单响应。管理员/卖家视角可以带渠道 ID。
@@ -452,7 +469,7 @@ func CreateMarketplaceSellerListing(c *gin.Context) {
 		ChannelId:    channel.Id,
 		Title:        strings.TrimSpace(request.Title),
 		Description:  request.Description,
-		UpstreamMode: constant.MarketplaceUpstreamModeOfficial,
+		UpstreamMode: marketplaceListingUpstreamMode(channel),
 		Models:       modelsJSON,
 		Packages:     packagesJSON,
 		Status:       constant.MarketplaceListingStatusDraft,
@@ -578,10 +595,23 @@ func PublishMarketplaceSellerListing(c *gin.Context) {
 		common.ApiErrorMsg(c, "挂单已被封禁，不可发布")
 		return
 	}
+	// custom 上游可被运营者随时关闭；关闭后既有 custom 挂单不得重新上线。
+	if listing.UpstreamMode == constant.MarketplaceUpstreamModeCustom &&
+		!marketplace_setting.GetMarketplaceSetting().CustomEnabled {
+		common.ApiErrorMsg(c, "自定义上游模式未开放")
+		return
+	}
 	channel, err := service.GetMarketplaceChannelForSeller(listing.ChannelId, sellerId)
 	if err != nil {
 		respondMarketplaceNotFound(c)
 		return
+	}
+	// 运营者可能在上架后收紧了域名/IP 白名单，发布前按当前策略重新校验一次。
+	if listing.UpstreamMode == constant.MarketplaceUpstreamModeCustom {
+		if err := service.ValidateMarketplaceCustomBaseURL(channel.GetBaseURL()); err != nil {
+			common.ApiErrorMsg(c, "自定义上游地址校验失败: "+err.Error())
+			return
+		}
 	}
 	prices, err := model.ParseListingModels(listing.Models)
 	if err != nil {

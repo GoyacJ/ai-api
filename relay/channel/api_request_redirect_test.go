@@ -86,3 +86,54 @@ func TestDoRequestReturnsUpstreamRedirectWithoutFollowing(t *testing.T) {
 
 	assert.Equal(t, originalRedirectPolicy, reflect.ValueOf(sharedClient.CheckRedirect).Pointer(), "the cached client must not be mutated")
 }
+
+// A marketplace custom channel (trust_level = 2) has a seller-controlled
+// base_url, so its relay attempts must use the SSRF-protected client instead of
+// the ordinary (unprotected, proxy-configurable) relay client.
+func TestRelayOutboundClientSelectsProtectedClientForCustomChannels(t *testing.T) {
+	service.InitHttpClient()
+
+	for _, tc := range []struct {
+		name       string
+		trustLevel int
+		wantClient *http.Client
+	}{
+		{"platform channel keeps the relay client", 0, service.GetHttpClient()},
+		{"official marketplace channel keeps the relay client", 1, service.GetHttpClient()},
+		{"custom marketplace channel uses the protected client", 2, service.GetMarketplaceCustomChannelHTTPClient()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{ChannelTrustLevel: tc.trustLevel}}
+			client, err := relayOutboundClient(info)
+			require.NoError(t, err)
+			require.Same(t, tc.wantClient, client)
+		})
+	}
+}
+
+func TestRelayOutboundClientProtectedClientBlocksPrivateCustomUpstream(t *testing.T) {
+	service.InitHttpClient()
+	gin.SetMode(gin.TestMode)
+
+	// A custom channel pointed at a loopback address must be refused by the
+	// protected dialer rather than reaching the local service.
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer local.Close()
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/relay", nil)
+
+	req, err := http.NewRequest(http.MethodPost, local.URL, bytes.NewReader(nil))
+	require.NoError(t, err)
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{
+		ChannelTrustLevel: 2,
+		ChannelBaseUrl:    local.URL,
+	}}
+
+	resp, err := doRequest(ctx, req, info)
+	require.Error(t, err)
+	require.Nil(t, resp)
+}
