@@ -166,8 +166,12 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   const hasExpandable = props.expandable != null
   const hasSearch = props.onSearch != null
 
+  // `columnFilters` is only present when the caller wired filter state through
+  // useDataTable. Tables that render the toolbar without that wiring (for
+  // example a filters list used purely as display metadata) would otherwise
+  // crash here on `.length`.
   const isFiltered =
-    props.table.getState().columnFilters.length > 0 ||
+    (props.table.getState().columnFilters?.length ?? 0) > 0 ||
     !!props.table.getState().globalFilter ||
     !!props.hasAdditionalFilters
 
