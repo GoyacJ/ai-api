@@ -150,3 +150,14 @@ export function useChannels() {
   }
   return context
 }
+
+/**
+ * Reads the same context as `useChannels` without requiring a provider.
+ *
+ * Callers that may legitimately render outside the administrator channel tree
+ * (for example a marketplace component reusing a shared channel dialog) can
+ * distinguish "no provider" from a populated row instead of crashing.
+ */
+export function useChannelsOptional(): ChannelsContextType | null {
+  return useContext(ChannelsContext) ?? null
+}

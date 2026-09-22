@@ -62,7 +62,10 @@ const existingChannel: SellerChannel = {
   listing_id: 0,
 }
 
-function Harness(props: { channel: SellerChannel | null }) {
+function Harness(props: {
+  channel: SellerChannel | null
+  modelOptions: string[]
+}) {
   const { setOpen, setCurrentRow } = useSellerChannels()
   useEffect(() => {
     setCurrentRow(props.channel)
@@ -73,12 +76,15 @@ function Harness(props: { channel: SellerChannel | null }) {
       open
       onOpenChange={() => undefined}
       allowedChannelTypes={ALLOWED_TYPES}
-      modelOptions={['gpt-4o']}
+      modelOptions={props.modelOptions}
     />
   )
 }
 
-function renderDrawer(channel: SellerChannel | null = null) {
+function renderDrawer(
+  channel: SellerChannel | null = null,
+  modelOptions: string[] = ['gpt-4o']
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -88,7 +94,7 @@ function renderDrawer(channel: SellerChannel | null = null) {
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client}>
         <SellerChannelsProvider>
-          <Harness channel={channel} />
+          <Harness channel={channel} modelOptions={modelOptions} />
         </SellerChannelsProvider>
       </QueryClientProvider>
     </I18nextProvider>
@@ -197,4 +203,78 @@ it('keeps an editing channel on its fixed type without offering the picker', asy
   ).toBeVisible()
   await user.click(typeControl)
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
+})
+
+it('fills the platform catalogue into the model list and clears it again', async () => {
+  const user = userEvent.setup()
+  renderDrawer(existingChannel, ['gpt-4o', 'gpt-4o-mini'])
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Fill Related Models' })
+  )
+  expect(screen.getByText('gpt-4o-mini')).toBeVisible()
+
+  await user.click(screen.getByRole('button', { name: 'Clear All' }))
+  expect(screen.queryByText('gpt-4o-mini')).not.toBeInTheDocument()
+})
+
+it('disables the preset fill and hides the clipboard action while the model list is empty', async () => {
+  const user = userEvent.setup()
+  renderDrawer(null, [])
+
+  await user.click(
+    await screen.findByRole('option', { name: 'OpenAI Built-in #1' })
+  )
+
+  expect(
+    screen.getByRole('button', { name: 'Fill Related Models' })
+  ).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Clear All' })).toBeDisabled()
+  // `CopyButton` cannot be disabled, so an empty list hides it instead of
+  // offering a no-op clipboard write.
+  expect(
+    screen.queryByRole('button', { name: 'Copy All' })
+  ).not.toBeInTheDocument()
+})
+
+it('copies the current model list to the clipboard', async () => {
+  const user = userEvent.setup()
+  const clipboard = vi
+    .spyOn(navigator.clipboard, 'writeText')
+    .mockResolvedValue()
+  renderDrawer(existingChannel)
+
+  await user.click(await screen.findByRole('button', { name: 'Copy All' }))
+
+  expect(clipboard).toHaveBeenLastCalledWith('gpt-4o')
+})
+
+it('offers upstream discovery only while editing and merges the fetched models into the draft', async () => {
+  const user = userEvent.setup()
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true, data: ['gpt-4o', 'gpt-new'] } })
+
+  renderDrawer(null)
+  await user.click(
+    await screen.findByRole('option', { name: 'OpenAI Built-in #1' })
+  )
+  // Discovery reads the saved channel, so a new channel cannot offer it.
+  expect(
+    screen.queryByRole('button', { name: 'Fetch from Upstream' })
+  ).not.toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+
+  cleanup()
+  renderDrawer(existingChannel)
+  await user.click(
+    await screen.findByRole('button', { name: 'Fetch from Upstream' })
+  )
+
+  expect(post).toHaveBeenCalledWith(
+    '/api/user/marketplace/channels/7/fetch_models'
+  )
+  await user.click(await screen.findByRole('checkbox', { name: 'gpt-new' }))
+  await user.click(screen.getByRole('button', { name: 'Save Models' }))
+  expect(await screen.findByText('gpt-new')).toBeVisible()
 })

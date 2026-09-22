@@ -333,6 +333,18 @@ func sanitizeAdvancedCustomRequestError(err error, key string, requestURL string
 	return errors.New(message)
 }
 
+// resolveModelFetchHTTPClient 选择拉取上游模型列表所用的 HTTP 客户端。
+//
+// marketplace custom 渠道（trust_level = 2）的 base_url 由卖家控制，必须使用强制
+// SSRF 校验且不跟随重定向的客户端，否则卖家可以把网关指向内网或云元数据地址。
+// 其余渠道的上游地址由运营商配置，沿用渠道代理设置。
+func resolveModelFetchHTTPClient(channel *model.Channel) (*http.Client, error) {
+	if channel.TrustLevel == constant.ChannelTrustLevelCustom {
+		return service.GetMarketplaceCustomChannelHTTPClient(), nil
+	}
+	return service.NewProxyHttpClient(channel.GetSetting().Proxy)
+}
+
 func getFetchModelsResponseBody(method string, requestURL string, channel *model.Channel, headers http.Header) ([]byte, error) {
 	request, err := http.NewRequest(method, requestURL, nil)
 	if err != nil {
@@ -346,7 +358,7 @@ func getFetchModelsResponseBody(method string, requestURL string, channel *model
 			request.Host = headers.Get(name)
 		}
 	}
-	client, err := service.NewProxyHttpClient(channel.GetSetting().Proxy)
+	client, err := resolveModelFetchHTTPClient(channel)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +403,11 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 			return nil, fmt.Errorf("获取渠道密钥失败: %w", apiErr)
 		}
 		key = strings.TrimSpace(key)
-		models, err := gemini.FetchGeminiModels(baseURL, key, channel.GetSetting().Proxy)
+		client, err := resolveModelFetchHTTPClient(channel)
+		if err != nil {
+			return nil, err
+		}
+		models, err := gemini.FetchGeminiModelsWithClient(client, baseURL, key)
 		if err != nil {
 			return nil, err
 		}

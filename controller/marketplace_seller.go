@@ -313,6 +313,30 @@ func TestMarketplaceSellerChannel(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"success_all": allOK, "results": results})
 }
 
+// FetchMarketplaceSellerChannelModels 从渠道上游拉取模型列表，供卖家填充「模型」
+// 字段（对应后台渠道抽屉的「从上游获取」）。它只读取已保存的渠道，不接受请求体，
+// 因此不会把密钥经此接口转发出去；失败信息会先做脱敏，避免回显密钥或完整请求 URL。
+func FetchMarketplaceSellerChannelModels(c *gin.Context) {
+	sellerId := marketplaceSellerId(c)
+	channelId, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	channel, err := service.GetMarketplaceChannelForSeller(channelId, sellerId)
+	if err != nil {
+		respondMarketplaceNotFound(c)
+		return
+	}
+	models, err := fetchChannelUpstreamModelIDs(channel)
+	if err != nil {
+		key, _, _ := channel.GetNextEnabledKey()
+		common.ApiErrorMsg(c, fmt.Sprintf("获取模型列表失败: %s", sanitizeFetchModelsError(err, key).Error()))
+		return
+	}
+	common.ApiSuccess(c, models)
+}
+
 // ---------------------------------------------------------------------------
 // 卖家挂单
 // ---------------------------------------------------------------------------

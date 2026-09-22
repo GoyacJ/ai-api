@@ -567,6 +567,16 @@ func FetchGeminiModels(baseURL, apiKey, proxyURL string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("创建HTTP客户端失败: %v", err)
 	}
+	return FetchGeminiModelsWithClient(client, baseURL, apiKey)
+}
+
+// FetchGeminiModelsWithClient 使用调用方给定的 HTTP 客户端拉取 Gemini 模型列表。
+// 调用方可能面对用户可控的 base_url（例如 marketplace custom 渠道），此时必须传入
+// 带 SSRF 校验的客户端；FetchGeminiModels 只适用于运营商自行配置的上游。
+func FetchGeminiModelsWithClient(client *http.Client, baseURL, apiKey string) ([]string, error) {
+	if client == nil {
+		return nil, fmt.Errorf("创建HTTP客户端失败: 客户端为空")
+	}
 
 	allModels := make([]string, 0)
 	nextPageToken := ""

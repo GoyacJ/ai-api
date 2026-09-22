@@ -23,6 +23,7 @@ var marketplaceRoutePaths = []struct {
 	{http.MethodPut, "/api/user/marketplace/channels/1"},
 	{http.MethodDelete, "/api/user/marketplace/channels/1"},
 	{http.MethodPost, "/api/user/marketplace/channels/1/test"},
+	{http.MethodPost, "/api/user/marketplace/channels/1/fetch_models"},
 	{http.MethodGet, "/api/user/marketplace/listings"},
 	{http.MethodPost, "/api/user/marketplace/listings"},
 	{http.MethodPut, "/api/user/marketplace/listings/1"},

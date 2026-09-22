@@ -36,6 +36,10 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 			middleware.UserCriticalRateLimit("marketplace-channel-test"),
 			controller.TestMarketplaceSellerChannel,
 		)
+		selfRoute.POST("/channels/:id/fetch_models",
+			middleware.UserCriticalRateLimit("marketplace-channel-fetch-models"),
+			controller.FetchMarketplaceSellerChannelModels,
+		)
 
 		// 卖家挂单
 		selfRoute.GET("/listings", controller.GetMarketplaceSellerListings)

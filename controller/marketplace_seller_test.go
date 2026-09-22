@@ -232,6 +232,9 @@ func TestMarketplaceSellerChannelCrossUserAccessIsNotFound(t *testing.T) {
 		{"test", func(ctx *gin.Context, recorder *httptest.ResponseRecorder) {
 			TestMarketplaceSellerChannel(ctx)
 		}},
+		{"fetch_models", func(ctx *gin.Context, recorder *httptest.ResponseRecorder) {
+			FetchMarketplaceSellerChannelModels(ctx)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, recorder := marketplaceRequestContext(http.MethodPut,
@@ -792,6 +795,65 @@ func TestMarketplaceChannelTestUsesSSRFProtectionForCustomChannels(t *testing.T)
 	channel.TrustLevel = constant.ChannelTrustLevelPlatform
 	result = testChannel(context.Background(), channel, userId, "gpt-4o", "", false)
 	require.NoError(t, result.localErr)
+}
+
+// TestMarketplaceSellerChannelModelDiscovery covers the seller-side upstream
+// model discovery endpoint: it reads the saved channel, so the key never leaves
+// the gateway, and it returns the upstream model names. Custom channels keep the
+// marketplace SSRF policy, and a failure never echoes the key back.
+func TestMarketplaceSellerChannelModelDiscovery(t *testing.T) {
+	userId := setupMarketplaceSellerTest(t)
+	withMarketplaceCustomEnabled(t, true)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"gpt-4o"},{"id":"gpt-4o-mini"}]}`))
+	}))
+	t.Cleanup(upstream.Close)
+
+	officialBaseURL := upstream.URL
+	official := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: "sk-official-secret", Name: "official", Models: "gpt-4o",
+		Status: common.ChannelStatusManuallyDisabled, OwnerUserId: userId,
+		TrustLevel: constant.ChannelTrustLevelOfficial, BaseURL: &officialBaseURL,
+	}
+	require.NoError(t, model.DB.Create(official).Error)
+
+	ctx, recorder := marketplaceRequestContext(http.MethodPost,
+		fmt.Sprintf("/api/user/marketplace/channels/%d/fetch_models", official.Id), "", userId)
+	ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprint(official.Id)}}
+	FetchMarketplaceSellerChannelModels(ctx)
+
+	var response struct {
+		Success bool     `json:"success"`
+		Message string   `json:"message"`
+		Data    []string `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success, response.Message)
+	assert.Equal(t, []string{"gpt-4o", "gpt-4o-mini"}, response.Data)
+	assert.NotContains(t, recorder.Body.String(), "sk-official-secret")
+
+	// The custom channel points at the same loopback stub, but the marketplace
+	// custom client must refuse it before the request leaves the gateway.
+	customBaseURL := upstream.URL
+	custom := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: "sk-custom-secret", Name: "custom", Models: "gpt-4o",
+		Status: common.ChannelStatusManuallyDisabled, OwnerUserId: userId,
+		TrustLevel: constant.ChannelTrustLevelCustom, BaseURL: &customBaseURL,
+	}
+	require.NoError(t, model.DB.Create(custom).Error)
+
+	ctx, recorder = marketplaceRequestContext(http.MethodPost,
+		fmt.Sprintf("/api/user/marketplace/channels/%d/fetch_models", custom.Id), "", userId)
+	ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprint(custom.Id)}}
+	FetchMarketplaceSellerChannelModels(ctx)
+
+	success, message := decodeMarketplaceResponse(t, recorder)
+	assert.False(t, success, "a loopback custom upstream must not be fetched")
+	assert.NotEmpty(t, message)
+	assert.NotContains(t, message, "sk-custom-secret")
+	assert.NotContains(t, recorder.Body.String(), "sk-custom-secret")
 }
 
 // TestMarketplaceCustomChannelEndpointGate pins the C2 endpoint rule: a custom

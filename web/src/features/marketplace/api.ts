@@ -185,6 +185,20 @@ export async function testSellerChannel(
   return res.data
 }
 
+/**
+ * Discover the model list of a saved seller channel from its upstream.
+ *
+ * The server resolves the stored connection settings itself, so no credential
+ * ever leaves the browser, and the response is a plain list of upstream model
+ * names.
+ */
+export async function fetchSellerChannelModels(
+  id: number
+): Promise<MarketplaceApiResponse<string[]>> {
+  const res = await api.post(`/api/user/marketplace/channels/${id}/fetch_models`)
+  return res.data
+}
+
 // ============================================================================
 // Seller listings
 // ============================================================================

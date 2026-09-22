@@ -18,9 +18,19 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronDown, Loader2, Server, Settings } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronDown,
+  Eraser,
+  FileText,
+  Loader2,
+  Server,
+  Settings,
+  Sparkles,
+} from 'lucide-react'
 import {
   type ComponentProps,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -34,6 +44,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { CopyButton } from '@/components/copy-button'
 import {
   sideDrawerContentClassName,
   sideDrawerFooterClassName,
@@ -73,6 +84,7 @@ import {
 import { getAllModels } from '@/features/channels/api'
 import { ChannelTypeLogo } from '@/features/channels/components/channel-type-badge'
 import { ConfigureModelsDialog } from '@/features/channels/components/dialogs/configure-models-dialog'
+import { FetchModelsDialog } from '@/features/channels/components/dialogs/fetch-models-dialog'
 import { ChannelProviderPicker } from '@/features/channels/components/drawers/channel-provider-picker'
 import {
   ChannelKeyField,
@@ -91,9 +103,16 @@ import {
 import { getKeyPromptForType } from '@/features/channels/lib'
 import type { ChannelProviderTarget } from '@/features/channels/lib/channel-configuration'
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  createServerError,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 
-import { createSellerChannel, updateSellerChannel } from '../../api'
+import {
+  createSellerChannel,
+  fetchSellerChannelModels,
+  updateSellerChannel,
+} from '../../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../../constants'
 import {
   channelToFormValues,
@@ -146,6 +165,7 @@ export function SellerChannelMutateDrawer(
   const [providerTarget, setProviderTarget] =
     useState<ChannelProviderTarget | null>(null)
   const [modelsDialogOpen, setModelsDialogOpen] = useState(false)
+  const [fetchModelsDialogOpen, setFetchModelsDialogOpen] = useState(false)
   const providerControlRef = useRef<HTMLButtonElement>(null)
   const wasChoosingProvider = useRef(false)
 
@@ -183,6 +203,7 @@ export function SellerChannelMutateDrawer(
   useEffect(() => {
     if (!open) {
       form.reset(CHANNEL_FORM_DEFAULTS)
+      setFetchModelsDialogOpen(false)
       return
     }
     if (currentRow) {
@@ -245,6 +266,39 @@ export function SellerChannelMutateDrawer(
     setProviderTarget(target)
     setChoosingProvider(false)
   }
+
+  // Quick actions mirror the administrator drawer's model shortcuts, limited to
+  // the ones the seller API can honour: presets come from the platform
+  // catalogue the page already resolved, upstream discovery reads the saved
+  // channel through the seller endpoint, and copy/clear only touch the draft.
+  // Model remapping stays absent because the seller API rejects it (D9).
+  const handleFillRelatedModels = () => {
+    if (props.modelOptions.length === 0) {
+      toast.info(t('No related models available for this channel type'))
+      return
+    }
+    form.setValue('models', [...props.modelOptions], { shouldDirty: true })
+    toast.success(
+      t('Filled {{count}} related model(s)', { count: props.modelOptions.length })
+    )
+  }
+
+  const handleClearModels = () => {
+    form.setValue('models', [], { shouldDirty: true })
+    toast.success(t('Cleared all models'))
+  }
+
+  // Stable identity: the shared dialog refetches whenever `customFetcher`
+  // changes, so an inline arrow would re-run discovery on every re-render.
+  const currentRowId = currentRow?.id
+  const fetchCurrentRowModels = useCallback(async (): Promise<string[]> => {
+    if (currentRowId === undefined) return []
+    const res = await fetchSellerChannelModels(currentRowId)
+    if (!res.success) {
+      throw createServerError(res, t('Failed to fetch models'))
+    }
+    return Array.isArray(res.data) ? res.data : []
+  }, [currentRowId, t])
 
   // Field-level errors are rendered by the shared `FormMessage` and the shared
   // `Form` focuses the first invalid control; this only reports the failure the
@@ -545,6 +599,81 @@ export function SellerChannelMutateDrawer(
 
                   <ChannelModelsSection>
                     <div className='border-border/60 bg-muted/10 rounded-lg border p-4'>
+                      <div className='space-y-3'>
+                        <div>
+                          <p className='text-sm font-medium'>
+                            {t('Quick actions')}
+                          </p>
+                          <p className='text-muted-foreground text-xs'>
+                            {t(
+                              'Use presets or upstream discovery to populate the model list faster.'
+                            )}
+                          </p>
+                        </div>
+                        <div className='flex flex-wrap gap-2'>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            disabled={props.modelOptions.length === 0}
+                            onClick={handleFillRelatedModels}
+                          >
+                            <FileText
+                              className='mr-2 h-4 w-4'
+                              aria-hidden='true'
+                            />
+                            {t('Fill Related Models')}
+                          </Button>
+                          {/* Discovery reads the saved channel, so it is only
+                              offered while editing one. */}
+                          {isEdit && currentRow ? (
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='sm'
+                              onClick={() => setFetchModelsDialogOpen(true)}
+                            >
+                              <Sparkles
+                                className='mr-2 h-4 w-4'
+                                aria-hidden='true'
+                              />
+                              {t('Fetch from Upstream')}
+                            </Button>
+                          ) : null}
+                          {/* `CopyButton` has no disabled state, so the
+                              clipboard action only appears with something to
+                              copy. */}
+                          {currentModels.length > 0 ? (
+                            <CopyButton
+                              value={currentModels.join(',')}
+                              variant='outline'
+                              size='sm'
+                              className='h-7 px-2.5 text-[0.8rem]'
+                              iconClassName='mr-2 size-3.5'
+                              tooltip={t('Copy All')}
+                              successTooltip={t('Copied!')}
+                            >
+                              {t('Copy All')}
+                            </CopyButton>
+                          ) : null}
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='sm'
+                            disabled={currentModels.length === 0}
+                            onClick={handleClearModels}
+                          >
+                            <Eraser
+                              className='mr-2 h-4 w-4'
+                              aria-hidden='true'
+                            />
+                            {t('Clear All')}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className='border-border/60 bg-muted/10 rounded-lg border p-4'>
                       <ChannelModelsField
                         selection={currentModels}
                         onChange={(values) => form.setValue('models', values)}
@@ -629,6 +758,25 @@ export function SellerChannelMutateDrawer(
           onApply={(values) => form.setValue('models', values)}
         />
       )}
+
+      {/* The seller tree has no `ChannelsProvider`, so the shared dialog is
+          driven by `customFetcher` instead of `currentRow`. The request goes to
+          the seller endpoint, which resolves the stored connection settings, so
+          the key stays server side; a failure is reported by the dialog. */}
+      {fetchModelsDialogOpen && isEdit && currentRow ? (
+        <FetchModelsDialog
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setFetchModelsDialogOpen(false)
+          }}
+          onModelsSelected={(values) =>
+            form.setValue('models', values, { shouldDirty: true })
+          }
+          existingModelsOverride={currentModels}
+          channelName={currentRow.name}
+          customFetcher={fetchCurrentRowModels}
+        />
+      ) : null}
     </>
   )
 }
