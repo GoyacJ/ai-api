@@ -336,18 +336,8 @@ func ApproveMarketplaceListing(listingId int) (*model.MarketplaceListing, error)
 		if err := tx.Where("id = ?", locked.ChannelId).First(&channel).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&model.Channel{}).Where("id = ?", channel.Id).
-			Updates(map[string]any{"group": constant.MarketplaceGroup(locked.Id), "status": common.ChannelStatusEnabled}).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&model.MarketplaceListing{}).Where("id = ? AND status = ?", locked.Id, constant.MarketplaceListingStatusPendingReview).
-			Updates(map[string]any{"status": constant.MarketplaceListingStatusActive, "updated_time": common.GetTimestamp()}).Error; err != nil {
-			return err
-		}
-		updated := channel
-		updated.Group = constant.MarketplaceGroup(locked.Id)
-		updated.Status = common.ChannelStatusEnabled
-		if err := updated.UpdateAbilities(tx); err != nil {
+		if err := activateMarketplaceListingInTx(tx, locked, &channel,
+			[]string{constant.MarketplaceListingStatusPendingReview}); err != nil {
 			return err
 		}
 		listing = *locked
