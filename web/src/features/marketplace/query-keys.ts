@@ -52,6 +52,8 @@ export const marketplaceQueryKeys = {
     [...marketplaceQueryKeys.all, 'admin-listings', params] as const,
   adminOrders: (params: Record<string, unknown> = {}) =>
     [...marketplaceQueryKeys.all, 'admin-orders', params] as const,
+  adminDisputes: (params: Record<string, unknown> = {}) =>
+    [...marketplaceQueryKeys.all, 'admin-disputes', params] as const,
   adminSettings: () =>
     [...marketplaceQueryKeys.all, 'admin-settings'] as const,
 } as const

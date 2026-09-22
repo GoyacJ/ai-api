@@ -67,6 +67,33 @@ export interface ListingLimits {
 // Seller channel form
 // ============================================================================
 
+export const MARKETPLACE_UPSTREAM_MODES = ['official', 'custom'] as const
+export type MarketplaceUpstreamMode = (typeof MARKETPLACE_UPSTREAM_MODES)[number]
+
+/** Custom upstream is restricted to protocols with a compatible base URL. */
+export const MARKETPLACE_CUSTOM_CHANNEL_TYPES = [1, 14, 24] as const
+
+/**
+ * Mirror the server's safe custom URL checks for immediate feedback. The server
+ * remains authoritative and performs DNS/SSRF validation before saving.
+ */
+export function isValidMarketplaceCustomBaseUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim())
+    return (
+      url.protocol === 'https:' &&
+      url.hostname !== '' &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.port === '' || url.port === '443')
+    )
+  } catch {
+    return false
+  }
+}
+
 /**
  * The key is mandatory when creating a channel. On update an empty key means
  * "keep the stored key", because the API never returns the original secret.
@@ -80,21 +107,47 @@ export function getChannelFormSchema(
   const keySchema = requireKey
     ? z.string().trim().min(1, t('Please enter the channel key'))
     : z.string()
-  return z.object({
-    type: z
-      .number()
-      .int()
-      .refine((value) => typeValues.includes(value), {
-        message: t('Select a supported channel type'),
-      }),
-    name: z
-      .string()
-      .trim()
-      .min(1, t('Please enter a channel name'))
-      .max(50, t('Channel name is too long')),
-    key: keySchema,
-    models: z.array(z.string()).min(1, t('Please select at least one model')),
-  })
+  return z
+    .object({
+      type: z
+        .number()
+        .int()
+        .refine((value) => typeValues.includes(value), {
+          message: t('Select a supported channel type'),
+        }),
+      name: z
+        .string()
+        .trim()
+        .min(1, t('Please enter a channel name'))
+        .max(50, t('Channel name is too long')),
+      key: keySchema,
+      models: z.array(z.string()).min(1, t('Please select at least one model')),
+      upstream_mode: z.enum(MARKETPLACE_UPSTREAM_MODES).default('official'),
+      base_url: z.string().default(''),
+    })
+    .superRefine((values, ctx) => {
+      if (values.upstream_mode !== 'custom') return
+      if (!MARKETPLACE_CUSTOM_CHANNEL_TYPES.includes(values.type as 1 | 14 | 24)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['type'],
+          message: t('This channel type does not support custom upstreams'),
+        })
+      }
+      if (!values.base_url.trim()) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['base_url'],
+          message: t('Custom upstream requires a base URL'),
+        })
+      } else if (!isValidMarketplaceCustomBaseUrl(values.base_url)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['base_url'],
+          message: t('Use an HTTPS base URL on port 443 without credentials or query parameters'),
+        })
+      }
+    })
 }
 
 export type ChannelFormValues = z.infer<ReturnType<typeof getChannelFormSchema>>
@@ -104,6 +157,8 @@ export const CHANNEL_FORM_DEFAULTS: ChannelFormValues = {
   name: '',
   key: '',
   models: [],
+  upstream_mode: 'official',
+  base_url: '',
 }
 
 export function channelToFormValues(channel: SellerChannel): ChannelFormValues {
@@ -112,6 +167,8 @@ export function channelToFormValues(channel: SellerChannel): ChannelFormValues {
     name: channel.name,
     key: '',
     models: parseModelList(channel.models),
+    upstream_mode: channel.trust_level === 2 ? 'custom' : 'official',
+    base_url: channel.base_url ?? '',
   }
 }
 

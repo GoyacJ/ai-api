@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Separator } from '@/components/ui/separator'
@@ -40,7 +41,7 @@ type PurchaseStep = 'select' | 'confirm' | 'success'
 export interface PurchaseDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  listing: Pick<PublicListing, 'id' | 'title' | 'packages'>
+  listing: Pick<PublicListing, 'id' | 'title' | 'packages' | 'upstream_mode' | 'risk_label'>
   /** Called after a successful purchase so the list can refresh balances. */
   onPurchased?: (order: MarketplaceOrder) => void
 }
@@ -58,7 +59,9 @@ export function PurchaseDialog(props: PurchaseDialogProps) {
     () => packages.at(0)?.id ?? ''
   )
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [consent, setConsent] = useState(false)
   const [order, setOrder] = useState<MarketplaceOrder | null>(null)
+  const isCustom = props.listing.upstream_mode === 'custom'
 
   const selected = useMemo(
     () => packages.find((item) => item.id === selectedId) ?? null,
@@ -68,6 +71,7 @@ export function PurchaseDialog(props: PurchaseDialogProps) {
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       setStep('select')
+      setConsent(false)
       setOrder(null)
     }
     props.onOpenChange(next)
@@ -80,6 +84,7 @@ export function PurchaseDialog(props: PurchaseDialogProps) {
       const res = await purchaseOrder({
         listing_id: props.listing.id,
         package_id: selected.id,
+        ...(isCustom ? { consent: true, consent_time: Math.floor(Date.now() / 1000) } : {}),
       })
       if (res.success && res.data) {
         setOrder(res.data)
@@ -109,6 +114,8 @@ export function PurchaseDialog(props: PurchaseDialogProps) {
         onCancel={() => handleOpenChange(false)}
         onContinue={() => setStep('confirm')}
         onConfirm={handlePurchase}
+        isCustom={isCustom}
+        consent={consent}
         onClose={() => handleOpenChange(false)}
       />}
     >
@@ -120,7 +127,13 @@ export function PurchaseDialog(props: PurchaseDialogProps) {
         />
       )}
       {step === 'confirm' && selected && (
-        <PurchaseConfirmation listingTitle={props.listing.title} pkg={selected} />
+        <PurchaseConfirmation
+          listingTitle={props.listing.title}
+          pkg={selected}
+          isCustom={isCustom}
+          consent={consent}
+          onConsentChange={setConsent}
+        />
       )}
       {step === 'success' && <PurchaseSuccess order={order} />}
     </Dialog>
@@ -177,6 +190,9 @@ function PackageSelection(props: {
 function PurchaseConfirmation(props: {
   listingTitle: string
   pkg: MarketplacePackage
+  isCustom: boolean
+  consent: boolean
+  onConsentChange: (checked: boolean) => void
 }) {
   const { t } = useTranslation()
   return (
@@ -205,6 +221,16 @@ function PurchaseConfirmation(props: {
           'The amount is deducted from your wallet balance and refunded when the listing stops serving.'
         )}
       </p>
+      {props.isCustom && (
+        <label className='flex items-start gap-2 text-sm'>
+          <Checkbox
+            checked={props.consent}
+            onCheckedChange={(checked) => props.onConsentChange(checked === true)}
+            aria-label={t('I understand the custom upstream risks')}
+          />
+          <span>{t('I understand the custom upstream risks')}</span>
+        </label>
+      )}
     </div>
   )
 }
@@ -257,6 +283,8 @@ interface PurchaseFooterProps {
   step: PurchaseStep
   disabled: boolean
   isSubmitting: boolean
+  isCustom: boolean
+  consent: boolean
   onCancel: () => void
   onContinue: () => void
   onConfirm: () => void
@@ -280,7 +308,10 @@ function PurchaseFooter(props: PurchaseFooterProps) {
         >
           {t('Cancel')}
         </Button>
-        <Button onClick={props.onConfirm} disabled={props.isSubmitting}>
+        <Button
+          onClick={props.onConfirm}
+          disabled={props.isSubmitting || (props.isCustom && !props.consent)}
+        >
           {t('Confirm purchase')}
         </Button>
       </>

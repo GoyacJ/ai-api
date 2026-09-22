@@ -24,6 +24,7 @@ import { AdminListingsTable } from './admin-listings-table'
 import { AdminMarketplaceDialogs } from './admin-marketplace-dialogs'
 import { AdminMarketplaceProvider } from './admin-marketplace-provider'
 import { AdminOrdersTable } from './admin-orders-table'
+import { AdminDisputesTable } from './admin-disputes-table'
 
 export function AdminListingsPage() {
   const { t } = useTranslation()
@@ -35,6 +36,21 @@ export function AdminListingsPage() {
         </SectionPageLayout.Title>
         <SectionPageLayout.Content>
           <AdminListingsTable />
+        </SectionPageLayout.Content>
+      </SectionPageLayout>
+      <AdminMarketplaceDialogs />
+    </AdminMarketplaceProvider>
+  )
+}
+
+export function AdminDisputesPage() {
+  const { t } = useTranslation()
+  return (
+    <AdminMarketplaceProvider>
+      <SectionPageLayout fixedContent>
+        <SectionPageLayout.Title>{t('Complaint management')}</SectionPageLayout.Title>
+        <SectionPageLayout.Content>
+          <AdminDisputesTable />
         </SectionPageLayout.Content>
       </SectionPageLayout>
       <AdminMarketplaceDialogs />

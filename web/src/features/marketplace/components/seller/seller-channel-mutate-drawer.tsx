@@ -51,7 +51,16 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
 import { IconBadge } from '@/components/ui/icon-badge'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Sheet,
   SheetClose,
@@ -106,11 +115,10 @@ export interface SellerChannelMutateDrawerProps {
 /**
  * Create/update a seller channel.
  *
- * The seller API (`/api/user/marketplace/channels`) accepts only `type`, `key`,
- * `models` and `name` on create, and only `key`, `models` and `name` on update.
- * `base_url` is rejected in phase one, and `model_mapping`, `param_override`,
- * `header_override`, `setting` and `status_code_mapping` are forbidden outright
- * (decision D9). The form therefore renders nothing the API would reject, and
+ * The seller API accepts `upstream_mode` and `base_url` for custom channels on
+ * create; mode and base URL remain immutable on update. Model mapping,
+ * overrides, setting and status-code mapping remain forbidden (D9), so the form
+ * renders nothing those APIs reject.
  * the admin-only parts of the administrator drawer — base URL, groups, model
  * mapping, overrides, multi-key, batch actions and the admin connectivity test
  * — are absent rather than disabled, so a seller can never submit a field the
@@ -261,6 +269,12 @@ export function SellerChannelMutateDrawer(
               key: values.key,
               models,
               name: values.name,
+              ...(values.upstream_mode === 'custom'
+                ? {
+                    upstream_mode: values.upstream_mode,
+                    base_url: values.base_url.trim(),
+                  }
+                : {}),
             })
       if (res.success) {
         toast.success(
@@ -402,6 +416,71 @@ export function SellerChannelMutateDrawer(
                       form={form}
                       placeholder={FIELD_PLACEHOLDERS.NAME}
                     />
+
+                    <FormField
+                      control={form.control}
+                      name='upstream_mode'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel required>{t('Upstream mode')}</FormLabel>
+                          <Select
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            disabled={isEdit}
+                            items={[
+                              { value: 'official', label: t('Official upstream') },
+                              { value: 'custom', label: t('Custom upstream') },
+                            ]}
+                          >
+                            <FormControl>
+                              <SelectTrigger className='w-full'>
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent alignItemWithTrigger={false}>
+                              <SelectGroup>
+                                <SelectItem value='official'>
+                                  {t('Official upstream')}
+                                </SelectItem>
+                                <SelectItem value='custom'>
+                                  {t('Custom upstream')}
+                                </SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                          <FormDescription>
+                            {isEdit
+                              ? t('The upstream mode cannot be changed after creation.')
+                              : t('Custom upstreams require HTTPS and operator approval.')}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {form.watch('upstream_mode') === 'custom' && (
+                      <FormField
+                        control={form.control}
+                        name='base_url'
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel required>{t('Base URL')}</FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                disabled={isEdit}
+                                placeholder='https://api.example.com'
+                                type='url'
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              {t('Use an HTTPS base URL on port 443 without credentials or query parameters')}
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
 
                     {isEdit && (
                       <FormField

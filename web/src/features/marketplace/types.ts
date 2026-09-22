@@ -76,11 +76,29 @@ export type MarketplacePackage = z.infer<typeof marketplacePackageSchema>
 // Public listings
 // ============================================================================
 
+export const marketplaceListingStatsSchema = z.object({
+  completed_orders: numberOr(0),
+  refunded_orders: numberOr(0),
+  outstanding_orders: numberOr(0),
+  refund_rate: numberOr(0),
+  probe_success_total: numberOr(0),
+  probe_failure_total: numberOr(0),
+  probe_consecutive_failures: numberOr(0),
+  probe_success_rate: numberOr(0),
+  last_probe_time: numberOr(0),
+  last_probe_model: stringOr(''),
+  last_probe_error: stringOr(''),
+})
+
+export type MarketplaceListingStats = z.infer<typeof marketplaceListingStatsSchema>
+
 export const publicListingSchema = z.object({
   id: z.number(),
   title: z.string(),
   description: stringOr(''),
   upstream_mode: stringOr('official'),
+  risk_label: stringOr('official_upstream'),
+  stats: marketplaceListingStatsSchema,
   models: listOf(marketplaceModelPriceSchema),
   packages: listOf(marketplacePackageSchema),
   status: z.string(),
@@ -103,6 +121,7 @@ export const sellerChannelSchema = z.object({
   group: stringOr(''),
   status: z.number(),
   key_masked: stringOr(''),
+  base_url: stringOr(''),
   trust_level: numberOr(0),
   created_time: z.number(),
   listing_id: numberOr(0),
@@ -193,6 +212,7 @@ export const marketplaceSettingsSchema = z.object({
   custom_require_review: z.boolean(),
   custom_seller_min_account_age_seconds: z.coerce.number(),
   custom_probe_interval_seconds: z.coerce.number(),
+  custom_channel_usage_deviation_threshold: z.coerce.number().default(0.5),
 })
 
 export type MarketplaceSettings = z.infer<typeof marketplaceSettingsSchema>
@@ -207,12 +227,16 @@ export interface SellerChannelCreateRequest {
   key: string
   models: string
   name: string
+  base_url?: string
+  upstream_mode?: 'official' | 'custom'
 }
 
 export interface SellerChannelUpdateRequest {
   key?: string
   models?: string
   name?: string
+  base_url?: string
+  upstream_mode?: 'official' | 'custom'
 }
 
 export interface ListingInputRequest {
@@ -226,6 +250,8 @@ export interface ListingInputRequest {
 export interface PurchaseOrderRequest {
   listing_id: number
   package_id: string
+  consent?: boolean
+  consent_time?: number
 }
 
 export interface ChannelTestResult {
@@ -244,6 +270,24 @@ export interface BanListingResult {
   status: string
   refunded: number
 }
+
+export const marketplaceDisputeSchema = z.object({
+  id: z.number(),
+  order_id: z.number(),
+  listing_id: z.number(),
+  buyer_id: z.number(),
+  seller_id: z.number(),
+  reason: z.string(),
+  status: z.string(),
+  refund_rate: numberOr(0),
+  resolution: stringOr(''),
+  refund_quota: numberOr(0),
+  resolver_id: numberOr(0),
+  created_time: numberOr(0),
+  resolved_time: numberOr(0),
+})
+
+export type MarketplaceDispute = z.infer<typeof marketplaceDisputeSchema>
 
 // ============================================================================
 // Shared response types

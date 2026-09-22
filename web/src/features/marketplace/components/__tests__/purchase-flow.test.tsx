@@ -48,9 +48,11 @@ await i18n.init({
   initAsync: false,
 })
 
-const listing: Pick<PublicListing, 'id' | 'title' | 'packages'> = {
+const listing: Pick<PublicListing, 'id' | 'title' | 'packages' | 'upstream_mode' | 'risk_label'> = {
   id: 42,
   title: 'Cheap GPT tokens',
+  upstream_mode: 'official',
+  risk_label: 'official_upstream',
   packages: [
     {
       id: 'starter',

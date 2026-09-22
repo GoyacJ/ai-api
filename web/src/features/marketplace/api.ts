@@ -26,6 +26,7 @@ import {
   publicListingSchema,
   sellerChannelSchema,
   sellerListingSchema,
+  marketplaceDisputeSchema,
   type BanListingResult,
   type ChannelTestResult,
   type LedgerEntry,
@@ -34,6 +35,7 @@ import {
   type MarketplaceApiResponse,
   type MarketplaceOrder,
   type MarketplacePage,
+  type MarketplaceDispute,
   type MarketplaceSettings,
   type PublicListing,
   type PurchaseOrderRequest,
@@ -290,6 +292,18 @@ export async function refundBuyerOrder(
   return res.data
 }
 
+export async function disputeBuyerOrder(
+  id: number,
+  reason: string
+): Promise<MarketplaceApiResponse<MarketplaceDispute>> {
+  const res = await api.post(`/api/user/marketplace/orders/${id}/dispute`, { reason })
+  const body = res.data as MarketplaceApiResponse<unknown>
+  return {
+    ...body,
+    data: body.data ? marketplaceDisputeSchema.parse(body.data) : undefined,
+  }
+}
+
 // ============================================================================
 // Seller ledger and withdrawal
 // ============================================================================
@@ -355,6 +369,43 @@ export async function banAdminListing(
   id: number
 ): Promise<MarketplaceApiResponse<BanListingResult>> {
   const res = await api.post(`/api/marketplace/admin/listings/${id}/ban`)
+  return res.data
+}
+
+export async function approveAdminListing(
+  id: number
+): Promise<MarketplaceApiResponse<{ id: number; status: string }>> {
+  const res = await api.post(`/api/marketplace/admin/listings/${id}/approve`)
+  return res.data
+}
+
+export interface AdminDisputeQuery {
+  p?: number
+  size?: number
+  status?: string
+  order_id?: number
+  seller_id?: number
+  buyer_id?: number
+}
+
+export async function getAdminDisputes(
+  params: AdminDisputeQuery = {}
+): Promise<MarketplaceApiResponse<MarketplacePage<MarketplaceDispute>>> {
+  const res = await api.get(`/api/marketplace/admin/disputes${toQuery(params)}`)
+  const body = res.data as MarketplaceApiResponse<MarketplacePage<unknown>>
+  return {
+    ...body,
+    data: body.data
+      ? parsePage(body.data, (item) => marketplaceDisputeSchema.parse(item))
+      : undefined,
+  }
+}
+
+export async function resolveAdminDispute(
+  id: number,
+  data: { refund_rate: number; reject: boolean; resolution: string }
+): Promise<MarketplaceApiResponse<{ dispute: MarketplaceDispute; refund_quota: number; seller_debt: number }>> {
+  const res = await api.post(`/api/marketplace/admin/disputes/${id}/resolve`, data)
   return res.data
 }
 

@@ -56,6 +56,7 @@ const existingChannel: SellerChannel = {
   group: 'default',
   status: 2,
   key_masked: 'sk-****',
+  base_url: '',
   trust_level: 0,
   created_time: 0,
   listing_id: 0,

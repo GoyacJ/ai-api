@@ -26,10 +26,11 @@ import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
 import { PageTransition } from '@/components/page-transition'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
-import { formatQuota } from '@/lib/format'
+import { formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -126,7 +127,43 @@ export function MarketplaceListingDetail(props: { listingId: number }) {
                   {listing.description}
                 </p>
               )}
+              <div className='flex flex-wrap gap-2'>
+                <Badge
+                  variant={listing.upstream_mode === 'custom' ? 'destructive' : 'secondary'}
+                >
+                  {listing.upstream_mode === 'custom'
+                    ? t('Custom upstream')
+                    : t('Official upstream')}
+                </Badge>
+                {listing.risk_label === 'custom_upstream_risk' && (
+                  <Badge variant='destructive'>{t('Risk warning')}</Badge>
+                )}
+              </div>
             </header>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className='text-base'>
+                  {t('Reputation')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className='grid gap-3 text-sm sm:grid-cols-3'>
+                  <div>
+                    <dt className='text-muted-foreground'>{t('Completed orders')}</dt>
+                    <dd className='font-semibold tabular-nums'>{listing.stats.completed_orders}</dd>
+                  </div>
+                  <div>
+                    <dt className='text-muted-foreground'>{t('Refund rate')}</dt>
+                    <dd className='font-semibold tabular-nums'>{formatNumber(listing.stats.refund_rate * 100)}%</dd>
+                  </div>
+                  <div>
+                    <dt className='text-muted-foreground'>{t('Probe success rate')}</dt>
+                    <dd className='font-semibold tabular-nums'>{formatNumber(listing.stats.probe_success_rate * 100)}%</dd>
+                  </div>
+                </dl>
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader>

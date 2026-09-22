@@ -58,6 +58,7 @@ import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedWalletIndexRouteImport } from './routes/_authenticated/wallet/index'
 import { Route as MarketplaceListingsIdRouteImport } from './routes/marketplace/listings/$id'
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
+import { Route as AuthenticatedMarketplaceAdminDisputesRouteImport } from './routes/_authenticated/marketplace/admin/disputes'
 import { Route as AuthenticatedMarketplaceAdminListingsRouteImport } from './routes/_authenticated/marketplace/admin/listings'
 import { Route as AuthenticatedMarketplaceAdminOrdersRouteImport } from './routes/_authenticated/marketplace/admin/orders'
 import { Route as AuthenticatedMarketplaceMyChannelsRouteImport } from './routes/_authenticated/marketplace/my/channels'
@@ -340,6 +341,12 @@ const PricingModelIdIndexRoute = PricingModelIdIndexRouteImport.update({
   path: '/pricing/$modelId/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedMarketplaceAdminDisputesRoute =
+  AuthenticatedMarketplaceAdminDisputesRouteImport.update({
+    id: '/marketplace/admin/disputes',
+    path: '/marketplace/admin/disputes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMarketplaceAdminListingsRoute =
   AuthenticatedMarketplaceAdminListingsRouteImport.update({
     id: '/marketplace/admin/listings',
@@ -503,6 +510,7 @@ export interface FileRoutesByFullPath {
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/marketplace/admin/disputes': typeof AuthenticatedMarketplaceAdminDisputesRoute
   '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
   '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
@@ -570,6 +578,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersIndexRoute
   '/wallet': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId': typeof PricingModelIdIndexRoute
+  '/marketplace/admin/disputes': typeof AuthenticatedMarketplaceAdminDisputesRoute
   '/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
   '/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
@@ -641,6 +650,7 @@ export interface FileRoutesById {
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/_authenticated/marketplace/admin/disputes': typeof AuthenticatedMarketplaceAdminDisputesRoute
   '/_authenticated/marketplace/admin/listings': typeof AuthenticatedMarketplaceAdminListingsRoute
   '/_authenticated/marketplace/admin/orders': typeof AuthenticatedMarketplaceAdminOrdersRoute
   '/_authenticated/marketplace/my/channels': typeof AuthenticatedMarketplaceMyChannelsRoute
@@ -711,6 +721,7 @@ export interface FileRouteTypes {
     | '/users/'
     | '/wallet/'
     | '/pricing/$modelId/'
+    | '/marketplace/admin/disputes'
     | '/marketplace/admin/listings'
     | '/marketplace/admin/orders'
     | '/marketplace/my/channels'
@@ -778,6 +789,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/wallet'
     | '/pricing/$modelId'
+    | '/marketplace/admin/disputes'
     | '/marketplace/admin/listings'
     | '/marketplace/admin/orders'
     | '/marketplace/my/channels'
@@ -848,6 +860,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users/'
     | '/_authenticated/wallet/'
     | '/pricing/$modelId/'
+    | '/_authenticated/marketplace/admin/disputes'
     | '/_authenticated/marketplace/admin/listings'
     | '/_authenticated/marketplace/admin/orders'
     | '/_authenticated/marketplace/my/channels'
@@ -1235,6 +1248,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingModelIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/marketplace/admin/disputes': {
+      id: '/_authenticated/marketplace/admin/disputes'
+      path: '/marketplace/admin/disputes'
+      fullPath: '/marketplace/admin/disputes'
+      preLoaderRoute: typeof AuthenticatedMarketplaceAdminDisputesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/marketplace/admin/listings': {
       id: '/_authenticated/marketplace/admin/listings'
       path: '/marketplace/admin/listings'
@@ -1483,6 +1503,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsageLogsIndexRoute: typeof AuthenticatedUsageLogsIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedWalletIndexRoute: typeof AuthenticatedWalletIndexRoute
+  AuthenticatedMarketplaceAdminDisputesRoute: typeof AuthenticatedMarketplaceAdminDisputesRoute
   AuthenticatedMarketplaceAdminListingsRoute: typeof AuthenticatedMarketplaceAdminListingsRoute
   AuthenticatedMarketplaceAdminOrdersRoute: typeof AuthenticatedMarketplaceAdminOrdersRoute
   AuthenticatedMarketplaceMyChannelsRoute: typeof AuthenticatedMarketplaceMyChannelsRoute
@@ -1513,6 +1534,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageLogsIndexRoute: AuthenticatedUsageLogsIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedWalletIndexRoute: AuthenticatedWalletIndexRoute,
+  AuthenticatedMarketplaceAdminDisputesRoute:
+    AuthenticatedMarketplaceAdminDisputesRoute,
   AuthenticatedMarketplaceAdminListingsRoute:
     AuthenticatedMarketplaceAdminListingsRoute,
   AuthenticatedMarketplaceAdminOrdersRoute:

@@ -28,6 +28,7 @@ export const LISTING_STATUS = {
   ACTIVE: 'active',
   PAUSED: 'paused',
   BANNED: 'banned',
+  DISPUTED: 'disputed',
 } as const
 
 export type ListingStatus = (typeof LISTING_STATUS)[keyof typeof LISTING_STATUS]
@@ -45,6 +46,7 @@ export const LISTING_STATUS_CONFIG: Record<
   [LISTING_STATUS.ACTIVE]: { label: 'Active', variant: 'success' },
   [LISTING_STATUS.PAUSED]: { label: 'Paused', variant: 'warning' },
   [LISTING_STATUS.BANNED]: { label: 'Banned', variant: 'danger' },
+  [LISTING_STATUS.DISPUTED]: { label: 'Disputed', variant: 'danger' },
 }
 
 export const LISTING_STATUS_OPTIONS = [

@@ -20,11 +20,13 @@ import React, { useCallback, useState } from 'react'
 
 import useDialogState from '@/hooks/use-dialog'
 
-import type { MarketplaceOrder, SellerListing } from '../../types'
+import type { MarketplaceDispute, MarketplaceOrder, SellerListing } from '../../types'
 
 export type AdminMarketplaceDialogType =
   | 'ban-listing'
+  | 'approve-listing'
   | 'refund-order'
+  | 'resolve-dispute'
 
 type AdminMarketplaceContextType = {
   open: AdminMarketplaceDialogType | null
@@ -33,6 +35,8 @@ type AdminMarketplaceContextType = {
   setCurrentListing: React.Dispatch<React.SetStateAction<SellerListing | null>>
   currentOrder: MarketplaceOrder | null
   setCurrentOrder: React.Dispatch<React.SetStateAction<MarketplaceOrder | null>>
+  currentDispute: MarketplaceDispute | null
+  setCurrentDispute: React.Dispatch<React.SetStateAction<MarketplaceDispute | null>>
   refreshTrigger: number
   triggerRefresh: () => void
 }
@@ -46,6 +50,7 @@ export function AdminMarketplaceProvider(props: { children: React.ReactNode }) {
     null
   )
   const [currentOrder, setCurrentOrder] = useState<MarketplaceOrder | null>(null)
+  const [currentDispute, setCurrentDispute] = useState<MarketplaceDispute | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
 
   const triggerRefresh = useCallback(
@@ -62,6 +67,8 @@ export function AdminMarketplaceProvider(props: { children: React.ReactNode }) {
         setCurrentListing,
         currentOrder,
         setCurrentOrder,
+        currentDispute,
+        setCurrentDispute,
         refreshTrigger,
         triggerRefresh,
       }}

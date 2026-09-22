@@ -17,15 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Button } from '@/components/ui/button'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { banAdminListing, refundAdminOrder } from '../../api'
+import { approveAdminListing, banAdminListing, refundAdminOrder, resolveAdminDispute } from '../../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../../constants'
 import { marketplaceQueryKeys } from '../../query-keys'
 import { useAdminMarketplace } from './admin-marketplace-provider'
@@ -44,9 +47,12 @@ export function AdminMarketplaceDialogs() {
     setOpen,
     currentListing,
     currentOrder,
+    currentDispute,
     triggerRefresh,
   } = useAdminMarketplace()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [refundRate, setRefundRate] = useState('1')
+  const [resolution, setResolution] = useState('')
 
   const invalidateListings = async () => {
     await queryClient.invalidateQueries({
@@ -58,6 +64,26 @@ export function AdminMarketplaceDialogs() {
     await queryClient.invalidateQueries({
       queryKey: marketplaceQueryKeys.adminOrders(),
     })
+  }
+
+  const handleApprove = async () => {
+    if (!currentListing) return
+    setIsSubmitting(true)
+    try {
+      const res = await approveAdminListing(currentListing.id)
+      if (res.success) {
+        toast.success(t('Listing approved'))
+        setOpen(null)
+        triggerRefresh()
+        await invalidateListings()
+      } else {
+        handleServerError(res, t('Failed to approve listing'))
+      }
+    } catch (error) {
+      handleServerError(error, t('Failed to approve listing'))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleBan = async () => {
@@ -76,6 +102,34 @@ export function AdminMarketplaceDialogs() {
       }
     } catch (error) {
       handleServerError(error, t(ERROR_MESSAGES.LISTING_BAN_FAILED))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleResolve = async (reject: boolean) => {
+    if (!currentDispute) return
+    setIsSubmitting(true)
+    try {
+      const res = await resolveAdminDispute(currentDispute.id, {
+        reject,
+        refund_rate: reject ? 0 : Math.min(1, Math.max(0, Number(refundRate) || 0)),
+        resolution: resolution.trim(),
+      })
+      if (res.success) {
+        toast.success(t('Complaint resolved'))
+        setOpen(null)
+        setResolution('')
+        setRefundRate('1')
+        triggerRefresh()
+        await queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.adminDisputes() })
+        await invalidateOrders()
+        await invalidateListings()
+      } else {
+        handleServerError(res, t('Failed to resolve complaint'))
+      }
+    } catch (error) {
+      handleServerError(error, t('Failed to resolve complaint'))
     } finally {
       setIsSubmitting(false)
     }
@@ -116,6 +170,20 @@ export function AdminMarketplaceDialogs() {
   return (
     <>
       <ConfirmDialog
+        open={open === 'approve-listing'}
+        onOpenChange={(next) => !next && setOpen(null)}
+        title={t('Approve this listing?')}
+        desc={t('The reviewed listing will be activated for buyers.')}
+        confirmText={t('Approve')}
+        isLoading={isSubmitting}
+        handleConfirm={() => void handleApprove()}
+      >
+        {currentListing && (
+          <p className='text-muted-foreground text-sm'>{currentListing.title}</p>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
         open={open === 'ban-listing'}
         onOpenChange={(next) => !next && setOpen(null)}
         title={t('Ban this listing?')}
@@ -130,6 +198,31 @@ export function AdminMarketplaceDialogs() {
         {currentListing && (
           <p className='text-muted-foreground text-sm'>{currentListing.title}</p>
         )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={open === 'resolve-dispute'}
+        onOpenChange={(next) => !next && setOpen(null)}
+        title={t('Resolve complaint')}
+        desc={t('Choose a refund rate and record the resolution.')}
+        confirmText={t('Resolve')}
+        isLoading={isSubmitting}
+        disabled={resolution.trim() === ''}
+        handleConfirm={() => void handleResolve(false)}
+      >
+        <div className='space-y-3'>
+          <div className='space-y-1'>
+            <Label htmlFor='marketplace-refund-rate'>{t('Refund rate')}</Label>
+            <Input id='marketplace-refund-rate' type='number' min={0} max={1} step={0.01} value={refundRate} onChange={(event) => setRefundRate(event.target.value)} />
+          </div>
+          <div className='space-y-1'>
+            <Label htmlFor='marketplace-resolution'>{t('Resolution')}</Label>
+            <Input id='marketplace-resolution' value={resolution} onChange={(event) => setResolution(event.target.value)} />
+          </div>
+          <Button variant='outline' disabled={isSubmitting || resolution.trim() === ''} onClick={() => void handleResolve(true)}>
+            {t('Reject complaint')}
+          </Button>
+        </div>
       </ConfirmDialog>
 
       <ConfirmDialog

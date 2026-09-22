@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatQuota } from '@/lib/format'
+import { formatCompactNumber, formatNumber, formatQuota } from '@/lib/format'
 
 import { formatDurationSeconds } from '../lib'
 import type { PublicListing } from '../types'
@@ -65,6 +65,16 @@ export function ListingCard(props: { listing: PublicListing }) {
           </p>
         )}
         <div className='flex flex-wrap gap-1'>
+          <Badge
+            variant={props.listing.upstream_mode === 'custom' ? 'destructive' : 'secondary'}
+          >
+            {props.listing.upstream_mode === 'custom'
+              ? t('Custom upstream')
+              : t('Official upstream')}
+          </Badge>
+          {props.listing.risk_label === 'custom_upstream_risk' && (
+            <Badge variant='destructive'>{t('Risk warning')}</Badge>
+          )}
           {props.listing.models.slice(0, 3).map((item) => (
             <Badge key={item.model} variant='secondary' className='font-mono'>
               {item.model}
@@ -95,6 +105,18 @@ export function ListingCard(props: { listing: PublicListing }) {
               </div>
             </>
           )}
+          <div className='flex items-center justify-between gap-3'>
+            <dt className='text-muted-foreground'>{t('Completed orders')}</dt>
+            <dd className='tabular-nums'>
+              {formatCompactNumber(props.listing.stats.completed_orders)}
+            </dd>
+          </div>
+          <div className='flex items-center justify-between gap-3'>
+            <dt className='text-muted-foreground'>{t('Refund rate')}</dt>
+            <dd className='tabular-nums'>
+              {formatNumber(props.listing.stats.refund_rate * 100)}%
+            </dd>
+          </div>
         </dl>
         <div className='mt-auto'>
           <Button

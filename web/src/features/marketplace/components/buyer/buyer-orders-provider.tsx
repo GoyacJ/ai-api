@@ -22,7 +22,7 @@ import useDialogState from '@/hooks/use-dialog'
 
 import type { MarketplaceOrder } from '../../types'
 
-export type MarketplaceOrdersDialogType = 'refund'
+export type MarketplaceOrdersDialogType = 'refund' | 'dispute'
 
 type MarketplaceOrdersContextType = {
   open: MarketplaceOrdersDialogType | null

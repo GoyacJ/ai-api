@@ -442,6 +442,125 @@ assert_eq "total quota equals remain plus used" "0" \
   "$(sqlite3 "${SQLITE_DB}" "SELECT total_quota - remain_quota - used_quota FROM marketplace_orders WHERE id=${ORDER_ID};")"
 
 echo
+echo "==> 10b. phase 2: custom publish review, consent, dispute and adjudication"
+# A custom channel cannot be created through the API in this offline harness
+# (it requires a publicly resolvable https:443 upstream), so the channel row is
+# seeded directly — exactly like section 1 points the official channel at the
+# local stub. Every phase-2 behaviour below then goes through the HTTP API.
+sqlite3 "${SQLITE_DB}" "INSERT INTO options (\"key\",value) VALUES ('marketplace_setting.custom_enabled','true') ON CONFLICT(\"key\") DO UPDATE SET value=excluded.value;"
+sqlite3 "${SQLITE_DB}" "INSERT INTO options (\"key\",value) VALUES ('marketplace_setting.custom_require_review','true') ON CONFLICT(\"key\") DO UPDATE SET value=excluded.value;"
+stop_gateway
+start_gateway "${WORK_DIR}/custom.log" || exit 1
+
+CUSTOM_CHANNEL=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
+  '{"type":1,"key":"sk-custom-e2e","models":"gpt-4o","name":"custom upstream","upstream_mode":"custom","base_url":"https://93.184.216.34"}')
+assert_eq "custom channel creation is accepted" "True" "$(echo "${CUSTOM_CHANNEL}" | json "" success)"
+CUSTOM_CHANNEL_ID=$(echo "${CUSTOM_CHANNEL}" | json "" data.id)
+assert_eq "custom channel records trust level 2" "2" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT trust_level FROM channels WHERE id=${CUSTOM_CHANNEL_ID};")"
+assert_eq "custom channel stores its base_url" "https://93.184.216.34" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT base_url FROM channels WHERE id=${CUSTOM_CHANNEL_ID};")"
+
+CUSTOM_LISTING=$(api POST /api/user/marketplace/listings "${SELLER_TOKEN}" \
+  "{\"title\":\"Custom E2E\",\"description\":\"d\",\"channel_id\":${CUSTOM_CHANNEL_ID},
+    \"models\":[{\"model\":\"gpt-4o\",\"input_price\":2.0,\"output_price\":8.0}],
+    \"packages\":[{\"id\":\"c1\",\"quota\":1000000,\"duration_seconds\":86400,\"price\":400000}]}")
+assert_eq "custom listing creation succeeds" "True" "$(echo "${CUSTOM_LISTING}" | json "" success)"
+CUSTOM_LISTING_ID=$(echo "${CUSTOM_LISTING}" | json "" data.id)
+assert_eq "custom listing is derived as custom mode" "custom" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT upstream_mode FROM marketplace_listings WHERE id=${CUSTOM_LISTING_ID};")"
+
+CUSTOM_PUBLISH=$(api POST "/api/user/marketplace/listings/${CUSTOM_LISTING_ID}/publish" "${SELLER_TOKEN}")
+assert_eq "custom publish enters the review queue" "True" "$(echo "${CUSTOM_PUBLISH}" | json "" success)"
+assert_eq "custom listing waits in pending_review" "pending_review" \
+  "$(echo "${CUSTOM_PUBLISH}" | json "" data.status)"
+assert_eq "a pending_review listing is not active" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM marketplace_listings WHERE id=${CUSTOM_LISTING_ID} AND status='active';")"
+
+APPROVE=$(api POST "/api/marketplace/admin/listings/${CUSTOM_LISTING_ID}/approve" "${ADMIN_TOKEN}")
+assert_eq "admin approval succeeds" "True" "$(echo "${APPROVE}" | json "" success)"
+assert_eq "approved listing becomes active" "active" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_listings WHERE id=${CUSTOM_LISTING_ID};")"
+assert_eq "approved listing gets a routing ability" "1" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM abilities WHERE \"group\"='mkt_${CUSTOM_LISTING_ID}' AND channel_id=${CUSTOM_CHANNEL_ID} AND enabled=1;")"
+
+# C4: buying a custom listing requires explicit consent.
+CONSENT_BUYER_BEFORE=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")
+NO_CONSENT=$(api POST /api/user/marketplace/orders "${BUYER_TOKEN}" \
+  "{\"listing_id\":${CUSTOM_LISTING_ID},\"package_id\":\"c1\"}")
+assert_eq "custom purchase without consent is refused" "False" "$(echo "${NO_CONSENT}" | json "" success)"
+assert_eq "a refused consent purchase reserves no wallet quota" "${CONSENT_BUYER_BEFORE}" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")"
+
+CONSENT_TIME=$(date +%s)
+CONSENT_ORDER=$(api POST /api/user/marketplace/orders "${BUYER_TOKEN}" \
+  "{\"listing_id\":${CUSTOM_LISTING_ID},\"package_id\":\"c1\",\"consent\":true,\"consent_time\":${CONSENT_TIME}}")
+assert_eq "custom purchase with consent succeeds" "True" "$(echo "${CONSENT_ORDER}" | json "" success)"
+CONSENT_ORDER_ID=$(echo "${CONSENT_ORDER}" | json "" data.id)
+assert_eq "the consent timestamp is recorded on the order" "1" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID} AND consent_time>0;")"
+
+# C3: a complaint stops the listing and reaches the administrator queue.
+DISPUTE=$(api POST "/api/user/marketplace/orders/${CONSENT_ORDER_ID}/dispute" "${BUYER_TOKEN}" \
+  '{"reason":"upstream returned degraded answers"}')
+assert_eq "buyer complaint is accepted" "True" "$(echo "${DISPUTE}" | json "" success)"
+DISPUTE_ID=$(echo "${DISPUTE}" | json "" data.id)
+assert_eq "the complained listing becomes disputed" "disputed" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_listings WHERE id=${CUSTOM_LISTING_ID};")"
+assert_eq "a disputed listing stops routing" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM abilities WHERE \"group\"='mkt_${CUSTOM_LISTING_ID}' AND channel_id=${CUSTOM_CHANNEL_ID} AND enabled=1;")"
+assert_eq "a second complaint on the same order is refused" "False" \
+  "$(api POST "/api/user/marketplace/orders/${CONSENT_ORDER_ID}/dispute" "${BUYER_TOKEN}" '{"reason":"again"}' | json "" success)"
+
+DISPUTE_QUEUE=$(api GET "/api/marketplace/admin/disputes?status=open" "${ADMIN_TOKEN}")
+assert_eq "the complaint is visible in the admin queue" "True" "$(echo "${DISPUTE_QUEUE}" | json "" success)"
+assert_eq "the queue returns the open complaint" "1" "$(echo "${DISPUTE_QUEUE}" | json "" data.total)"
+
+DISPUTE_BUYER_BEFORE=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")
+DISPUTE_PAID=$(sqlite3 "${SQLITE_DB}" "SELECT paid_quota FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID};")
+DISPUTE_REMAIN=$(sqlite3 "${SQLITE_DB}" "SELECT remain_quota FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID};")
+DISPUTE_TOTAL=$(sqlite3 "${SQLITE_DB}" "SELECT total_quota FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID};")
+BASE_REFUND=$(( DISPUTE_PAID * DISPUTE_REMAIN / DISPUTE_TOTAL ))
+EXPECTED_DISPUTE_REFUND=$(( BASE_REFUND / 2 ))
+RESOLVE=$(api POST "/api/marketplace/admin/disputes/${DISPUTE_ID}/resolve" "${ADMIN_TOKEN}" \
+  '{"refund_rate":0.5,"reject":false,"resolution":"partial refund"}')
+assert_eq "admin adjudication succeeds" "True" "$(echo "${RESOLVE}" | json "" success)"
+assert_eq "the refund follows floor(base x rate)" "${EXPECTED_DISPUTE_REFUND}" \
+  "$(echo "${RESOLVE}" | json "" data.refund_quota)"
+assert_eq "the buyer wallet received the adjudicated refund" "$((DISPUTE_BUYER_BEFORE + EXPECTED_DISPUTE_REFUND))" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")"
+assert_eq "the order is closed as refunded" "refunded" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID};")"
+assert_eq "no seller income is stranded in the closed order" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT seller_pending FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID};")"
+assert_eq "the adjudicated listing returns to service" "active" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_listings WHERE id=${CUSTOM_LISTING_ID};")"
+
+DISPUTE_CONSERVATION=$(sqlite3 "${SQLITE_DB}" "
+SELECT (SELECT paid_quota FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID})
+     - (SELECT seller_pending FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID})
+     - (SELECT seller_released FROM marketplace_orders WHERE id=${CONSENT_ORDER_ID})
+     - COALESCE((SELECT SUM(-amount) FROM marketplace_ledger WHERE order_id=${CONSENT_ORDER_ID} AND type='fee'),0)
+     - COALESCE((SELECT SUM(-amount) FROM marketplace_ledger WHERE order_id=${CONSENT_ORDER_ID} AND type IN ('refund','withdraw')),0);")
+assert_eq "adjudicated order value is conserved" "0" "${DISPUTE_CONSERVATION}"
+
+# The materialized seller balance must equal the ledger-derived balance.
+LEDGER_CONSISTENCY=$(sqlite3 "${SQLITE_DB}" "
+WITH derived AS (
+  SELECT
+    COALESCE(SUM(CASE WHEN type IN ('pending','fee','refund') THEN amount
+                      WHEN type='release' THEN amount ELSE 0 END),0) AS pending,
+    COALESCE(SUM(CASE WHEN type='release' AND hold_until=0 THEN -amount
+                      WHEN type='withdraw' THEN amount ELSE 0 END),0) AS available,
+    COALESCE(SUM(CASE WHEN type='release' AND hold_until>0 THEN -amount ELSE 0 END),0) AS held
+  FROM marketplace_ledger WHERE user_id=${SELLER_ID}
+)
+SELECT (SELECT pending FROM derived) - (SELECT pending FROM marketplace_seller_balances WHERE user_id=${SELLER_ID})
+     + (SELECT available FROM derived) - (SELECT available FROM marketplace_seller_balances WHERE user_id=${SELLER_ID})
+     + (SELECT held FROM derived) - (SELECT held FROM marketplace_seller_balances WHERE user_id=${SELLER_ID});")
+assert_eq "seller balance equals the ledger-derived balance" "0" "${LEDGER_CONSISTENCY}"
+
+echo
 echo "==> 11. migration idempotency on the live database"
 stop_gateway
 start_gateway "${WORK_DIR}/restart.log" || exit 1
@@ -450,7 +569,7 @@ if grep -qiE 'alter table' "${WORK_DIR}/restart.log"; then
 else
   ok "restart issued no ALTER TABLE (migration is idempotent)"
 fi
-assert_eq "marketplace tables survived the restart" "4" \
+assert_eq "marketplace tables survived the restart" "5" \
   "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'marketplace%';")"
 assert_eq "order row survived the restart" "1" \
   "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM marketplace_orders WHERE id=${ORDER_ID};")"

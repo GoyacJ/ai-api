@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
+  AdminDisputesPage,
   AdminListingsPage,
   AdminOrdersPage,
 } from './components/admin/admin-pages'
@@ -52,4 +53,10 @@ export function MarketplaceAdminListingsRoute() {
 
 export function MarketplaceAdminOrdersRoute() {
   return <AdminOrdersPage />
+}
+
+export { AdminDisputesPage }
+
+export function MarketplaceAdminDisputesRoute() {
+  return <AdminDisputesPage />
 }

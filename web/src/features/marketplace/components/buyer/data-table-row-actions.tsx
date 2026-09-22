@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
-import { ExternalLink, Undo2 } from 'lucide-react'
+import { ExternalLink, MessageSquareWarning, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
@@ -74,6 +74,26 @@ export function DataTableRowActions(props: { row: Row<MarketplaceOrder> }) {
         <TooltipContent>{t('Refund')}</TooltipContent>
       </Tooltip>
 
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              disabled={!canRefund}
+              onClick={() => {
+                setCurrentRow(order)
+                setOpen('dispute')
+              }}
+              aria-label={t('Submit complaint')}
+            />
+          }
+        >
+          <MessageSquareWarning />
+        </TooltipTrigger>
+        <TooltipContent>{t('Submit complaint')}</TooltipContent>
+      </Tooltip>
+
       <DataTableRowActionMenu ariaLabel={t('Open menu')} contentClassName='w-[200px]'>
         <DropdownMenuItem
           render={
@@ -99,6 +119,18 @@ export function DataTableRowActions(props: { row: Row<MarketplaceOrder> }) {
           {t('Request refund')}
           <DropdownMenuShortcut>
             <Undo2 size={16} />
+          </DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!canRefund}
+          onClick={() => {
+            setCurrentRow(order)
+            setOpen('dispute')
+          }}
+        >
+          {t('Submit complaint')}
+          <DropdownMenuShortcut>
+            <MessageSquareWarning size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
       </DataTableRowActionMenu>

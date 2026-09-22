@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { BuyerOrderDisputeDialog } from './buyer-order-dispute-dialog'
 import { BuyerOrderRefundDialog } from './buyer-order-refund-dialog'
 import { MarketplaceOrdersProvider } from './buyer-orders-provider'
 import { BuyerOrdersTable, type BuyerOrdersSearch } from './buyer-orders-table'
@@ -45,6 +46,7 @@ export function BuyerOrdersBody(props: BuyerOrdersBodyProps) {
         onSearchChange={props.onSearchChange}
       />
       <BuyerOrderRefundDialog />
+      <BuyerOrderDisputeDialog />
     </MarketplaceOrdersProvider>
   )
 }

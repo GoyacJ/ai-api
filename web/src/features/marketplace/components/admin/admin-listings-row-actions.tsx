@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
-import { ExternalLink, ShieldBan } from 'lucide-react'
+import { Check, ExternalLink, ShieldBan } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -40,6 +40,26 @@ export function AdminListingsRowActions(props: { row: Row<SellerListing> }) {
 
   return (
     <div className='-ml-1.5 flex items-center gap-1'>
+      {listing.status === LISTING_STATUS.PENDING_REVIEW && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                onClick={() => {
+                  setCurrentListing(listing)
+                  setOpen('approve-listing')
+                }}
+                aria-label={t('Approve')}
+              />
+            }
+          >
+            <Check />
+          </TooltipTrigger>
+          <TooltipContent>{t('Approve')}</TooltipContent>
+        </Tooltip>
+      )}
       <Tooltip>
         <TooltipTrigger
           render={
