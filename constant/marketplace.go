@@ -13,6 +13,11 @@ const (
 	MarketplaceListingStatusActive        = "active"
 	MarketplaceListingStatusPaused        = "paused"
 	MarketplaceListingStatusBanned        = "banned"
+	// MarketplaceListingStatusDisputed 是二期投诉期间的挂单状态：路由效果等同
+	// paused（渠道 abilities 不可用，存量订单的请求被拒）。它同样进入「暂停超时
+	// 自动退款」链路，作为管理员未及时裁定时买家的兜底；管理员裁定后挂单恢复
+	// active（C3）。
+	MarketplaceListingStatusDisputed = "disputed"
 
 	MarketplaceOrderStatusActive    = "active"
 	MarketplaceOrderStatusExhausted = "exhausted"
@@ -35,6 +40,16 @@ const (
 	MarketplaceLedgerTypeFee      = "fee"
 	MarketplaceLedgerTypeWithdraw = "withdraw"
 )
+
+// 投诉状态（C3）。
+const (
+	MarketplaceDisputeStatusOpen     = "open"
+	MarketplaceDisputeStatusResolved = "resolved"
+	MarketplaceDisputeStatusRejected = "rejected"
+)
+
+// MarketplaceProbeFailureLimit 是探针连续失败多少次后自动下架 custom 挂单（C3）。
+const MarketplaceProbeFailureLimit = 3
 
 // 渠道信任级别。
 const (

@@ -60,7 +60,7 @@ func setupMarketplaceSettleTest(t *testing.T, total int64, paid int64, feeRate f
 	require.NoError(t, db.AutoMigrate(
 		&model.User{}, &model.Token{}, &model.Channel{}, &model.Ability{},
 		&model.MarketplaceListing{}, &model.MarketplaceOrder{},
-		&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{},
+		&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{}, &model.MarketplaceDispute{},
 		&model.Option{},
 	))
 
@@ -105,7 +105,9 @@ func assertMarketplaceOrderConservation(t *testing.T, orderId int) {
 		switch row.Type {
 		case constant.MarketplaceLedgerTypeFee:
 			feeSum += -row.Amount
-		case constant.MarketplaceLedgerTypeRefund:
+		case constant.MarketplaceLedgerTypeRefund, constant.MarketplaceLedgerTypeWithdraw:
+			// Withdraw rows with a non-zero order_id are seller-side clawbacks
+			// created by the refund path; actual wallet withdrawals use order_id=0.
 			refundSum += -row.Amount
 		}
 	}
@@ -438,14 +440,14 @@ func TestMarketplaceSettlementDatabaseMatrix(t *testing.T) {
 				model.DB = previousDB
 				common.SetMainDatabaseType(previousMain)
 				model.ConfigureCommonColumns()
-				for _, table := range []any{&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{}, &model.MarketplaceOrder{}, &model.Token{}, &model.User{}} {
+				for _, table := range []any{&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{}, &model.MarketplaceOrder{}, &model.MarketplaceListing{}, &model.Token{}, &model.User{}} {
 					_ = db.Migrator().DropTable(table)
 				}
 				require.NoError(t, sqlDB.Close())
 			})
 
 			require.NoError(t, db.AutoMigrate(
-				&model.User{}, &model.Token{}, &model.MarketplaceOrder{},
+				&model.User{}, &model.Token{}, &model.MarketplaceListing{}, &model.MarketplaceOrder{},
 				&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{},
 			))
 			seller := &model.User{

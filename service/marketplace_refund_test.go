@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -21,6 +22,27 @@ import (
 func setupMarketplaceRefundTest(t *testing.T, total int64, paid int64, feeRate float64, buyerQuota int) (orderId int, sellerId int, buyerId int, tokenId int) {
 	t.Helper()
 	orderId, sellerId = setupMarketplaceSettleTest(t, total, paid, feeRate)
+	// The dispute/restore paths transition the listing together with its channel
+	// and abilities, so the fixture seeds a real channel row rather than only a
+	// channel id on the listing.
+	channel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: fmt.Sprintf("sk-mkt%d", orderId),
+		Name: fmt.Sprintf("mkt-channel-%d", orderId), Models: "gpt-4o",
+		Status: common.ChannelStatusEnabled, OwnerUserId: sellerId,
+		TrustLevel: constant.ChannelTrustLevelOfficial,
+		Group:      constant.MarketplaceGroup(orderId),
+	}
+	require.NoError(t, model.DB.Create(channel).Error)
+	listing := &model.MarketplaceListing{
+		SellerId: sellerId, ChannelId: channel.Id, Title: "test listing",
+		UpstreamMode: constant.MarketplaceUpstreamModeOfficial,
+		Status:       constant.MarketplaceListingStatusActive,
+	}
+	// setupMarketplaceSettleTest intentionally keeps its fixture minimal; create
+	// the listing required by hold/dispute paths here and point the order at it.
+	require.NoError(t, model.DB.Create(listing).Error)
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", orderId).
+		Update("listing_id", listing.Id).Error)
 
 	buyer := &model.User{
 		Username: fmt.Sprintf("mktbuyer%d", orderId), Password: "x",
@@ -431,6 +453,202 @@ func TestMarketplaceSettingsUpdateValidatesInput(t *testing.T) {
 // admin settings endpoint is the only way to switch the marketplace on, so it
 // must stay reachable while the marketplace is off. Other admin endpoints stay
 // gated (covered by the router test).
+func TestMarketplaceCustomHoldBlocksWithdrawalUntilRelease(t *testing.T) {
+	orderId, sellerId, _, _ := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	var listing model.MarketplaceListing
+	require.NoError(t, model.DB.First(&listing, order.ListingId).Error)
+
+	settings := marketplace_setting.GetMarketplaceSetting()
+	previousHold := settings.CustomHoldSeconds
+	settings.CustomHoldSeconds = 1
+	t.Cleanup(func() { settings.CustomHoldSeconds = previousHold })
+	require.NoError(t, model.DB.Model(&model.MarketplaceListing{}).Where("id = ?", listing.Id).
+		Update("upstream_mode", constant.MarketplaceUpstreamModeCustom).Error)
+
+	consumed, err := model.TryConsumeMarketplaceOrderQuota(orderId, 600)
+	require.NoError(t, err)
+	require.True(t, consumed)
+	require.NoError(t, SettleMarketplaceSeller(orderId, 600))
+
+	balance, err := model.GetMarketplaceSellerBalance(sellerId)
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), balance.Available)
+	assert.Equal(t, int64(540), balance.Held)
+	assert.Error(t, WithdrawMarketplaceBalance(sellerId, 1))
+
+	assert.Positive(t, unfreezeDueMarketplaceHolds(common.GetTimestamp()+2))
+	balance, err = model.GetMarketplaceSellerBalance(sellerId)
+	require.NoError(t, err)
+	assert.Equal(t, int64(540), balance.Available)
+	assert.Zero(t, balance.Held)
+	require.NoError(t, WithdrawMarketplaceBalance(sellerId, 540))
+}
+
+// assertMarketplaceSellerLedgerConsistency checks §5.5/§7.5: the seller balance
+// table is exactly the ledger's materialized view. Any code path that writes a
+// balance without a matching ledger row (or vice versa) fails here.
+func assertMarketplaceSellerLedgerConsistency(t *testing.T, sellerId int) {
+	t.Helper()
+	stored, err := model.GetMarketplaceSellerBalance(sellerId)
+	require.NoError(t, err)
+	derived, err := model.RebuildMarketplaceSellerBalance(sellerId)
+	require.NoError(t, err)
+	assert.Equal(t, derived.Pending, stored.Pending, "pending must equal the ledger sum")
+	assert.Equal(t, derived.Available, stored.Available, "available must equal the ledger sum")
+	assert.Equal(t, derived.Held, stored.Held, "held must equal the frozen ledger sum")
+}
+
+// TestMarketplaceCustomHoldKeepsLedgerAndBalanceConsistent walks a custom order
+// through settle → freeze → unfreeze → withdraw and asserts the materialized
+// balance equals the ledger-derived balance at every step.
+func TestMarketplaceCustomHoldKeepsLedgerAndBalanceConsistent(t *testing.T) {
+	orderId, sellerId, _, _ := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	require.NoError(t, model.DB.Model(&model.MarketplaceListing{}).Where("id = ?", order.ListingId).
+		Update("upstream_mode", constant.MarketplaceUpstreamModeCustom).Error)
+
+	settings := marketplace_setting.GetMarketplaceSetting()
+	previousHold := settings.CustomHoldSeconds
+	settings.CustomHoldSeconds = 3600
+	t.Cleanup(func() { settings.CustomHoldSeconds = previousHold })
+
+	consumed, err := model.TryConsumeMarketplaceOrderQuota(orderId, 600)
+	require.NoError(t, err)
+	require.True(t, consumed)
+	require.NoError(t, SettleMarketplaceSeller(orderId, 600))
+	assertMarketplaceSellerLedgerConsistency(t, sellerId)
+
+	assert.Positive(t, unfreezeDueMarketplaceHolds(common.GetTimestamp()+7200))
+	assertMarketplaceSellerLedgerConsistency(t, sellerId)
+
+	balance, err := model.GetMarketplaceSellerBalance(sellerId)
+	require.NoError(t, err)
+	require.NoError(t, WithdrawMarketplaceBalance(sellerId, balance.Available))
+	assertMarketplaceSellerLedgerConsistency(t, sellerId)
+}
+
+func TestMarketplaceDisputeRefundPreservesConservation(t *testing.T) {
+	orderId, sellerId, buyerId, _ := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	dispute, err := OpenMarketplaceDispute(orderId, buyerId, "custom upstream failed")
+	require.NoError(t, err)
+	require.NotNil(t, dispute)
+	result, err := ResolveMarketplaceDispute(dispute.Id, false, 0.5, "partial refund", 99)
+	require.NoError(t, err)
+	assert.Equal(t, int64(500), result.Outcome.RefundQuota)
+	assert.Equal(t, constant.MarketplaceDisputeStatusResolved, result.Dispute.Status)
+	assertMarketplaceOrderConservation(t, orderId)
+	assertMarketplaceSellerLedgerConsistency(t, sellerId)
+}
+
+// TestMarketplaceDisputeRejectionKeepsOrderServing pins the zero-refund ruling:
+// a rejection must not silently destroy the order's remaining quota or strand
+// the seller's pending income.
+func TestMarketplaceDisputeRejectionKeepsOrderServing(t *testing.T) {
+	orderId, sellerId, buyerId, tokenId := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	dispute, err := OpenMarketplaceDispute(orderId, buyerId, "not what I expected")
+	require.NoError(t, err)
+
+	result, err := ResolveMarketplaceDispute(dispute.Id, true, 0, "no evidence of fault", 99)
+	require.NoError(t, err)
+	assert.Equal(t, constant.MarketplaceDisputeStatusRejected, result.Dispute.Status)
+	assert.Zero(t, result.Outcome.RefundQuota)
+
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	assert.Equal(t, constant.MarketplaceOrderStatusActive, order.Status, "a rejected dispute must not close the order")
+	assert.Equal(t, int64(1000), order.RemainQuota)
+	assert.Equal(t, int64(1000), order.SellerPending, "the seller's pending income must stay intact")
+
+	token, err := model.GetTokenById(tokenId)
+	require.NoError(t, err)
+	assert.Equal(t, common.TokenStatusEnabled, token.Status, "a rejected dispute must keep the token usable")
+
+	var buyer model.User
+	require.NoError(t, model.DB.First(&buyer, buyerId).Error)
+	assert.Zero(t, buyer.Quota, "a rejection refunds nothing")
+
+	assertMarketplaceOrderConservation(t, orderId)
+	assertMarketplaceSellerLedgerConsistency(t, sellerId)
+}
+
+// TestMarketplaceDisputePartialRefundReleasesRemainder pins that a partial
+// ruling closes the order only after the non-refunded pending is released to the
+// seller, so no income is stranded in a terminal order.
+func TestMarketplaceDisputePartialRefundReleasesRemainder(t *testing.T) {
+	orderId, sellerId, buyerId, _ := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	dispute, err := OpenMarketplaceDispute(orderId, buyerId, "degraded upstream")
+	require.NoError(t, err)
+
+	result, err := ResolveMarketplaceDispute(dispute.Id, false, 0.5, "half refund", 99)
+	require.NoError(t, err)
+	assert.Equal(t, int64(500), result.Outcome.RefundQuota)
+
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	assert.Equal(t, constant.MarketplaceOrderStatusRefunded, order.Status)
+	assert.Zero(t, order.SellerPending, "the remainder must be released, not stranded")
+
+	// The buyer keeps the half that was not refunded, the seller keeps the
+	// released remainder, and the platform takes its fee on it.
+	var buyer model.User
+	require.NoError(t, model.DB.First(&buyer, buyerId).Error)
+	assert.Equal(t, 500, buyer.Quota)
+
+	balance, err := model.GetMarketplaceSellerBalance(sellerId)
+	require.NoError(t, err)
+	assert.Positive(t, balance.Available, "the non-refunded remainder reaches the seller")
+
+	assertMarketplaceOrderConservation(t, orderId)
+	assertMarketplaceSellerLedgerConsistency(t, sellerId)
+}
+
+func TestMarketplaceProbeFailurePausesListing(t *testing.T) {
+	orderId, sellerId, _, _ := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	var listing model.MarketplaceListing
+	require.NoError(t, model.DB.Where("id = ?", order.ListingId).First(&listing).Error)
+
+	channel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: "sk-probe", Name: "probe", Models: "gpt-4o",
+		Status: common.ChannelStatusEnabled, OwnerUserId: sellerId,
+		TrustLevel: constant.ChannelTrustLevelCustom, Group: constant.MarketplaceGroup(listing.Id),
+	}
+	require.NoError(t, model.DB.Create(channel).Error)
+	require.NoError(t, model.DB.Model(&model.MarketplaceListing{}).Where("id = ?", listing.Id).
+		Updates(map[string]any{
+			"channel_id":    channel.Id,
+			"upstream_mode": constant.MarketplaceUpstreamModeCustom,
+			"status":        constant.MarketplaceListingStatusActive,
+			"models":        `[{"model":"gpt-4o","input_price":1,"output_price":1}]`,
+		}).Error)
+
+	settings := marketplace_setting.GetMarketplaceSetting()
+	previousEnabled, previousInterval := settings.CustomEnabled, settings.CustomProbeIntervalSeconds
+	settings.CustomEnabled = true
+	settings.CustomProbeIntervalSeconds = 1
+	t.Cleanup(func() {
+		settings.CustomEnabled = previousEnabled
+		settings.CustomProbeIntervalSeconds = previousInterval
+		MarketplaceProbeFunc = nil
+	})
+	MarketplaceProbeFunc = func(context.Context, *model.Channel, string) (bool, string) {
+		return false, "probe failed"
+	}
+	base := common.GetTimestamp()
+	assert.Equal(t, 1, probeDueMarketplaceListings(base))
+	assert.Equal(t, 1, probeDueMarketplaceListings(base+1))
+	assert.Equal(t, 1, probeDueMarketplaceListings(base+2))
+
+	var reloaded model.MarketplaceListing
+	require.NoError(t, model.DB.First(&reloaded, listing.Id).Error)
+	assert.Equal(t, constant.MarketplaceListingStatusPaused, reloaded.Status)
+	assert.Equal(t, 3, model.ParseListingStats(reloaded.Stats).ProbeConsecutiveFailures)
+}
+
 func TestMarketplaceSettingsSurviveReload(t *testing.T) {
 	// The save path writes through to the options table, so this fixture needs one.
 	setupMarketplaceSettleTest(t, 1000, 1000, 0.1)

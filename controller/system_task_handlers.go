@@ -22,6 +22,7 @@ func RegisterScheduledSystemTasks() {
 	service.RegisterSystemTaskHandler(modelUpdateHandler{})
 	service.RegisterSystemTaskHandler(midjourneyPollHandler{})
 	service.RegisterSystemTaskHandler(asyncTaskPollHandler{})
+	service.RegisterSystemTaskHandler(marketplaceMaintenanceHandler{})
 }
 
 // channelTestHandler runs the scheduled "test all channels" job. Enablement and
@@ -130,6 +131,17 @@ func (midjourneyPollHandler) NewPayload() any { return nil }
 func (midjourneyPollHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
 	summary := runMidjourneyTaskUpdateOnce(ctx, service.NewSystemTaskProgressReporter(task, runnerID))
 	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, summary, nil)
+}
+
+type marketplaceMaintenanceHandler struct{}
+
+func (marketplaceMaintenanceHandler) Type() string            { return model.SystemTaskTypeMarketplaceMaintenance }
+func (marketplaceMaintenanceHandler) Enabled() bool           { return common.IsMasterNode }
+func (marketplaceMaintenanceHandler) Interval() time.Duration { return 5 * time.Minute }
+func (marketplaceMaintenanceHandler) NewPayload() any         { return nil }
+func (marketplaceMaintenanceHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
+	service.RunMarketplaceMaintenanceOnceForSystemTask()
+	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, nil, nil)
 }
 
 // asyncTaskPollHandler runs one async-task (Suno/video) polling pass per

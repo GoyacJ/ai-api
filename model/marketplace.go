@@ -85,6 +85,10 @@ func (MarketplaceLedger) TableName() string {
 }
 
 // MarketplaceSellerBalance 是账本的物化视图，供快速读取与提现校验。
+//
+// Held 是已 release 但仍在冻结期内的额度（C3）：custom 挂单的释放先进入 held，
+// 解冻期到达后由 marketplace_release_hold 任务转回 available。它不参与提现，
+// 因此可提现额度就是 available，不需要再减去 held。
 type MarketplaceSellerBalance struct {
 	UserId      int   `json:"user_id" gorm:"primaryKey;autoIncrement:false"`
 	Pending     int64 `json:"pending" gorm:"bigint;default:0"`
@@ -95,6 +99,28 @@ type MarketplaceSellerBalance struct {
 
 func (MarketplaceSellerBalance) TableName() string {
 	return "marketplace_seller_balances"
+}
+
+// MarketplaceDispute 是买家对一张市场订单的投诉（C3）。管理员裁定后写入
+// 退款比例与实退额度，订单本身走正常退款记账。
+type MarketplaceDispute struct {
+	Id           int     `json:"id"`
+	OrderId      int     `json:"order_id" gorm:"index"`
+	ListingId    int     `json:"listing_id" gorm:"index"`
+	BuyerId      int     `json:"buyer_id" gorm:"index"`
+	SellerId     int     `json:"seller_id" gorm:"index"`
+	Reason       string  `json:"reason" gorm:"type:varchar(512)"`
+	Status       string  `json:"status" gorm:"type:varchar(16);index;default:'open'"`
+	RefundRate   float64 `json:"refund_rate" gorm:"type:decimal(10,6);default:0"`
+	Resolution   string  `json:"resolution" gorm:"type:varchar(512)"`
+	RefundQuota  int64   `json:"refund_quota" gorm:"bigint;default:0"`
+	ResolverId   int64   `json:"resolver_id" gorm:"bigint;default:0"`
+	CreatedTime  int64   `json:"created_time" gorm:"bigint"`
+	ResolvedTime int64   `json:"resolved_time" gorm:"bigint;default:0"`
+}
+
+func (MarketplaceDispute) TableName() string {
+	return "marketplace_disputes"
 }
 
 // ---------------------------------------------------------------------------
@@ -114,6 +140,45 @@ type MarketplacePackage struct {
 	Quota           int64  `json:"quota"`
 	DurationSeconds int64  `json:"duration_seconds"`
 	Price           int64  `json:"price"`
+}
+
+// MarketplaceListingStats 是挂单的信誉快照（C3），以 JSON 存在
+// listings.stats 里，由定时任务回写。它只有展示与运维价值，不参与任何计费。
+type MarketplaceListingStats struct {
+	CompletedOrders   int64   `json:"completed_orders"`
+	RefundedOrders    int64   `json:"refunded_orders"`
+	OutstandingOrders int64   `json:"outstanding_orders"`
+	RefundRate        float64 `json:"refund_rate"`
+	ProbeSuccessTotal int64   `json:"probe_success_total"`
+	ProbeFailureTotal int64   `json:"probe_failure_total"`
+	// ProbeConsecutiveFailures 是当前连续失败次数，达到阈值即自动下架。
+	ProbeConsecutiveFailures int     `json:"probe_consecutive_failures"`
+	ProbeSuccessRate         float64 `json:"probe_success_rate"`
+	LastProbeTime            int64   `json:"last_probe_time"`
+	LastProbeModel           string  `json:"last_probe_model"`
+	LastProbeError           string  `json:"last_probe_error"`
+}
+
+// ParseListingStats 解析挂单信誉快照，缺失或损坏时返回零值。
+// 信誉只是展示数据，解析失败不应阻断挂单本身的服务能力。
+func ParseListingStats(raw string) MarketplaceListingStats {
+	var stats MarketplaceListingStats
+	if strings.TrimSpace(raw) == "" {
+		return stats
+	}
+	if err := common.UnmarshalJsonStr(raw, &stats); err != nil {
+		return MarketplaceListingStats{}
+	}
+	return stats
+}
+
+// MarshalListingStats 序列化挂单信誉快照。
+func MarshalListingStats(stats MarketplaceListingStats) (string, error) {
+	data, err := common.Marshal(stats)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
 
 // ParseListingModels 解析挂单的模型价格表。
@@ -318,6 +383,9 @@ func SettleMarketplaceOrderQuota(orderId int, delta int) (applied int, shortfall
 
 // MarketplaceLedgerEntry 是一次账本写入请求。Amount 为带符号的变更量，
 // 含义由 Type 决定（见 AppendMarketplaceLedger 的类型效果表）。
+//
+// HoldUntil 只在 release 流水上使用：> 0 表示这笔释放先进入 held 冻结期，
+// 到期由解冻任务转回 available（C3）。
 type MarketplaceLedgerEntry struct {
 	UserId    int
 	OrderId   int
@@ -331,13 +399,15 @@ type MarketplaceLedgerEntry struct {
 // 类型效果表（Amount 始终是 Type 所指主余额的增量）：
 //
 //	pending   Amount = +paid         pending += Amount
-//	release   Amount = -release      pending += Amount；available -= Amount
+//	release   Amount = -release      pending += Amount；冻结则 held += release，
+//	                                 否则 available += release
 //	fee       Amount = -fee          pending += Amount
 //	refund    Amount = -refund       pending += Amount
 //	withdraw  Amount = -withdraw     available += Amount
 //
 // 因此余额可由账本完整重建：pending 是 (pending, release, fee, refund) 的
-// Amount 之和，available 是 (release, withdraw) 的 -Amount 之和。
+// Amount 之和，available 是 hold_until = 0 的 release 与 withdraw 流水的
+// -Amount 之和，held 是 hold_until > 0 的 release 流水的 -Amount 之和。
 func AppendMarketplaceLedger(tx *gorm.DB, entry MarketplaceLedgerEntry) error {
 	var balance MarketplaceSellerBalance
 	err := lockForUpdate(tx).Where("user_id = ?", entry.UserId).First(&balance).Error
@@ -360,7 +430,11 @@ func AppendMarketplaceLedger(tx *gorm.DB, entry MarketplaceLedgerEntry) error {
 		balance.Pending += entry.Amount
 	case constant.MarketplaceLedgerTypeRelease:
 		balance.Pending += entry.Amount
-		balance.Available -= entry.Amount
+		if entry.HoldUntil > 0 {
+			balance.Held -= entry.Amount
+		} else {
+			balance.Available -= entry.Amount
+		}
 	case constant.MarketplaceLedgerTypeFee:
 		balance.Pending += entry.Amount
 	case constant.MarketplaceLedgerTypeRefund:
@@ -392,6 +466,113 @@ func AppendMarketplaceLedger(tx *gorm.DB, entry MarketplaceLedgerEntry) error {
 			"held":         balance.Held,
 			"updated_time": balance.UpdatedTime,
 		}).Error
+}
+
+// UnfreezeMarketplaceHeld 解冻卖家到期的 release 流水，把额度从 held 转回
+// available，返回实际解冻的额度。
+//
+// dueBefore > 0 时只解冻 hold_until <= dueBefore 的流水。
+//
+// hold_until 是这笔额度的冻结归属：清零即表示它从 held 转到 available。为了让
+// 账本自身保持可审计，解冻时同步刷新被解冻流水的 balance_available 快照——否则
+// 那些行会永远停留在「解冻前」的余额，事后无法据此复盘。
+func UnfreezeMarketplaceHeld(tx *gorm.DB, sellerId int, dueBefore int64) (int64, error) {
+	query := lockForUpdate(tx).Where("user_id = ? AND type = ? AND hold_until > 0",
+		sellerId, constant.MarketplaceLedgerTypeRelease)
+	if dueBefore > 0 {
+		query = query.Where("hold_until <= ?", dueBefore)
+	}
+	var rows []MarketplaceLedger
+	if err := query.Order("id ASC").Find(&rows).Error; err != nil {
+		return 0, err
+	}
+	ids := make([]int, 0, len(rows))
+	var unfrozen int64
+	for _, row := range rows {
+		value := -row.Amount
+		if value <= 0 {
+			continue
+		}
+		ids = append(ids, row.Id)
+		unfrozen += value
+	}
+	if unfrozen <= 0 {
+		return 0, nil
+	}
+	balance, err := LockMarketplaceSellerBalance(tx, sellerId)
+	if err != nil {
+		return 0, err
+	}
+	balance.Held -= unfrozen
+	balance.Available += unfrozen
+	balance.UpdatedTime = common.GetTimestamp()
+	if err := tx.Model(&MarketplaceLedger{}).Where("id IN ?", ids).
+		Updates(map[string]any{
+			"hold_until":        0,
+			"balance_available": balance.Available,
+		}).Error; err != nil {
+		return 0, err
+	}
+	if err := tx.Model(&MarketplaceSellerBalance{}).Where("user_id = ?", sellerId).
+		Updates(map[string]any{
+			"held":         balance.Held,
+			"available":    balance.Available,
+			"updated_time": balance.UpdatedTime,
+		}).Error; err != nil {
+		return 0, err
+	}
+	return unfrozen, nil
+}
+
+// RebuildMarketplaceSellerBalance 从账本重算卖家的 pending / available / held，
+// 不读取余额表的现有值。它是 §5.5「余额表是账本的物化视图」的可执行定义，供
+// 运维对账与不变量测试使用。
+//
+//	pending   = Σ amount over (pending, release, fee, refund)
+//	available = Σ -amount over release(hold_until = 0) 与 withdraw
+//	held      = Σ -amount over release(hold_until > 0)
+func RebuildMarketplaceSellerBalance(userId int) (MarketplaceSellerBalance, error) {
+	var rows []MarketplaceLedger
+	if err := DB.Where("user_id = ?", userId).Find(&rows).Error; err != nil {
+		return MarketplaceSellerBalance{}, err
+	}
+	balance := MarketplaceSellerBalance{UserId: userId}
+	for _, row := range rows {
+		switch row.Type {
+		case constant.MarketplaceLedgerTypePending,
+			constant.MarketplaceLedgerTypeFee,
+			constant.MarketplaceLedgerTypeRefund:
+			balance.Pending += row.Amount
+		case constant.MarketplaceLedgerTypeRelease:
+			balance.Pending += row.Amount
+			if row.HoldUntil > 0 {
+				balance.Held -= row.Amount
+			} else {
+				balance.Available -= row.Amount
+			}
+		case constant.MarketplaceLedgerTypeWithdraw:
+			balance.Available += row.Amount
+		}
+	}
+	return balance, nil
+}
+
+// QueryMarketplaceHeldSellers 返回存在已到期冻结流水的卖家 id，供解冻任务分批处理。
+func QueryMarketplaceHeldSellers(dueBefore int64, limit int) ([]int, error) {
+	if dueBefore <= 0 {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	var sellerIds []int
+	err := DB.Model(&MarketplaceLedger{}).
+		Distinct("user_id").
+		Where("type = ? AND hold_until > 0 AND hold_until <= ?",
+			constant.MarketplaceLedgerTypeRelease, dueBefore).
+		Order("user_id ASC").Limit(limit).
+		Pluck("user_id", &sellerIds).Error
+	return sellerIds, err
 }
 
 // GetMarketplaceSellerBalance 读取卖家余额，不存在时返回零值。
@@ -474,6 +655,15 @@ func QueryMarketplaceListings(query MarketplaceListingQuery) ([]MarketplaceListi
 func GetMarketplaceListingById(id int) (*MarketplaceListing, error) {
 	var listing MarketplaceListing
 	if err := DB.Where("id = ?", id).First(&listing).Error; err != nil {
+		return nil, err
+	}
+	return &listing, nil
+}
+
+// LockMarketplaceListing 在事务内锁定一条挂单，供状态机转移使用。
+func LockMarketplaceListing(tx *gorm.DB, id int) (*MarketplaceListing, error) {
+	var listing MarketplaceListing
+	if err := lockForUpdate(tx).Where("id = ?", id).First(&listing).Error; err != nil {
 		return nil, err
 	}
 	return &listing, nil
@@ -574,6 +764,64 @@ func QueryMarketplaceLedger(userId int, offset int, limit int) ([]MarketplaceLed
 		return nil, 0, err
 	}
 	return entries, total, nil
+}
+
+// MarketplaceDisputeQuery 是投诉列表的分页与筛选条件。
+type MarketplaceDisputeQuery struct {
+	OrderId  int
+	SellerId int
+	BuyerId  int
+	Status   string
+	Offset   int
+	Limit    int
+}
+
+// QueryMarketplaceDisputes 按条件分页查询投诉。
+func QueryMarketplaceDisputes(query MarketplaceDisputeQuery) ([]MarketplaceDispute, int64, error) {
+	tx := DB.Model(&MarketplaceDispute{})
+	if query.OrderId != 0 {
+		tx = tx.Where("order_id = ?", query.OrderId)
+	}
+	if query.SellerId != 0 {
+		tx = tx.Where("seller_id = ?", query.SellerId)
+	}
+	if query.BuyerId != 0 {
+		tx = tx.Where("buyer_id = ?", query.BuyerId)
+	}
+	if query.Status != "" {
+		tx = tx.Where("status = ?", query.Status)
+	}
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	limit := query.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	var disputes []MarketplaceDispute
+	if err := tx.Order("id DESC").Offset(query.Offset).Limit(limit).Find(&disputes).Error; err != nil {
+		return nil, 0, err
+	}
+	return disputes, total, nil
+}
+
+// GetMarketplaceDisputeById 读取单个投诉。
+func GetMarketplaceDisputeById(id int) (*MarketplaceDispute, error) {
+	var dispute MarketplaceDispute
+	if err := DB.Where("id = ?", id).First(&dispute).Error; err != nil {
+		return nil, err
+	}
+	return &dispute, nil
+}
+
+// LockMarketplaceDispute 在事务内锁定一条投诉行，供管理员裁定使用。
+func LockMarketplaceDispute(tx *gorm.DB, id int) (*MarketplaceDispute, error) {
+	var dispute MarketplaceDispute
+	if err := lockForUpdate(tx).Where("id = ?", id).First(&dispute).Error; err != nil {
+		return nil, err
+	}
+	return &dispute, nil
 }
 
 // ---------------------------------------------------------------------------

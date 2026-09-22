@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -98,11 +99,45 @@ func SettleMarketplaceSeller(orderId int, usedQuota int) error {
 	})
 }
 
+// marketplaceIncomeHoldUntil 返回本次释放的冻结截止时间，0 表示立即可提现。
+//
+// 只有 custom 挂单的释放进入冻结期（C3）：custom 上游的用量由本地计数得出，
+// 需要给买家投诉与探针留出发现异常的时间窗，因此先冻结再解冻。官方挂单的
+// 用量来自上游计费响应，立即可提。
+//
+// custom_hold_seconds <= 0 视为不冻结：配置成非正数时若仍写入 hold_until，
+// 卖家资金会被永久锁死，这里选择让错误的配置退化为「不冻结」。
+func marketplaceIncomeHoldUntil(tx *gorm.DB, order *model.MarketplaceOrder) (int64, error) {
+	var listing model.MarketplaceListing
+	err := tx.Select("id", "upstream_mode").Where("id = ?", order.ListingId).First(&listing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if listing.UpstreamMode != constant.MarketplaceUpstreamModeCustom {
+		return 0, nil
+	}
+	holdSeconds := marketplace_setting.GetMarketplaceSetting().CustomHoldSeconds
+	if holdSeconds <= 0 {
+		return 0, nil
+	}
+	return common.GetTimestamp() + holdSeconds, nil
+}
+
 // releaseMarketplaceIncome 在已持有订单行锁的事务内扣减 pending、写入
 // release/fee 流水并累加累计释放额。
+//
+// custom 挂单的 release 流水带 hold_until，这笔额度先进入卖家余额的 held，
+// 到期后由解冻任务转回 available（见 model.UnfreezeMarketplaceHeld）。
 func releaseMarketplaceIncome(tx *gorm.DB, order *model.MarketplaceOrder, release int64, fee int64) error {
 	if release <= 0 && fee <= 0 {
 		return nil
+	}
+	holdUntil, err := marketplaceIncomeHoldUntil(tx, order)
+	if err != nil {
+		return err
 	}
 	if err := model.AddMarketplaceSellerReleased(tx, order.Id, -(release + fee), release); err != nil {
 		return err
@@ -111,6 +146,7 @@ func releaseMarketplaceIncome(tx *gorm.DB, order *model.MarketplaceOrder, releas
 		if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
 			UserId: order.SellerId, OrderId: order.Id,
 			Type: constant.MarketplaceLedgerTypeRelease, Amount: -release,
+			HoldUntil: holdUntil,
 		}); err != nil {
 			return err
 		}
@@ -138,6 +174,12 @@ func releaseMarketplaceIncome(tx *gorm.DB, order *model.MarketplaceOrder, releas
 //
 // 冲回从 available 扣，不足时允许 available 变负：这样卖家无法通过
 // 「先提现、再让任务失败」套取已释放的收入，而负余额会让后续提现被拒绝（7.4）。
+//
+// 被冲回的 release 可能还在冻结期内，此时额度在 held 而不在 available。冲回
+// 必须先把这部分解冻，否则扣减只落在 available 上，held 会留下一笔永远解不
+// 掉的死钱（它的 release 流水已经被这笔冲回抵消）。因此这里按需解冻，且只
+// 解冻要冲回的额度。
+//
 // 调用方必须已持有订单行锁。
 func reverseMarketplaceSellerIncome(tx *gorm.DB, order *model.MarketplaceOrder, reversedQuota int) error {
 	gross, err := model.MarketplaceGrossForUsage(order.PaidQuota, order.TotalQuota, int64(reversedQuota))
@@ -257,6 +299,9 @@ type MarketplaceSettingsUpdate struct {
 	// CustomChannelUsageDeviationThreshold 是 custom 渠道本地计数与上游 usage 的
 	// 偏差告警阈值，取值 [0,1]（C2）。
 	CustomChannelUsageDeviationThreshold *float64
+	CustomChannelQPSLimit                *int
+	CustomChannelConcurrencyLimit        *int
+	CustomChannelDailyRequestAlert       *int64
 }
 
 // UpdateMarketplaceSettings 校验并写入市场运营配置。
@@ -283,6 +328,15 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	if update.CustomChannelUsageDeviationThreshold != nil &&
 		(*update.CustomChannelUsageDeviationThreshold < 0 || *update.CustomChannelUsageDeviationThreshold > 1) {
 		return fmt.Errorf("自定义渠道用量偏差阈值必须在 0 到 1 之间")
+	}
+	if update.CustomChannelQPSLimit != nil && *update.CustomChannelQPSLimit < 0 {
+		return fmt.Errorf("自定义渠道 QPS 限制不能为负")
+	}
+	if update.CustomChannelConcurrencyLimit != nil && *update.CustomChannelConcurrencyLimit < 0 {
+		return fmt.Errorf("自定义渠道并发限制不能为负")
+	}
+	if update.CustomChannelDailyRequestAlert != nil && *update.CustomChannelDailyRequestAlert < 0 {
+		return fmt.Errorf("自定义渠道日请求量告警阈值不能为负")
 	}
 	for _, channelType := range update.AllowedChannelTypes {
 		if !marketplace_setting.IsChannelTypeAllowed(channelType) {
@@ -328,6 +382,15 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	}
 	if update.CustomChannelUsageDeviationThreshold != nil {
 		settings.CustomChannelUsageDeviationThreshold = *update.CustomChannelUsageDeviationThreshold
+	}
+	if update.CustomChannelQPSLimit != nil {
+		settings.CustomChannelQPSLimit = *update.CustomChannelQPSLimit
+	}
+	if update.CustomChannelConcurrencyLimit != nil {
+		settings.CustomChannelConcurrencyLimit = *update.CustomChannelConcurrencyLimit
+	}
+	if update.CustomChannelDailyRequestAlert != nil {
+		settings.CustomChannelDailyRequestAlert = *update.CustomChannelDailyRequestAlert
 	}
 	// 内存中的配置必须先落库，否则重启后所有改动都会丢失（早期版本就是
 	// 只改了内存，运营者会发现开关在重启后自己关回去）。

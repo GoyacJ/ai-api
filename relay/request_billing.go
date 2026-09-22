@@ -22,7 +22,10 @@ import (
 // provide the current request body through BodyStorage or BillingRequestInput;
 // channel retries retain the resulting billing session and pricing snapshot.
 func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
-	needSensitiveCheck := setting.ShouldCheckPromptSensitive()
+	// Custom marketplace upstreams are seller-controlled (trust_level=2), so
+	// sensitive-word screening is mandatory even when the global switch is off.
+	needSensitiveCheck := setting.ShouldCheckPromptSensitive() ||
+		(info != nil && info.ChannelTrustLevel == constant.ChannelTrustLevelCustom)
 	meta := &types.TokenCountMeta{TokenType: types.TokenTypeTokenizer}
 	if info.Request != nil && (needSensitiveCheck || constant.CountToken) {
 		meta = info.Request.GetTokenCountMeta()

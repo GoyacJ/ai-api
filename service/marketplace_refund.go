@@ -28,13 +28,6 @@ type MarketplaceRefundOutcome struct {
 //
 //	refund = floor(paid_quota × remain_quota / total_quota)
 //
-// 在同一事务内：
-//  1. 锁定订单行，重算 refund（并发调用只有一次生效）
-//  2. 把 refund 退回买家钱包
-//  3. 从卖家 pending 扣 refund；pending 不足时继续从 available 扣；
-//     两者都不足时允许 available 为负，负余额会阻止提现
-//  4. 写 refund 流水，置订单为 refunded、remain_quota = 0，禁用市场 Token
-//
 // 订单已经处于终态时返回 AlreadyClosed，调用方据此做幂等处理。
 func RefundMarketplaceOrder(orderId int) (MarketplaceRefundOutcome, error) {
 	outcome := MarketplaceRefundOutcome{OrderId: orderId}
@@ -58,67 +51,11 @@ func RefundMarketplaceOrder(orderId int) (MarketplaceRefundOutcome, error) {
 			return err
 		}
 		outcome.RefundQuota = refund
-
-		if refund > 0 {
-			// 1) 退回买家钱包，必须在同一事务内，否则回滚会留下已到账的钱包额度。
-			//    退款额按 7.4 的公式全额退给买家，不受卖家余额限制。
-			if err := model.IncreaseUserQuotaInTx(tx, order.BuyerId, int(refund)); err != nil {
-				return err
-			}
-			// 2) 卖家侧冲回，分两层记账：
-			//
-			//    订单层（seller_pending）：只有 pending 会减少，减少量为
-			//    min(refund, pending)。订单层的守恒式
-			//    paid = pending + released + Σfee + Σrefund 因此保持成立。
-			//
-			//    余额层（账本）：refund 流水扣 pending，超出 pending 的部分用
-			//    withdraw 流水扣 available。available 不足时允许为负，即计划 7.4
-			//    要求的「记录负余额」，后续提现会被拒绝。
-			//
-			//    注意 seller_released 不变：它记录的是「实际释放过多少」，退款
-			//    冲回的是余额而不是改变这段历史。
-			fromPending := min(refund, max(order.SellerPending, 0))
-			fromAvailable := refund - fromPending
-			if err := model.AddMarketplaceSellerReleased(tx, order.Id, -fromPending, 0); err != nil {
-				return err
-			}
-			if fromPending > 0 {
-				if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
-					UserId: order.SellerId, OrderId: order.Id,
-					Type: constant.MarketplaceLedgerTypeRefund, Amount: -fromPending,
-				}); err != nil {
-					return err
-				}
-			}
-			if fromAvailable > 0 {
-				if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
-					UserId: order.SellerId, OrderId: order.Id,
-					Type: constant.MarketplaceLedgerTypeWithdraw, Amount: -fromAvailable,
-				}); err != nil {
-					return err
-				}
-			}
-			outcome.SellerDebt = fromAvailable
-		}
-
-		// 3) 订单清空余额并进入退款终态。把整个余额记入 used_quota，使 7.5 的
-		//    total_quota = remain_quota + used_quota 恒等式在退款后依然成立：
-		//    used_quota 的含义是「已离开订单的额度」，包含消耗与退款两部分。
-		if err := tx.Model(&model.MarketplaceOrder{}).Where("id = ?", order.Id).
-			Updates(map[string]any{
-				"remain_quota": 0,
-				"used_quota":   order.TotalQuota,
-				"status":       constant.MarketplaceOrderStatusRefunded,
-				"closed_time":  common.GetTimestamp(),
-			}).Error; err != nil {
+		debt, err := applyMarketplaceOrderRefund(tx, order, refund, true)
+		if err != nil {
 			return err
 		}
-		if order.TokenId > 0 {
-			if err := tx.Model(&model.Token{}).Where("id = ?", order.TokenId).
-				Update("status", common.TokenStatusDisabled).Error; err != nil {
-				return err
-			}
-		}
+		outcome.SellerDebt = debt
 		return nil
 	})
 	if err != nil {
@@ -128,10 +65,88 @@ func RefundMarketplaceOrder(orderId int) (MarketplaceRefundOutcome, error) {
 	return outcome, nil
 }
 
+// applyMarketplaceOrderRefund 在事务内执行一次退款记账，返回卖家的负余额差额。
+// 调用方必须已持有订单行锁。
+//
+// 分两层记账：
+//
+//	订单层（seller_pending / seller_released）：只有 pending 会减少，减少量为
+//	min(refund, pending)。订单层的守恒式 paid = pending + released + Σfee + Σrefund
+//	因此保持成立；seller_released 不变，它记录的是「实际释放过多少」，退款冲回
+//	的是余额而不是改变这段历史。
+//
+//	余额层（账本）：refund 流水扣 pending，超出 pending 的部分用 withdraw 流水扣
+//	available。available 不足时允许为负，即计划 7.4 要求的「记录负余额」，后续
+//	提现会被拒绝。
+//
+// 被扣的这部分收入可能仍在 custom 冻结期内（在 held 而不在 available），因此
+// 扣减前先按需解冻：否则 held 会留下一笔永远解不掉的死钱——它的 release 流水
+// 已经被这笔退款扣走了。
+func applyMarketplaceOrderRefund(tx *gorm.DB, order *model.MarketplaceOrder, refund int64, closeOrder bool) (int64, error) {
+	if refund > order.PaidQuota {
+		refund = order.PaidQuota
+	}
+	if refund > 0 {
+		// 退回买家钱包，必须在同一事务内，否则回滚会留下已到账的钱包额度。
+		// 退款额全额退给买家，不受卖家余额限制。
+		if err := model.IncreaseUserQuotaInTx(tx, order.BuyerId, int(refund)); err != nil {
+			return 0, err
+		}
+		fromPending := min(refund, max(order.SellerPending, 0))
+		fromAvailable := refund - fromPending
+		if err := model.AddMarketplaceSellerReleased(tx, order.Id, -fromPending, 0); err != nil {
+			return 0, err
+		}
+		if fromPending > 0 {
+			if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
+				UserId: order.SellerId, OrderId: order.Id,
+				Type: constant.MarketplaceLedgerTypeRefund, Amount: -fromPending,
+			}); err != nil {
+				return 0, err
+			}
+		}
+		if fromAvailable > 0 {
+			if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
+				UserId: order.SellerId, OrderId: order.Id,
+				Type: constant.MarketplaceLedgerTypeWithdraw, Amount: -fromAvailable,
+			}); err != nil {
+				return 0, err
+			}
+		}
+	}
+
+	if closeOrder {
+		// 订单清空余额并进入退款终态。把整个余额记入 used_quota，使 7.5 的
+		// total_quota = remain_quota + used_quota 恒等式在退款后依然成立。
+		if err := tx.Model(&model.MarketplaceOrder{}).Where("id = ?", order.Id).
+			Updates(map[string]any{
+				"remain_quota": 0,
+				"used_quota":   order.TotalQuota,
+				"status":       constant.MarketplaceOrderStatusRefunded,
+				"closed_time":  common.GetTimestamp(),
+			}).Error; err != nil {
+			return 0, err
+		}
+		if order.TokenId > 0 {
+			if err := tx.Model(&model.Token{}).Where("id = ?", order.TokenId).
+				Update("status", common.TokenStatusDisabled).Error; err != nil {
+				return 0, err
+			}
+		}
+	}
+	if refund <= 0 {
+		return 0, nil
+	}
+	return refund - min(refund, max(order.SellerPending, 0)), nil
+}
+
 // WithdrawMarketplaceBalance 把卖家的可提现余额转入平台钱包。
 //
 // 在事务内锁定余额行，available >= amount 才允许提现；余额为负（退款差额）
 // 时一律拒绝。成功后写 withdraw 流水并增加钱包额度。
+//
+// held 不属于 available（custom 释放先进入 held），因此这里只需比较
+// available，冻结期内的额度天然不可提现。
 func WithdrawMarketplaceBalance(sellerId int, amount int64) error {
 	if amount <= 0 {
 		return fmt.Errorf("提现额度必须大于 0")

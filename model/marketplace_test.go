@@ -27,7 +27,7 @@ func marketplaceTestDialects() []string {
 
 // marketplaceTestTables are the tables every marketplace test fixture creates.
 func marketplaceTestTables() []any {
-	return []any{&MarketplaceListing{}, &MarketplaceOrder{}, &MarketplaceLedger{}, &MarketplaceSellerBalance{}}
+	return []any{&MarketplaceListing{}, &MarketplaceOrder{}, &MarketplaceLedger{}, &MarketplaceSellerBalance{}, &MarketplaceDispute{}}
 }
 
 // setupMarketplaceTestDB opens a throwaway database on the requested dialect,

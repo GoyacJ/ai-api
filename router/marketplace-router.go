@@ -51,6 +51,7 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 		selfRoute.POST("/orders", controller.PurchaseMarketplaceOrder)
 		selfRoute.GET("/orders/:id", controller.GetMarketplaceBuyerOrder)
 		selfRoute.POST("/orders/:id/refund", controller.RequestMarketplaceOrderRefund)
+		selfRoute.POST("/orders/:id/dispute", controller.CreateMarketplaceOrderDispute)
 
 		// 卖家账本与提现
 		selfRoute.GET("/ledger", controller.GetMarketplaceSellerLedger)
@@ -80,8 +81,11 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 	adminRoute.Use(middleware.MarketplaceEnabled(), middleware.AdminAuth())
 	{
 		adminRoute.GET("/listings", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceListings)
+		adminRoute.POST("/listings/:id/approve", middleware.RequirePermission(authz.MarketplaceOperate), controller.ApproveMarketplaceListing)
 		adminRoute.POST("/listings/:id/ban", middleware.RequirePermission(authz.MarketplaceOperate), controller.BanMarketplaceListing)
 		adminRoute.GET("/orders", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceOrders)
 		adminRoute.POST("/orders/:id/refund", middleware.RequirePermission(authz.MarketplaceOperate), controller.AdminRefundMarketplaceOrder)
+		adminRoute.GET("/disputes", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceDisputes)
+		adminRoute.POST("/disputes/:id/resolve", middleware.RequirePermission(authz.MarketplaceOperate), controller.ResolveMarketplaceDispute)
 	}
 }

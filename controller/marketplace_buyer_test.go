@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -200,6 +201,61 @@ func TestPurchaseMarketplaceOrderRejectsOwnListingAndInactiveListing(t *testing.
 	var reloadedBuyer model.User
 	require.NoError(t, model.DB.First(&reloadedBuyer, buyer.Id).Error)
 	assert.Equal(t, 1000, reloadedBuyer.Quota)
+}
+
+func TestPurchaseMarketplaceCustomListingRequiresConsent(t *testing.T) {
+	settings := marketplace_setting.GetMarketplaceSetting()
+	previousCustom := settings.CustomEnabled
+	settings.CustomEnabled = true
+	t.Cleanup(func() { settings.CustomEnabled = previousCustom })
+
+	buyer, listing := setupMarketplaceBuyerTest(t, 1000)
+	require.NoError(t, model.DB.Model(&model.MarketplaceListing{}).Where("id = ?", listing.Id).
+		Update("upstream_mode", constant.MarketplaceUpstreamModeCustom).Error)
+
+	// Without consent the purchase is refused and the wallet is untouched.
+	ctx, recorder := marketplaceRequestContext(http.MethodPost, "/api/user/marketplace/orders",
+		fmt.Sprintf(`{"listing_id":%d,"package_id":"p1"}`, listing.Id), buyer.Id)
+	PurchaseMarketplaceOrder(ctx)
+	success, _ := decodeMarketplaceResponse(t, recorder)
+	require.False(t, success, "a custom listing must require explicit consent")
+
+	var reloadedBuyer model.User
+	require.NoError(t, model.DB.First(&reloadedBuyer, buyer.Id).Error)
+	assert.Equal(t, 1000, reloadedBuyer.Quota, "a refused purchase must not reserve wallet quota")
+
+	// A stale consent timestamp is rejected before any reservation as well.
+	now := common.GetTimestamp()
+	ctx, recorder = marketplaceRequestContext(http.MethodPost, "/api/user/marketplace/orders",
+		fmt.Sprintf(`{"listing_id":%d,"package_id":"p1","consent":true,"consent_time":%d}`,
+			listing.Id, now-3600), buyer.Id)
+	PurchaseMarketplaceOrder(ctx)
+	success, _ = decodeMarketplaceResponse(t, recorder)
+	require.False(t, success, "an expired consent timestamp must be rejected")
+
+	require.NoError(t, model.DB.First(&reloadedBuyer, buyer.Id).Error)
+	assert.Equal(t, 1000, reloadedBuyer.Quota)
+
+	// With a fresh consent the purchase succeeds and records consent_time.
+	ctx, recorder = marketplaceRequestContext(http.MethodPost, "/api/user/marketplace/orders",
+		fmt.Sprintf(`{"listing_id":%d,"package_id":"p1","consent":true,"consent_time":%d}`,
+			listing.Id, now), buyer.Id)
+	PurchaseMarketplaceOrder(ctx)
+	success, message := decodeMarketplaceResponse(t, recorder)
+	require.True(t, success, message)
+
+	var order model.MarketplaceOrder
+	require.NoError(t, model.DB.Where("buyer_id = ?", buyer.Id).First(&order).Error)
+	assert.NotZero(t, order.ConsentTime, "the custom purchase must record the consent time")
+
+	// official listings do not require consent.
+	require.NoError(t, model.DB.Model(&model.MarketplaceListing{}).Where("id = ?", listing.Id).
+		Update("upstream_mode", constant.MarketplaceUpstreamModeOfficial).Error)
+	ctx, recorder = marketplaceRequestContext(http.MethodPost, "/api/user/marketplace/orders",
+		fmt.Sprintf(`{"listing_id":%d,"package_id":"p1"}`, listing.Id), buyer.Id)
+	PurchaseMarketplaceOrder(ctx)
+	success, message = decodeMarketplaceResponse(t, recorder)
+	assert.True(t, success, message)
 }
 
 func TestMarketplaceTokenIsImmutableFromTokenApi(t *testing.T) {

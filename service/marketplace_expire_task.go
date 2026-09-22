@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
-	"github.com/bytedance/gopkg/util/gopool"
 	"gorm.io/gorm"
 )
 
@@ -21,35 +19,18 @@ const (
 	marketplaceExpireTickInterval = 5 * time.Minute
 	marketplaceExpireBatchSize    = 200
 	marketplacePauseRefundBatch   = 50
+	marketplaceHeldUnfreezeBatch  = 100
 )
 
-var (
-	marketplaceExpireOnce    sync.Once
-	marketplaceExpireRunning atomic.Bool
-)
+var marketplaceExpireRunning atomic.Bool
 
-// StartMarketplaceOrderExpireTask 每 5 分钟执行两项市场维护：
-//  1. 到期订单置 expired、结清剩余 pending 并禁用其市场 Token；
-//  2. 暂停超过 pause_refund_after_seconds 的挂单，对其 active 订单自动退款。
-//
-// 仅在主节点运行。
+// RunMarketplaceMaintenanceOnceForSystemTask runs one leased marketplace maintenance pass.
+func RunMarketplaceMaintenanceOnceForSystemTask() { runMarketplaceMaintenanceOnce() }
+
+// StartMarketplaceOrderExpireTask is retained for compatibility; the system-task
+// scheduler is the authoritative multi-instance entry point.
 func StartMarketplaceOrderExpireTask() {
-	marketplaceExpireOnce.Do(func() {
-		if !common.IsMasterNode {
-			return
-		}
-		gopool.Go(func() {
-			logger.LogInfo(context.Background(),
-				fmt.Sprintf("marketplace order expire task started: tick=%s", marketplaceExpireTickInterval))
-			ticker := time.NewTicker(marketplaceExpireTickInterval)
-			defer ticker.Stop()
-
-			runMarketplaceMaintenanceOnce()
-			for range ticker.C {
-				runMarketplaceMaintenanceOnce()
-			}
-		})
-	})
+	return
 }
 
 func runMarketplaceMaintenanceOnce() {
@@ -73,12 +54,49 @@ func runMarketplaceMaintenanceOnce() {
 		}
 	}
 	refunded := refundOverdueMarketplaceListings(now)
-	if total > 0 || refunded > 0 {
-		logger.LogInfo(ctx, fmt.Sprintf("marketplace maintenance finished: expired=%d auto_refunded=%d", total, refunded))
+	unfrozen := unfreezeDueMarketplaceHolds(now)
+	probed := probeDueMarketplaceListings(now)
+	refreshMarketplaceListingStats()
+	if total > 0 || refunded > 0 || unfrozen > 0 || probed > 0 {
+		logger.LogInfo(ctx, fmt.Sprintf(
+			"marketplace maintenance finished: expired=%d auto_refunded=%d unfrozen=%d probed=%d",
+			total, refunded, unfrozen, probed))
 	}
 }
 
-// refundOverdueMarketplaceListings 对暂停超时的挂单执行自动退款，返回退款订单数。
+// unfreezeDueMarketplaceHolds 是 marketplace_release_hold 任务：解冻到期的
+// custom 释放，把额度从卖家 held 转回 available，返回解冻的额度总量。
+//
+// 每个卖家在独立事务内处理，一个卖家失败不影响其他卖家；卖家自身的选择以
+// 余额行锁串行化，因此并发跑两次维护不会重复解冻。
+func unfreezeDueMarketplaceHolds(now int64) int64 {
+	sellerIds, err := model.QueryMarketplaceHeldSellers(now, marketplaceHeldUnfreezeBatch)
+	if err != nil {
+		logger.LogWarn(context.Background(), fmt.Sprintf("failed to query frozen marketplace holds: %v", err))
+		return 0
+	}
+	var total int64
+	for _, sellerId := range sellerIds {
+		unfrozen := int64(0)
+		err := model.DB.Transaction(func(tx *gorm.DB) error {
+			value, err := model.UnfreezeMarketplaceHeld(tx, sellerId, now)
+			if err != nil {
+				return err
+			}
+			unfrozen = value
+			return nil
+		})
+		if err != nil {
+			logger.LogWarn(context.Background(),
+				fmt.Sprintf("failed to unfreeze marketplace holds for seller %d: %v", sellerId, err))
+			continue
+		}
+		total += unfrozen
+	}
+	return total
+}
+
+// refundOverdueMarketplaceListings 对暂停或投诉超时的挂单执行自动退款，返回退款订单数。
 func refundOverdueMarketplaceListings(now int64) int {
 	settings := marketplace_setting.GetMarketplaceSetting()
 	if settings.PauseRefundAfterSeconds <= 0 {
@@ -87,8 +105,8 @@ func refundOverdueMarketplaceListings(now int64) int {
 	threshold := now - settings.PauseRefundAfterSeconds
 	var listings []model.MarketplaceListing
 	if err := model.DB.
-		Where("status = ? AND paused_time > 0 AND paused_time <= ?",
-			constant.MarketplaceListingStatusPaused, threshold).
+		Where("status IN ? AND paused_time > 0 AND paused_time <= ?",
+			[]string{constant.MarketplaceListingStatusPaused, constant.MarketplaceListingStatusDisputed}, threshold).
 		Order("id ASC").Limit(marketplacePauseRefundBatch).Find(&listings).Error; err != nil {
 		logger.LogWarn(context.Background(), fmt.Sprintf("failed to query overdue paused listings: %v", err))
 		return 0
@@ -137,29 +155,14 @@ func ExpireDueMarketplaceOrders(now int64, limit int) (int, error) {
 				return nil
 			}
 			// 结清剩余 pending：按同一费率释放给卖家，手续费归平台。
+			// 复用正向释放路径，custom 挂单的这部分收入同样进入冻结期。
 			remaining := max(order.SellerPending, 0)
 			release, fee, err := model.MarketplaceSplitGross(remaining, order.FeeRate)
 			if err != nil {
 				return err
 			}
-			if release > 0 {
-				if err := model.AddMarketplaceSellerReleased(tx, order.Id, -(release + fee), release); err != nil {
-					return err
-				}
-				if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
-					UserId: order.SellerId, OrderId: order.Id,
-					Type: constant.MarketplaceLedgerTypeRelease, Amount: -release,
-				}); err != nil {
-					return err
-				}
-			}
-			if fee > 0 {
-				if err := model.AppendMarketplaceLedger(tx, model.MarketplaceLedgerEntry{
-					UserId: order.SellerId, OrderId: order.Id,
-					Type: constant.MarketplaceLedgerTypeFee, Amount: -fee,
-				}); err != nil {
-					return err
-				}
+			if err := releaseMarketplaceIncome(tx, order, release, fee); err != nil {
+				return err
 			}
 			return model.SetMarketplaceOrderStatus(tx, order.Id, order.TokenId, constant.MarketplaceOrderStatusExpired)
 		})

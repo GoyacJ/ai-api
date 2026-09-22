@@ -35,13 +35,17 @@ var marketplaceRoutePaths = []struct {
 	{http.MethodPost, "/api/user/marketplace/orders"},
 	{http.MethodGet, "/api/user/marketplace/orders/1"},
 	{http.MethodPost, "/api/user/marketplace/orders/1/refund"},
+	{http.MethodPost, "/api/user/marketplace/orders/1/dispute"},
 	{http.MethodGet, "/api/user/marketplace/ledger"},
 	{http.MethodGet, "/api/user/marketplace/ledger/summary"},
 	{http.MethodPost, "/api/user/marketplace/withdraw"},
 	{http.MethodGet, "/api/marketplace/admin/listings"},
 	{http.MethodPost, "/api/marketplace/admin/listings/1/ban"},
+	{http.MethodPost, "/api/marketplace/admin/listings/1/approve"},
 	{http.MethodGet, "/api/marketplace/admin/orders"},
 	{http.MethodPost, "/api/marketplace/admin/orders/1/refund"},
+	{http.MethodGet, "/api/marketplace/admin/disputes"},
+	{http.MethodPost, "/api/marketplace/admin/disputes/1/resolve"},
 }
 
 // marketplaceSettingsPaths are the one deliberate exception to the disable

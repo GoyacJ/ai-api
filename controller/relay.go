@@ -167,11 +167,18 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			break
 		}
 		service.AppendUsedChannel(c, channel.Id)
+		releaseAbuse, abuseErr := service.AdmitMarketplaceCustomRequest(c, channel)
+		if abuseErr != nil {
+			newAPIError = abuseErr
+			break
+		}
 		if gateErr := rejectUnsupportedMarketplaceCustomEndpoint(c, relayInfo, relayFormat, channel); gateErr != nil {
+			releaseAbuse(false)
 			newAPIError = gateErr
 			break
 		}
 		if billingErr := service.PrepareTieredBillingForSelectedGroup(c, relayInfo); billingErr != nil {
+			releaseAbuse(false)
 			newAPIError = billingErr
 			break
 		}
@@ -199,6 +206,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			newAPIError = relayHandler(c, relayInfo)
 		}
 
+		releaseAbuse(newAPIError == nil)
 		if newAPIError == nil {
 			service.MarkRequestPolicySuccess(c, relayInfo.StreamStatus)
 			relayInfo.LastError = nil
@@ -573,8 +581,14 @@ func executeTaskSubmissionWith(
 		diagnostics.attempt(retryParam.GetRetry()+1, channel, relayInfo.LockedChannel != nil)
 
 		service.AppendUsedChannel(c, channel.Id)
+		releaseAbuse, abuseErr := service.AdmitMarketplaceCustomRequest(c, channel)
+		if abuseErr != nil {
+			taskErr = service.TaskErrorWrapperLocal(abuseErr.Err, "marketplace_custom_rate_limited", abuseErr.StatusCode)
+			break
+		}
 		bodyStorage, bodyErr := common.GetBodyStorage(c)
 		if bodyErr != nil {
+			releaseAbuse(false)
 			stage = "read_body"
 			if common.IsRequestBodyTooLargeError(bodyErr) || errors.Is(bodyErr, common.ErrRequestBodyTooLarge) {
 				taskErr = service.TaskErrorWrapperLocal(bodyErr, "read_request_body_failed", http.StatusRequestEntityTooLarge)
@@ -587,6 +601,7 @@ func executeTaskSubmissionWith(
 
 		stage = "submit"
 		result, taskErr = submit(c, relayInfo)
+		releaseAbuse(taskErr == nil)
 		if requestErr := c.Request.Context().Err(); requestErr != nil {
 			diagnostics.cancelled("after_submit", retryParam.GetRetry()+1)
 			taskErr = service.TaskErrorWrapperLocal(requestErr, "request_cancelled", http.StatusRequestTimeout)

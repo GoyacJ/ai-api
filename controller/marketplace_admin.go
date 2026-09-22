@@ -45,10 +45,11 @@ func RequestMarketplaceOrderRefund(c *gin.Context) {
 		respondMarketplaceNotFound(c)
 		return
 	}
-	// 只有卖家侧出问题（挂单下架/封禁）才允许买家主动退款，
+	// 只有卖家侧出问题（挂单下架/封禁/被投诉）才允许买家主动退款，
 	// 否则买家可以在用完额度后反悔。
 	if listing.Status != constant.MarketplaceListingStatusPaused &&
-		listing.Status != constant.MarketplaceListingStatusBanned {
+		listing.Status != constant.MarketplaceListingStatusBanned &&
+		listing.Status != constant.MarketplaceListingStatusDisputed {
 		common.ApiErrorMsg(c, "挂单仍在正常服务，暂不支持退款")
 		return
 	}
@@ -105,7 +106,8 @@ func GetMarketplaceSellerLedgerSummary(c *gin.Context) {
 		"pending":   balance.Pending,
 		"available": balance.Available,
 		"held":      balance.Held,
-		// available 为负时（退款导致卖家欠款）提现会被拒绝，前端据此禁用按钮。
+		// held 不计入 available，因此可提现额度就是 available；为负时（退款导致
+		// 卖家欠款）提现会被拒绝，前端据此禁用按钮。
 		"withdrawable": max(balance.Available, 0),
 	})
 }
@@ -282,6 +284,142 @@ func AdminRefundMarketplaceOrder(c *gin.Context) {
 	})
 }
 
+// ---------------------------------------------------------------------------
+// 投诉裁定
+// ---------------------------------------------------------------------------
+
+// CreateMarketplaceOrderDispute 买家对一张市场订单发起投诉（C3）。
+func CreateMarketplaceOrderDispute(c *gin.Context) {
+	buyerId := c.GetInt("id")
+	orderId, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var request marketplaceDisputeRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	dispute, err := service.OpenMarketplaceDispute(orderId, buyerId, request.Reason)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			respondMarketplaceNotFound(c)
+			return
+		}
+		common.ApiError(c, err)
+		return
+	}
+	model.RecordAuditLog(c, model.AuditLog{
+		UserId:    buyerId,
+		Username:  c.GetString("username"),
+		ActorRole: c.GetInt("role"),
+		Category:  model.AuditCategoryOperation,
+		Action:    "marketplace.order.dispute",
+		Content:   "order=" + strconv.Itoa(orderId) + " dispute=" + strconv.Itoa(dispute.Id),
+	})
+	common.ApiSuccess(c, dispute)
+}
+
+// GetAdminMarketplaceDisputes 管理员查看投诉列表。
+func GetAdminMarketplaceDisputes(c *gin.Context) {
+	pageInfo := common.GetPageQuery(c)
+	disputes, total, err := model.QueryMarketplaceDisputes(model.MarketplaceDisputeQuery{
+		OrderId:  parseOptionalInt(c.Query("order_id")),
+		SellerId: parseOptionalInt(c.Query("seller_id")),
+		BuyerId:  parseOptionalInt(c.Query("buyer_id")),
+		Status:   c.Query("status"),
+		Offset:   pageInfo.GetStartIdx(),
+		Limit:    pageInfo.GetPageSize(),
+	})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	pageInfo.SetTotal(int(total))
+	pageInfo.SetItems(disputes)
+	common.ApiSuccess(c, pageInfo)
+}
+
+// marketplaceDisputeRequest 是投诉请求体。
+type marketplaceDisputeRequest struct {
+	Reason string `json:"reason"`
+}
+
+// marketplaceDisputeResolveRequest 是投诉裁定请求体：reject 为真时按驳回处理，
+// 否则按 refund_rate 比例退款。
+type marketplaceDisputeResolveRequest struct {
+	RefundRate float64 `json:"refund_rate"`
+	Reject     bool    `json:"reject"`
+	Resolution string  `json:"resolution"`
+}
+
+// ResolveMarketplaceDispute 管理员裁定投诉：按比例退款或驳回（C3）。
+func ResolveMarketplaceDispute(c *gin.Context) {
+	disputeId, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var request marketplaceDisputeResolveRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := service.ResolveMarketplaceDispute(
+		disputeId, request.Reject, request.RefundRate, request.Resolution, int64(c.GetInt("id")))
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			respondMarketplaceNotFound(c)
+			return
+		}
+		common.ApiError(c, err)
+		return
+	}
+	model.RecordAuditLog(c, model.AuditLog{
+		UserId:    c.GetInt("id"),
+		Username:  c.GetString("username"),
+		ActorRole: c.GetInt("role"),
+		Category:  model.AuditCategoryOperation,
+		Action:    "marketplace.dispute.resolve",
+		Content: "dispute=" + strconv.Itoa(disputeId) +
+			" status=" + result.Dispute.Status +
+			" refund=" + strconv.FormatInt(result.Outcome.RefundQuota, 10),
+	})
+	common.ApiSuccess(c, gin.H{
+		"dispute":      result.Dispute,
+		"refund_quota": result.Outcome.RefundQuota,
+		"seller_debt":  result.Outcome.SellerDebt,
+	})
+}
+
+// ApproveMarketplaceListing 管理员审核通过待审核的 custom 挂单（C3）。
+func ApproveMarketplaceListing(c *gin.Context) {
+	listingId, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	listing, err := service.ApproveMarketplaceListing(listingId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			respondMarketplaceNotFound(c)
+			return
+		}
+		common.ApiError(c, err)
+		return
+	}
+	model.RecordAuditLog(c, model.AuditLog{
+		UserId:    c.GetInt("id"),
+		Username:  c.GetString("username"),
+		ActorRole: c.GetInt("role"),
+		Category:  model.AuditCategoryOperation,
+		Action:    "marketplace.listing.approve",
+		Content:   "listing=" + strconv.Itoa(listing.Id) + " title=" + listing.Title,
+	})
+	common.ApiSuccess(c, gin.H{"id": listing.Id, "status": listing.Status})
+}
+
 // GetAdminMarketplaceSettings 读取市场运营配置。
 func GetAdminMarketplaceSettings(c *gin.Context) {
 	common.ApiSuccess(c, marketplaceSettingsResponse())
@@ -303,6 +441,9 @@ type marketplaceSettingsRequest struct {
 	CustomProbeIntervalSeconds *int64   `json:"custom_probe_interval_seconds"`
 	// CustomChannelUsageDeviationThreshold 见 setting/marketplace_setting（C2）。
 	CustomChannelUsageDeviationThreshold *float64 `json:"custom_channel_usage_deviation_threshold"`
+	CustomChannelQPSLimit                *int     `json:"custom_channel_qps_limit"`
+	CustomChannelConcurrencyLimit        *int     `json:"custom_channel_concurrency_limit"`
+	CustomChannelDailyRequestAlert       *int64   `json:"custom_channel_daily_request_alert"`
 }
 
 // UpdateAdminMarketplaceSettings 更新市场运营配置。费率与上限在服务端校验，
@@ -327,6 +468,9 @@ func UpdateAdminMarketplaceSettings(c *gin.Context) {
 		CustomSellerMinAccountAge:            request.CustomSellerMinAccountAge,
 		CustomProbeIntervalSeconds:           request.CustomProbeIntervalSeconds,
 		CustomChannelUsageDeviationThreshold: request.CustomChannelUsageDeviationThreshold,
+		CustomChannelQPSLimit:                request.CustomChannelQPSLimit,
+		CustomChannelConcurrencyLimit:        request.CustomChannelConcurrencyLimit,
+		CustomChannelDailyRequestAlert:       request.CustomChannelDailyRequestAlert,
 	}); err != nil {
 		common.ApiError(c, err)
 		return
@@ -358,5 +502,8 @@ func marketplaceSettingsResponse() gin.H {
 		"custom_seller_min_account_age_seconds":    settings.CustomSellerMinAccountAge,
 		"custom_probe_interval_seconds":            settings.CustomProbeIntervalSeconds,
 		"custom_channel_usage_deviation_threshold": settings.CustomChannelUsageDeviationThreshold,
+		"custom_channel_qps_limit":                 settings.CustomChannelQPSLimit,
+		"custom_channel_concurrency_limit":         settings.CustomChannelConcurrencyLimit,
+		"custom_channel_daily_request_alert":       settings.CustomChannelDailyRequestAlert,
 	}
 }

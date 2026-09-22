@@ -136,8 +136,13 @@ func main() {
 	service.StartSubscriptionQuotaResetTask()
 
 	// Marketplace order expiry: close orders past expired_time, release the
-	// seller's remaining pending income and disable the marketplace token.
-	service.StartMarketplaceOrderExpireTask()
+	// seller's remaining pending income and disable the marketplace token. The
+	// same maintenance loop unfreezes released custom income, probes custom
+	// listings and refreshes their reputation stats, so the probe entry point
+	// (which lives in controller and would otherwise create an import cycle)
+	// must be wired before the task starts.
+	service.MarketplaceProbeFunc = controller.MarketplaceProbeChannel
+	// Marketplace maintenance is registered in the leased system-task scheduler.
 
 	// Report this process as a system instance so the System Info page can show
 	// all currently alive nodes in multi-instance deployments.

@@ -907,6 +907,30 @@ func TestChannel(c *gin.Context) {
 	})
 }
 
+// MarketplaceProbeChannel 是市场探针的入口：对一张 custom 挂单的渠道发一次固定
+// 探针请求，返回是否成功与失败原因。
+//
+// 它复用渠道测试链路（testChannel），因此探针与运营者在后台点「测试」看到的
+// 结果一致；探针只判断可用性，不产生任何买家计费。定义在 controller 并由 main
+// 注入 service.MarketplaceProbeFunc，避免 service → controller 的导入环。
+func MarketplaceProbeChannel(ctx context.Context, channel *model.Channel, modelName string) (bool, string) {
+	if channel == nil {
+		return false, "渠道不存在"
+	}
+	testUserID, err := resolveChannelTestUserID(nil)
+	if err != nil {
+		return false, err.Error()
+	}
+	result := testChannel(ctx, channel, testUserID, modelName, "", false)
+	if result.localErr != nil {
+		return false, result.localErr.Error()
+	}
+	if result.newAPIError != nil {
+		return false, result.newAPIError.Error()
+	}
+	return true, ""
+}
+
 // channelTestSummary records the outcome of one channel test cycle so the
 // system task can persist a per-run result for history.
 type channelTestSummary struct {

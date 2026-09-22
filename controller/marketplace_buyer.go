@@ -32,11 +32,20 @@ type publicMarketplaceListing struct {
 	Title        string                        `json:"title"`
 	Description  string                        `json:"description"`
 	UpstreamMode string                        `json:"upstream_mode"`
+	RiskLabel    string                        `json:"risk_label"`
+	Stats        model.MarketplaceListingStats `json:"stats"`
 	Models       []publicMarketplaceModelPrice `json:"models"`
 	Packages     []model.MarketplacePackage    `json:"packages"`
 	Status       string                        `json:"status"`
 	CreatedTime  int64                         `json:"created_time"`
 	UpdatedTime  int64                         `json:"updated_time"`
+}
+
+func marketplaceRiskLabel(listing *model.MarketplaceListing) string {
+	if listing.UpstreamMode == constant.MarketplaceUpstreamModeCustom {
+		return "custom_upstream_risk"
+	}
+	return "official_upstream"
 }
 
 func buildPublicMarketplaceListing(listing *model.MarketplaceListing) (publicMarketplaceListing, error) {
@@ -61,6 +70,8 @@ func buildPublicMarketplaceListing(listing *model.MarketplaceListing) (publicMar
 		Title:        listing.Title,
 		Description:  listing.Description,
 		UpstreamMode: listing.UpstreamMode,
+		RiskLabel:    marketplaceRiskLabel(listing),
+		Stats:        model.ParseListingStats(listing.Stats),
 		Models:       publicModels,
 		Packages:     packages,
 		Status:       listing.Status,
@@ -126,8 +137,10 @@ func GetPublicMarketplaceListing(c *gin.Context) {
 
 // marketplacePurchaseRequest 是购买请求体。
 type marketplacePurchaseRequest struct {
-	ListingId int    `json:"listing_id"`
-	PackageId string `json:"package_id"`
+	ListingId   int    `json:"listing_id"`
+	PackageId   string `json:"package_id"`
+	Consent     bool   `json:"consent"`
+	ConsentTime int64  `json:"consent_time"`
 }
 
 // marketplaceOrderResponse 是订单响应，Token Key 只返回打码值。
@@ -205,6 +218,10 @@ func PurchaseMarketplaceOrder(c *gin.Context) {
 		common.ApiErrorMsg(c, "挂单不存在或未上架")
 		return
 	}
+	if listing.UpstreamMode == constant.MarketplaceUpstreamModeCustom && !request.Consent {
+		common.ApiErrorMsg(c, "购买 custom 挂单必须确认风险")
+		return
+	}
 	if listing.SellerId == buyerId {
 		common.ApiErrorMsg(c, "不能购买自己的挂单")
 		return
@@ -243,6 +260,21 @@ func PurchaseMarketplaceOrder(c *gin.Context) {
 		return
 	}
 
+	now := common.GetTimestamp()
+	consentTime := request.ConsentTime
+	if listing.UpstreamMode == constant.MarketplaceUpstreamModeCustom {
+		if !request.Consent {
+			common.ApiErrorMsg(c, "购买 custom 挂单必须确认风险")
+			return
+		}
+		if consentTime <= 0 {
+			consentTime = now
+		}
+		if consentTime > now || now-consentTime > 300 {
+			common.ApiErrorMsg(c, "风险确认时间无效")
+			return
+		}
+	}
 	if pkg.Price > 0 {
 		reserved, err := model.TryReserveUserQuota(buyerId, int(pkg.Price))
 		if err != nil {
@@ -264,7 +296,6 @@ func PurchaseMarketplaceOrder(c *gin.Context) {
 		return
 	}
 
-	now := common.GetTimestamp()
 	order := &model.MarketplaceOrder{
 		ListingId:       listing.Id,
 		BuyerId:         buyerId,
@@ -279,6 +310,7 @@ func PurchaseMarketplaceOrder(c *gin.Context) {
 		SellerPending:   pkg.Price,
 		SellerReleased:  0,
 		Status:          constant.MarketplaceOrderStatusActive,
+		ConsentTime:     consentTime,
 		CreatedTime:     now,
 		ExpiredTime:     now + pkg.DurationSeconds,
 	}

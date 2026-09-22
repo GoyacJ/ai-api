@@ -384,6 +384,7 @@ func migrateDB() error {
 		&MarketplaceOrder{},
 		&MarketplaceLedger{},
 		&MarketplaceSellerBalance{},
+		&MarketplaceDispute{},
 	)
 	if err != nil {
 		return err

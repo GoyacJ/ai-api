@@ -348,6 +348,8 @@ type marketplaceListingResponse struct {
 	Models       []model.MarketplaceModelPrice `json:"models"`
 	Packages     []model.MarketplacePackage    `json:"packages"`
 	Status       string                        `json:"status"`
+	RiskLabel    string                        `json:"risk_label"`
+	Stats        model.MarketplaceListingStats `json:"stats"`
 	FeeRate      float64                       `json:"fee_rate"`
 	CreatedTime  int64                         `json:"created_time"`
 	UpdatedTime  int64                         `json:"updated_time"`
@@ -369,6 +371,8 @@ func buildMarketplaceListingResponse(listing *model.MarketplaceListing) (marketp
 		Title:        listing.Title,
 		Description:  listing.Description,
 		UpstreamMode: listing.UpstreamMode,
+		RiskLabel:    marketplaceRiskLabel(listing),
+		Stats:        model.ParseListingStats(listing.Stats),
 		Models:       models,
 		Packages:     packages,
 		Status:       listing.Status,
@@ -621,6 +625,51 @@ func PublishMarketplaceSellerListing(c *gin.Context) {
 	if len(prices) == 0 {
 		common.ApiErrorMsg(c, "挂单没有可用模型")
 		return
+	}
+	// custom 挂单先过发布门槛：账户年龄与邮箱绑定是运营者对新卖家的信任前提，
+	// 审核开启时改为进入待审核队列，由管理员决定是否上线。
+	if listing.UpstreamMode == constant.MarketplaceUpstreamModeCustom {
+		settings := marketplace_setting.GetMarketplaceSetting()
+		seller, err := model.GetUserById(sellerId, false)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if settings.CustomSellerMinAccountAge > 0 &&
+			common.GetTimestamp()-seller.CreatedAt < settings.CustomSellerMinAccountAge {
+			common.ApiErrorMsg(c, "账户注册时长不足，暂不能发布自定义上游挂单")
+			return
+		}
+		if strings.TrimSpace(seller.Email) == "" {
+			common.ApiErrorMsg(c, "发布自定义上游挂单需要先绑定邮箱")
+			return
+		}
+		if settings.CustomRequireReview {
+			if err := service.SubmitMarketplaceListingForReview(listing); err != nil {
+				common.ApiError(c, err)
+				return
+			}
+			model.RecordAuditLog(c, model.AuditLog{
+				UserId:    sellerId,
+				Username:  c.GetString("username"),
+				ActorRole: c.GetInt("role"),
+				Category:  model.AuditCategoryOperation,
+				Action:    "marketplace.listing.submit_review",
+				Content:   fmt.Sprintf("listing=%d title=%s", listing.Id, listing.Title),
+			})
+			updated, err := service.GetMarketplaceListingForSeller(listingId, sellerId)
+			if err != nil {
+				respondMarketplaceNotFound(c)
+				return
+			}
+			response, err := buildMarketplaceListingResponse(updated)
+			if err != nil {
+				common.ApiError(c, err)
+				return
+			}
+			common.ApiSuccess(c, response)
+			return
+		}
 	}
 	// 发布前必须逐个模型测试通过。
 	for _, price := range prices {

@@ -21,6 +21,11 @@ type MarketplaceSetting struct {
 	// 的相对偏差告警阈值（0 到 1，0 表示关闭告警）。custom 渠道始终按本地计数
 	// 扣费，该阈值只影响是否记录告警日志（C2）。
 	CustomChannelUsageDeviationThreshold float64 `json:"custom_channel_usage_deviation_threshold"`
+	// CustomChannelQPSLimit / CustomChannelConcurrencyLimit / CustomChannelDailyRequestAlert
+	// are per seller-channel abuse controls. Zero disables the corresponding control.
+	CustomChannelQPSLimit          int   `json:"custom_channel_qps_limit"`
+	CustomChannelConcurrencyLimit  int   `json:"custom_channel_concurrency_limit"`
+	CustomChannelDailyRequestAlert int64 `json:"custom_channel_daily_request_alert"`
 }
 
 // 一期允许的官方渠道类型：OpenAI、Anthropic、Zhipu、Ali、Gemini、Moonshot、DeepSeek。
