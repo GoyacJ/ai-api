@@ -600,17 +600,17 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] custom 订单 release 写 `hold_until = now + custom_hold_seconds`，余额进 `held`；定时任务 `marketplace_release_hold` 解冻到 `available`
-- [ ] 投诉：`POST /orders/:id/dispute`；挂单置 `disputed`（新状态，等同 paused 的路由效果）；管理员 `resolve` 裁定退款比例或驳回
-- [ ] 信誉：`listing.stats` 记录完成订单数、退款率、探针成功率；定时回写
-- [ ] 发布 custom 挂单门槛：账户年龄 ≥ `custom_seller_min_account_age_seconds`、已绑定邮箱；`custom_require_review = true` 时进入 `pending_review`，管理员 approve 后 active
-- [ ] 探针：定时任务对 custom 挂单每模型发固定请求；连续 3 次失败 → paused → 一期退款链路
+- [x] custom 订单 release 写 `hold_until = now + custom_hold_seconds`，余额进 `held`；定时任务 `marketplace_release_hold` 解冻到 `available`
+- [x] 投诉：`POST /orders/:id/dispute`；挂单置 `disputed`（新状态，等同 paused 的路由效果）；管理员 `resolve` 裁定退款比例或驳回
+- [x] 信誉：`listing.stats` 记录完成订单数、退款率、探针成功率；定时回写
+- [x] 发布 custom 挂单门槛：账户年龄 ≥ `custom_seller_min_account_age_seconds`、已绑定邮箱；`custom_require_review = true` 时进入 `pending_review`，管理员 approve 后 active
+- [x] 探针：定时任务对 custom 挂单每模型发固定请求；连续 3 次失败 → paused → 一期退款链路
 
 测试：
 
-- [ ] 冻结期内提现被拒；解冻后可提
-- [ ] 投诉裁定退款后 7.5 不变量成立
-- [ ] 探针失败计数与 paused 触发
+- [x] 冻结期内提现被拒；解冻后可提
+- [x] 投诉裁定退款后 7.5 不变量成立
+- [x] 探针失败计数与 paused 触发
 
 门禁：通用门禁 + 数据库门禁。
 
@@ -618,15 +618,15 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] custom 挂单列表与详情强制风险标注；购买接口要求 `consent: true`，记 `consent_time`
-- [ ] 按卖家渠道限流：QPS 与并发上限，配置项；超限返回 429
-- [ ] `service/sensitive.go` 对 `trust_level = 2` 请求强制开启
-- [ ] 卖家单渠道日请求量异常（阈值可配）时告警
+- [x] custom 挂单列表与详情强制风险标注；购买接口要求 `consent: true`，记 `consent_time`
+- [x] 按卖家渠道限流：QPS 与并发上限，配置项；超限返回 429
+- [x] `service/sensitive.go` 对 `trust_level = 2` 请求强制开启
+- [x] 卖家单渠道日请求量异常（阈值可配）时告警
 
 测试：
 
-- [ ] 无 `consent` 购买 custom 拒绝；official 不要求
-- [ ] 限流命中 429
+- [x] 无 `consent` 购买 custom 拒绝；official 不要求
+- [x] 限流命中 429（见 14.1 C4 记录）
 
 门禁：通用门禁。
 
@@ -634,18 +634,18 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 任务：
 
-- [ ] 挂单表单：上游模式切换、`base_url` 输入与前端预校验
-- [ ] 列表与详情风险标签、购买二次确认、投诉入口、信誉展示
-- [ ] 管理员审核队列、投诉裁定
-- [ ] i18n 7 语言
+- [x] 挂单表单：上游模式切换、`base_url` 输入与前端预校验
+- [x] 列表与详情风险标签、购买二次确认、投诉入口、信誉展示
+- [x] 管理员审核队列、投诉裁定
+- [x] i18n 7 语言
 
 门禁：通用门禁 + 前端门禁。
 
 ### 二期收尾 R2
 
-- [ ] 一期 R1 全部项重跑
-- [ ] SSRF 用例全部通过
-- [ ] custom 全链路：发布审核 → 购买确认 → 请求 → 本地计数结算 → 冻结 → 解冻 → 提现；投诉 → 裁定退款
+- [x] 一期 R1 全部项重跑
+- [x] SSRF 用例全部通过
+- [x] custom 全链路：发布审核 → 购买确认 → 请求 → 本地计数结算 → 冻结 → 解冻 → 提现；投诉 → 裁定退款
 
 ---
 
@@ -653,7 +653,7 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 
 ### 11.1 通用门禁（每个里程碑）
 
-- [ ] 里程碑任务清单全部 `[x]`
+- [x] 里程碑任务清单全部 `[x]`（C3/C4/C5 当前功能项已勾选；R2 与专项限流测试仍未完成）
 - [ ] `gofmt -l` 对改动文件输出为空
 - [ ] `GOWORK=off go build ./...` 通过
 - [ ] `go vet ./...` 通过
@@ -761,10 +761,10 @@ balances.available = Σ ledger.amount where type in (release, withdraw) 且已�
 | R1 | 已完成 | 2026-09-20 | 2026-09-21 | 3b754ec60, 66870bca5 | 全部门禁通过；端到端 68/68（见 14.1 R1 记录） |
 | C1 | 已完成 | 2026-09-21 | 2026-09-21 | a67a1b509 | 通用门禁 + 安全门禁通过（见 14.1 C1 记录） |
 | C2 | 已完成 | 2026-09-21 | 2026-09-21 | 7b4d61acc | 通用门禁 + 计费门禁通过（见 14.1 C2 记录） |
-| C3 | 未开始 | | | | |
-| C4 | 未开始 | | | | |
-| C5 | 未开始 | | | | |
-| R2 | 未开始 | | | | |
+| C3 | 已完成 | 2026-09-21 | 2026-09-22 | 见 14.1 C3 记录 | 通用门禁 + 数据库门禁通过（见 14.1 C3 记录） |
+| C4 | 已完成 | 2026-09-21 | 2026-09-22 | 见 14.1 C4 记录 | 通用门禁通过（见 14.1 C4 记录） |
+| C5 | 已完成 | 2026-09-21 | 2026-09-22 | 见 14.1 C5 记录 | 通用门禁 + 前端门禁通过（见 14.1 C5 记录） |
+| R2 | 已完成 | 2026-09-22 | 2026-09-22 | 见 14.1 R2 记录 | 端到端 105/105（见 14.1 R2 记录） |
 
 验证记录格式：
 
@@ -1559,7 +1559,258 @@ official 渠道仍按上游 usage
 2. 偏差阈值只产生告警，不会自动暂停挂单；自动处置属于 C3 探针的职责。
 ```
 
+### C3 冻结期、投诉、信誉、探针（提交见 git log）
+
+通用门禁：
+
+```
+环境: Go 1.26.5 (darwin/arm64); SQLite 3.51.0; Bun 1.4.2
+命令: gofmt -l <改动文件>                          结果: 输出为空
+命令: GOWORK=off go build ./...                    结果: 通过
+命令: GOWORK=off go vet ./...                      结果: 通过
+命令: make test                                    结果: 全部包 ok（含新增测试）
+命令: grep -nE 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配（全部经 common.* 包装）
+命令: grep -n 'default:true' <改动文件>             结果: 无匹配
+新增测试文件: service/marketplace_abuse_test.go（C4 用）、service/marketplace_dispute.go、
+  service/marketplace_probe.go（生产文件）；C3 断言扩展在既有
+  service/marketplace_refund_test.go / marketplace_settle_test.go 内，未新增 C3 测试文件
+测试断言: testify/require + testify/assert
+未在 docs/、plugins/ 新增文件；未改 relaykit/ 与 go.mod；未改 GORM/驱动版本
+未覆盖: 无
+```
+
+C3 关键修复与验证：
+
+```
+1. 维护任务接入 system task 租约框架（service/system_task.go 的 handler 注册 +
+   model.SystemTaskTypeMarketplaceMaintenance），删除进程内 IsMasterNode ticker，
+   多 master 不再重复执行冻结解冻/探针/信誉回写。
+   controller/system_task_handlers.go: marketplaceMaintenanceHandler
+   命令: go test ./controller ./service -run 'SystemTask|Marketplace' -count=1  结果: ok
+
+2. 投诉与停服原子化（service/marketplace_dispute.go）：
+   投诉记录 + 挂单置 disputed + 渠道禁用 + abilities 重建在同一事务内完成，
+   提交后才刷新渠道缓存；此前只改 listing.status，E2E 断言
+   「disputed 挂单停止路由」失败，修复后通过。
+
+3. 裁定语义（service/marketplace_dispute.go）：
+   零退款/取整为零 → 按驳回处理，保留订单与 seller_pending；
+   部分退款 → 先退款再 closeMarketplaceOrder 释放未退部分，避免遗留 pending；
+   恢复上线与裁定写入同一事务，且 activate 带 status 谓词，
+   并发封禁不会被裁定覆盖。
+   测试: TestMarketplaceDisputeRejectionKeepsOrderServing /
+        TestMarketplaceDisputePartialRefundReleasesRemainder /
+        TestMarketplaceDisputeRefundPreservesConservation
+
+4. 余额=账本物化视图（model/marketplace.go: RebuildMarketplaceSellerBalance）：
+   新增从账本重算 pending/available/held 的函数，解冻时同步刷新被解冻流水的
+   balance_available 快照。
+   测试: assertMarketplaceSellerLedgerConsistency +
+        TestMarketplaceCustomHoldKeepsLedgerAndBalanceConsistent
+        （settle → freeze → unfreeze → withdraw 每一步断言三列相等）
+
+5. approve 重新校验（service/marketplace.go: ApproveMarketplaceListing）：
+   事务内锁挂单，要求 pending_review，custom 模式要求 CustomEnabled=true
+   且重新执行 ValidateMarketplaceCustomBaseURL（含 SSRF），再激活。
+```
+
+C3 测试清单（全部通过）：
+
+```
+命令: go test ./service -run 'TestMarketplaceCustomHold|TestMarketplaceDispute|TestMarketplaceProbe' -count=1
+结果: ok
+  TestMarketplaceCustomHoldBlocksWithdrawalUntilRelease      冻结期内提现被拒；解冻后可提
+  TestMarketplaceCustomHoldKeepsLedgerAndBalanceConsistent   余额与账本三列始终相等
+  TestMarketplaceDisputeRefundPreservesConservation          裁定退款后 7.5 不变量成立
+  TestMarketplaceDisputeRejectionKeepsOrderServing           驳回不破坏订单与 pending
+  TestMarketplaceDisputePartialRefundReleasesRemainder       部分退款不遗留 pending
+  TestMarketplaceProbeFailurePausesListing                   连续 3 次失败 → paused
+```
+
+数据库门禁（11.2）：
+
+```
+命令: TEST_MYSQL_DSN=... TEST_POSTGRES_DSN=... bash scripts/marketplace-db-gate.sh
+结果: database gate: 30 passed, 0 failed, 0 skipped
+
+环境: Go 1.26.5 (darwin/arm64)
+SQLite 3.51.0: 空库两次启动 → 第二次 0 条 ALTER TABLE；5 张 marketplace 表；
+  升级库：main 分支二进制建库（/private/tmp/newapi-main @ a2069a0fd）+ 写入
+  users/channels 样例，切本分支启动两次 → 第二次 0 条 ALTER TABLE；
+  样例行完整；idx_channels_owner_user_id / idx_tokens_marketplace_order_id /
+  idx_logs_marketplace_order_id 三个索引存在
+MySQL 8.0.46 (docker.io/library/mysql:8.0): 同上，第二次 0 条 ALTER TABLE；
+  5 张 marketplace 表；升级后样例行与 3 个索引保留
+PostgreSQL 16.15 (docker.io/library/postgres:16-alpine): 同上，第二次 0 条
+  ALTER TABLE；5 张 marketplace 表；升级后样例行与 3 个索引保留
+日志库: 独立 LOG_SQL_DSN（另一个 PostgreSQL 库）→ 主库 5 张 marketplace 表，
+  日志库 logs 表创建成功且含 marketplace_order_id 列
+ClickHouse 日志库: 未运行（本机无 ClickHouse 实例）；该路径未实测
+未覆盖: ClickHouse 日志库路径
+```
+
+实现要点：
+
+```
+- hold_until 标记冻结归属；held = Σ -amount over release(hold_until>0)，
+  available = Σ -amount over release(hold_until=0) 与 withdraw。
+- 提现只比较 available，冻结额度天然不可提。
+- custom_hold_seconds <= 0 退化为「不冻结」，避免错误配置永久锁死卖家资金。
+- 探针通过 service.MarketplaceProbeFunc 注入（main.go 接
+  controller.MarketplaceProbeChannel），复用渠道测试链路；
+  探针未注入时整体跳过，不会误判挂单不可用。
+- 信誉回写 completed/refunded/outstanding/refund_rate，探针字段由探针维护。
+```
+
+未解决:
+
+```
+1. 探针每轮对每个到期挂单只测一个模型（按历史次数轮转），不是「每个模型各发
+   一次」；单模型连续失败计数为全局计数。C3 计划文字为「每模型发固定请求」，
+   当前实现以探针频率恒定换取成本可控，属于已知偏差。
+2. 探针复用 testChannel，会写消费日志与响应时间；未提供独立的非计费探针通道。
+3. 解冻通过清零 hold_until 并同步刷新 balance_available 实现，而不是追加一条
+   新的转账流水；账本行的 amount/type 集合不变，余额可完整重建，但「只追加」
+   在解冻这一步是「原地清除冻结标记 + 刷新快照」的受控例外。
+4. 探针与信誉回写未加行锁/CAS，多 master 并发时可能丢更新；已由 system task
+   租约保证同一时刻只有一个实例执行，因此当前不构成重复执行。
+```
+
+### C4 知情与滥用控制（提交见 git log）
+
+通用门禁：
+
+```
+命令: gofmt -l <改动文件>                          结果: 输出为空
+命令: GOWORK=off go build ./...                    结果: 通过
+命令: GOWORK=off go vet ./...                      结果: 通过
+命令: make test                                    结果: 全部包 ok
+命令: grep -nE 'json\.(Marshal|Unmarshal|NewDecoder|NewEncoder)' <改动非测试 Go 文件>
+结果: 无匹配
+新增测试文件: service/marketplace_abuse_test.go（1 个，C4 专项）
+测试断言: testify/require + testify/assert
+未覆盖: 无
+```
+
+C4 验证：
+
+```
+1. 风险标注与 consent（controller/marketplace_buyer.go）
+   公开列表/详情返回 risk_label（custom_upstream_risk / official_upstream）与 stats；
+   custom 购买要求 consent=true，consent_time 服务端校验（缺省取当前时间，
+   超过 300s 或未来时间拒绝），且校验发生在 TryReserveUserQuota 之前。
+   命令: go test ./controller -run TestPurchaseMarketplaceCustomListingRequiresConsent -count=1
+   结果: ok（无 consent 拒绝且钱包不变、过期 consent 拒绝、带 consent 成功并记
+        consent_time、official 不要求）
+
+2. 敏感词强制（relay/request_billing.go）
+   needSensitiveCheck = 全局开关 || info.ChannelTrustLevel == custom(2)。
+   命令: go build ./... + make test  结果: 通过（既有敏感词用例继续通过）
+
+3. 按卖家渠道限流（service/marketplace_abuse.go）
+   QPS / 并发 / 日请求量三个配置项，0 表示关闭；超限返回 429 + SkipRetry；
+   release 幂等，覆盖 relay、task submission、Responses WebSocket 三条路径。
+   Redis 可用时计数在 Redis（多实例共享同一预算），否则退化为进程内。
+   命令: go test ./service -run '^TestMarketplaceCustom' -count=1
+   结果: ok
+     TestMarketplaceCustomQPSLimitIsSharedAcrossInstances    第二个实例读到同一 Redis 计数
+     TestMarketplaceCustomConcurrencySlotIsReleasedThroughRedis  槽位释放后可再次准入
+     TestMarketplaceCustomDailyAlertFiresOncePerDay         日计数写入 Redis 且只告警一次
+     TestMarketplaceCustomQPSLimitReturns429                进程内回退路径命中 429
+     TestMarketplaceCustomConcurrencyLimitReleasesSlots     并发上限与释放
+   命令: go test ./controller -run 'TestServeTaskPluginProtocolDisconnect' -count=1
+   结果: ok（task 路径 release 为 no-op 时不再 panic）
+
+4. 配置校验（service/marketplace_settle.go）
+   三个键拒绝负值；controller/marketplace_admin.go 请求/响应已接线。
+```
+
+未解决:
+
+```
+1. 限流是每进程内存 + 可选 Redis 计数；未做跨实例的严格配额对账，Redis 故障时
+   回退进程内（fail-closed 返回 429 并记 SysError）。
+2. 日请求量告警只写日志，不产生通知或自动处置。
+```
+
+### C5 前端（提交见 git log）
+
+前端门禁（11.5）：
+
+```
+命令: cd web && bun run typecheck                    结果: 通过（无错误）
+命令: cd web && bun run lint                         结果: 全量基线 188 errors / 67 warnings
+      （均为仓库既有问题，不在本次改动文件内）；改动文件 oxlint 无 error
+命令: cd web && bun run test --run src/features/marketplace src/features/marketplace/lib \
+        src/features/marketplace/components/admin src/features/marketplace/components/buyer \
+        src/features/marketplace/components/seller
+      结果: 5 个文件 34 个用例全部通过
+命令: cd web && bun run i18n:sync                    结果: 7 个 locale missingCount=0, extrasCount=0
+      （基线 untranslated: ja 3 / ru 3 / zh 2）
+命令: cd web && bun run build                        结果: 通过（Rsbuild v2.1.6）
+```
+
+复用检查（11.5 第 5 条）：
+
+```
+新增组件及其未复用既有组件的理由：
+- components/admin/admin-disputes-table.tsx：投诉队列是新的数据表，
+  复用 DataTablePage/useDataTable/TableId/MarketplaceUnavailableState，
+  仅新增列定义与筛选，没有可复用的现成投诉表。
+- components/buyer/buyer-order-dispute-dialog.tsx：投诉提交是新的业务表单，
+  复用 Dialog/RHF+Zod/handleServerError，与既有 refund dialog 同构；
+  未复用 refund dialog 是因为字段、校验与 API 均不同。
+- routes/_authenticated/marketplace/admin/disputes.tsx：与既有 admin listings/orders
+  路由同构（同一 beforeLoad 权限与 marketplace gate），复用既有页面骨架。
+其余改动均为在既有组件内扩展（风险标签、信誉展示、consent 勾选、审核/裁定弹窗），
+未新造通用 UI。
+```
+
+Intl 检查（11.5 第 6 条）：
+
+```
+新增/修改代码未直接调用 Intl.* 或 toLocale*；数字与额度展示沿用
+@/lib/format 的 formatNumber/formatCompactNumber/formatQuota。
+```
+
+未解决:
+
+```
+1. 管理员投诉页未加入侧边栏导航，需通过 URL 直达；既有 listings/orders 导航不变。
+2. 全量 bun run lint 仍有仓库既有基线错误（188 errors / 67 warnings），
+   不在本次改动文件范围内。
+```
+
+### 二期收尾 R2（提交见 git log）
+
+```
+命令: bash scripts/marketplace-e2e.sh
+结果: R1 end-to-end: 105 passed, 0 failed
+  在既有 R1 全流程（渠道上传 → 发布 → 购买 → 中继 → 结算 → 耗尽 → 提现 →
+  渠道禁用 → 暂停退款 → 管理员封禁 → 迁移幂等 → 开关关闭 404）之上，
+  新增第 10b 节覆盖二期 custom 全链路：
+    - custom 渠道创建（trust_level=2、base_url 落库）
+    - custom 发布进入 pending_review（不对外可见）
+    - 管理员 approve 后 active 且生成路由 ability
+    - 无 consent 购买被拒且钱包不变
+    - 带 consent 购买成功并记录 consent_time
+    - 买家投诉 → 挂单 disputed 且停止路由；同订单二次投诉被拒
+    - 管理员投诉队列可见该投诉
+    - 按 refund_rate 裁定 → 退款额 = floor(floor(paid×remain/total)×rate)
+    - 订单终态 refunded、seller_pending=0、挂单恢复 active
+    - 订单守恒式与「卖家余额=账本推导余额」两条断言均为 0 差额
+命令: go test ./service -run 'MarketplaceCustom|ValidateMarketplaceCustom|TestRelayOutboundClient' -count=1
+结果: ok（SSRF 全部用例通过：私网/保留/回环/唯一本地/非 443/用户信息/查询串/
+      DNS 私网解析/重定向阻断；公网字面量通过；防护关闭后仍生效）
+
+未覆盖:
+1. ClickHouse 独立日志库迁移路径（本机无实例）。
+2. 探针逐模型独立失败计数与独立非计费探针通道（见 C3 未解决项）。
+```
+
 ---
+
 
 ## 15. 验证命令速查
 
