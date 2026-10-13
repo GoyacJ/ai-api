@@ -97,4 +97,22 @@
 
 Electron：`npm ci --ignore-scripts` 与 main.js / preload.js 语法检查通过；Electron 41.10.6 运行时校验通过；`CSC_IDENTITY_AUTO_DISCOVERY=false npm run build -- --mac --dir --config.electronDist=node_modules/electron/dist` 本机 arm64 打包通过。未签名、未发布；打包后的网关二进制 SHA256 与 PGO 构建产物一致。
 
-最终交付：`feature/token-marketplace` 已快进到已验证的合并分支。原 25 项修改恢复且未被纳入合并提交；恢复后逐文件比较一致，暂存区为空。原项目依赖安装、typecheck 通过，production build 已通过；此前并行构建在前端重建 dist 时遇到 embed 文件暂缺，前端完成后顺序重跑 Go 构建。测试容器及其匿名卷已清理。原工作区补丁和恢复校验清单保存在 `/tmp/ai-api-upstream-audit.IDBOP6/local-backup`。
+最终交付：`feature/token-marketplace` 已快进到已验证的合并分支。原 25 项修改恢复且未被纳入合并提交；恢复后逐文件比较一致，暂存区为空。原项目依赖安装、typecheck 通过，production build 已通过；此前并行构建在前端重建 dist 时遇到 embed 文件暂缺，前端完成后顺序重跑 Go 构建通过。测试容器及其匿名卷已清理。原工作区补丁和恢复校验清单保存在 `/tmp/ai-api-upstream-audit.IDBOP6/local-backup`。
+
+## 数据库命令的完整参数
+
+```sh
+# 本项目合并前版本升级 + 现代数据库
+MARKETPLACE_MAIN_WORKTREE=/tmp/ai-api-upstream-audit.IDBOP6/premerge MARKETPLACE_MYSQL_CONTAINER=ai-api-upstream-mysql MARKETPLACE_DB_GATE_PORT=13199 TEST_MYSQL_DSN='root:upstream_test@tcp(127.0.0.1:13386)/upstream_test?charset=utf8mb4&parseTime=True&loc=Local' TEST_POSTGRES_DSN='postgres://postgres:upstream_test@127.0.0.1:15436/upstream_test?sslmode=disable' bash scripts/marketplace-db-gate.sh
+# 上游 rc.44 升级 + 最低支持版本
+MARKETPLACE_MAIN_WORKTREE=/tmp/ai-api-upstream-audit.IDBOP6/released MARKETPLACE_MYSQL_CONTAINER=ai-api-upstream-mysql57 MARKETPLACE_DB_GATE_PORT=13299 TEST_MYSQL_DSN='root:upstream_test@tcp(127.0.0.1:13357)/upstream_test?charset=utf8mb4&parseTime=True&loc=Local' TEST_POSTGRES_DSN='postgres://postgres:upstream_test@127.0.0.1:15496/upstream_test?sslmode=disable' bash scripts/marketplace-db-gate.sh
+# 插件源码升级及结算合同；分别使用上面两组 TEST_* DSN
+TEST_MYSQL_DSN='root:upstream_test@tcp(127.0.0.1:13357)/upstream_test?charset=utf8mb4&parseTime=True&loc=Local' TEST_POSTGRES_DSN='postgres://postgres:upstream_test@127.0.0.1:15496/upstream_test?sslmode=disable' GOWORK=off go test ./model ./service -run 'TestMigrationSchemaStability|TestUserSessionPreviousRefreshHashMigrationConfiguredDatabases|TestMarketplaceSettlementDatabaseMatrix|TestTaskPlugin' -count=1
+TEST_MYSQL_DSN='root:upstream_test@tcp(127.0.0.1:13386)/upstream_test?charset=utf8mb4&parseTime=True&loc=Local' TEST_POSTGRES_DSN='postgres://postgres:upstream_test@127.0.0.1:15436/upstream_test?sslmode=disable' GOWORK=off go test ./model ./controller ./service -run 'TestTaskPluginLargeSourceMigrationDatabaseMatrix|TestLogExportDatabaseMatrix|TestMarketplaceSettlementDatabaseMatrix' -count=1
+# 日志导出最低版本矩阵
+AUDIT_MYSQL_DSN='root:upstream_test@tcp(127.0.0.1:13357)/upstream_test?charset=utf8mb4&parseTime=True&loc=Local' AUDIT_POSTGRES_DSN='postgres://postgres:upstream_test@127.0.0.1:15496/upstream_test?sslmode=disable' GOWORK=off go test ./controller -run TestLogExportDatabaseMatrix -v -count=1
+# 日志导出四数据库完整矩阵
+AUDIT_MYSQL_DSN='root:upstream_test@tcp(127.0.0.1:13386)/upstream_test?charset=utf8mb4&parseTime=True&loc=Local' AUDIT_POSTGRES_DSN='postgres://postgres:upstream_test@127.0.0.1:15436/upstream_test?sslmode=disable' AUDIT_CLICKHOUSE_DSN='clickhouse://default:upstream_test@127.0.0.1:19090/default' GOWORK=off go test ./controller -run TestLogExportDatabaseMatrix -v -count=1
+```
+
+以上容器属于本次合并验证，均已清理；日志与构建记录位于 `/tmp/ai-api-upstream-audit.IDBOP6/`。
