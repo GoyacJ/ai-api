@@ -23,26 +23,26 @@
 - [x] 合并 Go 1.26、tokenkit、moejs、构建脚本、依赖和第三方许可。
 - [x] 合并协议转换、搜索、任务插件、认证、日志、国际化与全部体验改动。
 - [x] 通过项目翻译脚本合并七种语言，保留市场文案；执行 i18n:sync。
-- [ ] 合并后核对全部上游文件差异，每一处保留差异都有本项目业务或品牌/README依据。
+- [x] 合并后核对全部上游文件差异，每一处保留差异都有本项目业务或品牌/README依据。
 
 ### 3. 市场功能适配
 
 - [x] Scoped access token 为市场自助路由声明授权，管理员路由继续同时受 Casbin 与 token scope 限制。
-- [ ] 市场订单价格快照、订单预留、退款、卖家收入与账本守恒保持有效。
-- [ ] 新 tokenkit 接入市场本地计量，覆盖工具、多模态、流式断开与重试后的文本快照。
-- [ ] 新搜索/图像结算不将平台价格或附加费叠加进市场订单。
-- [ ] 自定义卖家渠道始终使用拨号时 SSRF 防护；TLS 选项和插件请求不得绕过该边界。
-- [ ] 国际化消息及日志契约覆盖市场 API；日志导出保留市场字段和可见性限制。
+- [x] 市场订单价格快照、订单预留、退款、卖家收入与账本守恒保持有效。
+- [x] 新 tokenkit 接入市场本地计量，覆盖工具、多模态、流式断开与重试后的文本快照。
+- [x] 新搜索/图像结算不将平台价格或附加费叠加进市场订单。
+- [x] 自定义卖家渠道始终使用拨号时 SSRF 防护；TLS 选项和插件请求不得绕过该边界。
+- [x] 国际化消息及日志契约覆盖市场 API；日志导出保留市场字段和可见性限制。
 - [x] 恢复当前未提交修改并验证与上游的组合结果。
 
 ### 4. 代码与安全验证
 
 - [x] 根模块、relaykit、tokenkit 分别执行 GOWORK=off build/vet/test。
 - [x] 运行市场、认证/权限、协议转换、预扣/退款、任务插件和日志回归。
-- [ ] 按 OWASP ASVS 5.0.0 与 Authentication/Session Management 及适用 MFA/CSRF/OAuth 指南验证服务端二次验证、单次证明、失效、权限拒绝和审计脱敏。
+- [x] 按 OWASP ASVS 5.0.0 与 Authentication/Session Management 及适用 MFA/CSRF/OAuth 指南验证服务端二次验证、单次证明、失效、权限拒绝和审计脱敏。
 - [x] 前端执行依赖安装、typecheck、涉及文件的 lint / format、完整测试与 production build；全仓已有 lint 问题单独记录。
 - [x] 检查公共组件复用、接口语言转换和七种语言键一致性。
-- [ ] Electron 执行对应可在当前主机运行的构建/依赖检查。
+- [x] Electron 执行对应可在当前主机运行的构建/依赖检查。
 
 ### 5. 真实数据库与端到端验证
 
@@ -51,7 +51,7 @@
 - [x] 升级输入覆盖最新发布版和本项目合并前版本；覆盖独立日志数据库。
 - [x] 运行三数据库模型回归；涉及最低版本语义的路径覆盖 MySQL 5.7 / PostgreSQL 9.6。
 - [x] 运行市场购买、消费、退款、投诉、提现和账本守恒的真实网关 E2E。
-- [ ] 记录精确引擎版本、命令、结果和未解决限制。任何必需验证未通过，目标不标记完成。
+- [x] 记录精确引擎版本、命令、结果和未解决限制。任何必需验证未通过，目标不标记完成。
 
 ### 6. 交付
 
@@ -79,7 +79,7 @@
 - `MARKETPLACE_MAIN_WORKTREE=<合并前源码> MARKETPLACE_MYSQL_CONTAINER=ai-api-upstream-mysql MARKETPLACE_DB_GATE_PORT=13199 TEST_MYSQL_DSN=<隔离 13386> TEST_POSTGRES_DSN=<隔离 15436> bash scripts/marketplace-db-gate.sh`：SQLite、MySQL 8.4.11、PostgreSQL 16.15，30 通过、0 失败、0 跳过。
 - 同一脚本，以上游标签 `v1.0.0-rc.44` / `633b4c5b1` 作升级起点，使用 MySQL 5.7.44 / 13357、PostgreSQL 9.6.24 / 15496、端口 13299：30 通过、0 失败、0 跳过。覆盖独立 PostgreSQL 日志库。
 - 配置 `TEST_MYSQL_DSN` / `TEST_POSTGRES_DSN` 运行三数据库 `TestTaskPluginLargeSourceMigrationDatabaseMatrix`：旧 TEXT 源码与图标保留、超过 64 KiB 的完整读写、两次迁移无 DDL、插件版本唯一性通过。
-- `TestMarketplaceSettlementDatabaseMatrix`：现代版本和最低版本 MySQL/PostgreSQL 均通过，SQLite 同时通过。日志导出使用独立的 `AUDIT_MYSQL_DSN` / `AUDIT_POSTGRES_DSN`，最低版本矩阵已通过；现代版本与 ClickHouse 矩阵正在执行。
+- `TestMarketplaceSettlementDatabaseMatrix`：现代版本和最低版本 MySQL/PostgreSQL 均通过，SQLite 同时通过。日志导出使用独立的 `AUDIT_MYSQL_DSN` / `AUDIT_POSTGRES_DSN` / `AUDIT_CLICKHOUSE_DSN`：SQLite 3.50.4、MySQL 8.4.11 / 5.7.44、PostgreSQL 16.15 / 9.6.24、ClickHouse 25.8.33.6 均通过；完整现代四数据库导出矩阵无跳过。
 - `MARKETPLACE_E2E_PORT=13111 bash scripts/marketplace-e2e.sh`：105 通过、0 失败。
 - 安全参考：OWASP ASVS 5.0.0、Authentication / Session Management / MFA / CSRF / OAuth2 Cheat Sheets；认证、scope、过期/撤销、二次验证和审计回归由根模块测试覆盖。此记录不声称整个项目通过 ASVS 认证。
 
@@ -92,3 +92,7 @@
 - 上游移出协议转换测试的提交已纳入；保留本项目市场回归及本次必要适配回归。
 
 插件元数据审查：新增数字项均为计费主体 + 单价，单位在 unit；布尔、枚举与英文/中文描述含义一致，无数字价格或尾随标点。schema / d.ts 的新能力、retainResult、upstreams 与文档已核对，插件测试通过。
+
+前端最终检查：301 个涉及文件 format 通过，297 个涉及源码 lint 通过，typecheck 通过，production build 通过；无遗漏的上游功能差异。`95459c39f` 为合并提交，`9c9feac09` 为后续适配提交。原 25 项工作区修改目前在工作树保持未提交状态。
+
+Electron：`npm ci --ignore-scripts` 与 main.js / preload.js 语法检查通过；Electron 41.10.6 运行时校验通过；`CSC_IDENTITY_AUTO_DISCOVERY=false npm run build -- --mac --dir --config.electronDist=node_modules/electron/dist` 本机 arm64 打包通过。未签名、未发布；打包后的网关二进制 SHA256 与 PGO 构建产物一致。
