@@ -215,12 +215,14 @@ func notifyMarketplaceSellerListingPaused(listing *model.MarketplaceListing, rea
 	content := fmt.Sprintf("您的市场挂单「%s」（#%d）已因渠道异常下架，原因：%s。"+
 		"买家可在挂单暂停后申请退款；挂单暂停超过配置时长后系统会自动退款。",
 		listing.Title, listing.Id, common.LocalLogPreview(reason))
+	user, err := model.GetUserById(listing.SellerId, false)
+	if err != nil {
+		common.SysError(common.LogText("failed to load marketplace seller for notify: %s", err.Error()))
+		return
+	}
+	// Capture the recipient before dispatching the asynchronous notification.
+	// No database query should outlive the operation that found this listing.
 	gopool.Go(func() {
-		user, err := model.GetUserById(listing.SellerId, false)
-		if err != nil {
-			common.SysError("failed to load marketplace seller for notify: " + err.Error())
-			return
-		}
 		if err := NotifyUser(user.Id, user.Email, user.GetSetting(),
 			dto.NewNotify(dto.NotifyTypeChannelUpdate, subject, content, nil)); err != nil {
 			common.SysError("failed to notify marketplace seller: " + err.Error())

@@ -72,6 +72,18 @@ async function chineseTranslator() {
 }
 
 describe('usage log CSV export', () => {
+  test('marketplace consume rows retain the funding order in user and administrator exports', async () => {
+    const t = await chineseTranslator()
+    const log = { ...consumeLog, marketplace_order_id: 91 }
+
+    for (const isAdmin of [false, true]) {
+      const header = getLogCsvHeader(isAdmin, t)
+      const row = getLogCsvRow(log, isAdmin, t)
+      expect(header).toContain('Order ID')
+      expect(row[header.indexOf('Order ID')]).toBe('91')
+    }
+  })
+
   test('header in the user view has no user or channel column', async () => {
     const t = await chineseTranslator()
 
@@ -112,6 +124,7 @@ describe('usage log CSV export', () => {
       '203.0.113.9',
       'req-1',
       '',
+      '',
     ])
   })
 
@@ -132,7 +145,7 @@ describe('usage log CSV export', () => {
 
     expect(row.slice(1, 2)).toEqual(['充值'])
     expect(row.slice(5, 12)).toEqual(['', '', '', '', '', '', ''])
-    expect(row.at(-1)).toBe('充值 $5')
+    expect(row.at(-2)).toBe('充值 $5')
   })
 
   test('cells are quoted and text that starts a formula stays text', () => {

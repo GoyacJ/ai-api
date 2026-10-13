@@ -51,6 +51,7 @@ export function getLogCsvHeader(isAdmin: boolean, t: Translate): string[] {
     t('IP'),
     t('Request ID'),
     t('Details'),
+    t('Order ID'),
   ]
 }
 
@@ -91,6 +92,7 @@ export function getLogCsvRow(
     log.ip ?? '',
     log.request_id ?? '',
     renderLogContent(other, t) ?? log.content ?? '',
+    log.marketplace_order_id ? String(log.marketplace_order_id) : '',
   ]
 }
 

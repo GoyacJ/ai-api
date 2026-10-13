@@ -1,14 +1,79 @@
 package model
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 	"gorm.io/gorm/utils/tests"
 )
+
+type legacyTaskPluginSource struct {
+	TaskPlugin
+	Source string `gorm:"type:text;not null"`
+	Icon   string `gorm:"type:text"`
+}
+
+func TestTaskPluginLargeSourceMigrationDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var dsn string
+			switch dialect {
+			case "sqlite":
+				dsn = "local"
+				previousPath := common.SQLitePath
+				common.SQLitePath = filepath.Join(t.TempDir(), "plugins.db")
+				t.Cleanup(func() { common.SQLitePath = previousPath })
+			case "mysql":
+				dsn = os.Getenv("TEST_MYSQL_DSN")
+			case "postgres":
+				dsn = os.Getenv("TEST_POSTGRES_DSN")
+			}
+			if dsn == "" {
+				t.Skip("test database DSN is not configured")
+			}
+			t.Setenv("TASK_PLUGIN_MIGRATION_DSN", dsn)
+			db, _, err := chooseDB("TASK_PLUGIN_MIGRATION_DSN", false)
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+			recorder := &migrationSQLRecorder{}
+			db = db.Session(&gorm.Session{Logger: recorder})
+			const table = "task_plugin_source_migration"
+			t.Cleanup(func() { require.NoError(t, db.Migrator().DropTable(table)) })
+			require.NoError(t, db.Table(table).AutoMigrate(&legacyTaskPluginSource{}))
+			old := legacyTaskPluginSource{
+				TaskPlugin: TaskPlugin{Key: "migration", Version: "1.0.0", APIVersion: 1, SourceHash: "old"},
+				Source:     "existing plugin", Icon: "existing icon",
+			}
+			require.NoError(t, db.Table(table).Create(&old).Error)
+			require.NoError(t, db.Table(table).AutoMigrate(&TaskPlugin{}))
+			var saved TaskPlugin
+			require.NoError(t, db.Table(table).First(&saved, old.Id).Error)
+			assert.Equal(t, LongText(old.Source), saved.Source)
+			assert.Equal(t, LongText(old.Icon), saved.Icon)
+			large := LongText(strings.Repeat("plugin payload ", 8192))
+			require.NoError(t, db.Table(table).Where("id = ?", old.Id).Updates(map[string]any{"source": large, "icon": large}).Error)
+			for range 2 {
+				recorder.reset()
+				require.NoError(t, db.Table(table).AutoMigrate(&TaskPlugin{}))
+				assert.Empty(t, recorder.schemaMutations(), "restart must not rewrite the plugin schema")
+				require.NoError(t, db.Table(table).First(&saved, old.Id).Error)
+				assert.Equal(t, large, saved.Source)
+				assert.Equal(t, large, saved.Icon)
+			}
+			duplicate := TaskPlugin{Key: old.Key, Version: old.Version, APIVersion: 1, Source: "duplicate", SourceHash: "duplicate"}
+			assert.Error(t, db.Table(table).Create(&duplicate).Error, "the migration must preserve plugin version uniqueness")
+		})
+	}
+}
 
 func setupTaskPluginModelTest(t *testing.T) {
 	t.Helper()

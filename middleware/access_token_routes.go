@@ -50,6 +50,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/user/marketplace/orders/:id":                 accessTokenScopeRule("marketplace_self:read"),
 	"GET /api/user/marketplace/ledger":                     accessTokenScopeRule("marketplace_self:read"),
 	"GET /api/user/marketplace/ledger/summary":             accessTokenScopeRule("marketplace_self:read"),
+	"POST /api/user/marketplace/channels/fetch_models":     accessTokenScopeRule("marketplace_self:write"),
 	"POST /api/user/marketplace/channels":                  accessTokenScopeRule("marketplace_self:write"),
 	"POST /api/user/marketplace/channels/:id/test":         accessTokenScopeRule("marketplace_self:write"),
 	"POST /api/user/marketplace/channels/:id/fetch_models": accessTokenScopeRule("marketplace_self:write"),

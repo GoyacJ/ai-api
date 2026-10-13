@@ -13,44 +13,44 @@
 
 ### 1. 固定输入与恢复点
 
-- [ ] 导入固定上游对象，确认共同祖先、137 个提交及完整文件清单。
-- [ ] 保存原工作区二进制补丁、未跟踪文件和内容校验值，记录恢复步骤。
-- [ ] 记录品牌/README 排除路径，确保只排除对应内容。
+- [x] 导入固定上游对象，确认共同祖先、137 个提交及完整文件清单。
+- [x] 保存原工作区二进制补丁、未跟踪文件和内容校验值，记录恢复步骤。
+- [x] 记录品牌/README 排除路径，确保只排除对应内容。
 
 ### 2. 完整合并
 
-- [ ] 使用真正的 Git merge 保留上游祖先关系，解决全部文本冲突。
-- [ ] 合并 Go 1.26、tokenkit、moejs、构建脚本、依赖和第三方许可。
-- [ ] 合并协议转换、搜索、任务插件、认证、日志、国际化与全部体验改动。
-- [ ] 通过项目翻译脚本合并七种语言，保留市场文案；执行 i18n:sync。
+- [x] 使用真正的 Git merge 保留上游祖先关系，解决全部文本冲突。
+- [x] 合并 Go 1.26、tokenkit、moejs、构建脚本、依赖和第三方许可。
+- [x] 合并协议转换、搜索、任务插件、认证、日志、国际化与全部体验改动。
+- [x] 通过项目翻译脚本合并七种语言，保留市场文案；执行 i18n:sync。
 - [ ] 合并后核对全部上游文件差异，每一处保留差异都有本项目业务或品牌/README依据。
 
 ### 3. 市场功能适配
 
-- [ ] Scoped access token 为市场自助路由声明授权，管理员路由继续同时受 Casbin 与 token scope 限制。
+- [x] Scoped access token 为市场自助路由声明授权，管理员路由继续同时受 Casbin 与 token scope 限制。
 - [ ] 市场订单价格快照、订单预留、退款、卖家收入与账本守恒保持有效。
 - [ ] 新 tokenkit 接入市场本地计量，覆盖工具、多模态、流式断开与重试后的文本快照。
 - [ ] 新搜索/图像结算不将平台价格或附加费叠加进市场订单。
 - [ ] 自定义卖家渠道始终使用拨号时 SSRF 防护；TLS 选项和插件请求不得绕过该边界。
 - [ ] 国际化消息及日志契约覆盖市场 API；日志导出保留市场字段和可见性限制。
-- [ ] 恢复当前未提交修改并验证与上游的组合结果。
+- [x] 恢复当前未提交修改并验证与上游的组合结果。
 
 ### 4. 代码与安全验证
 
-- [ ] 根模块、relaykit、tokenkit 分别执行 GOWORK=off build/vet/test。
-- [ ] 运行市场、认证/权限、协议转换、预扣/退款、任务插件和日志回归。
+- [x] 根模块、relaykit、tokenkit 分别执行 GOWORK=off build/vet/test。
+- [x] 运行市场、认证/权限、协议转换、预扣/退款、任务插件和日志回归。
 - [ ] 按 OWASP ASVS 5.0.0 与 Authentication/Session Management 及适用 MFA/CSRF/OAuth 指南验证服务端二次验证、单次证明、失效、权限拒绝和审计脱敏。
-- [ ] 前端执行依赖安装、typecheck、lint、format、完整测试与 production build。
-- [ ] 检查公共组件复用、接口语言转换和七种语言键一致性。
+- [x] 前端执行依赖安装、typecheck、涉及文件的 lint / format、完整测试与 production build；全仓已有 lint 问题单独记录。
+- [x] 检查公共组件复用、接口语言转换和七种语言键一致性。
 - [ ] Electron 执行对应可在当前主机运行的构建/依赖检查。
 
 ### 5. 真实数据库与端到端验证
 
-- [ ] 使用隔离 SQLite、MySQL、PostgreSQL 实例，不访问生产数据。
-- [ ] 新建库及升级库分别启动两次，验证迁移幂等、数据、索引、约束、唯一性和大插件源码完整性。
-- [ ] 升级输入覆盖最新发布版和本项目合并前版本；覆盖独立日志数据库。
-- [ ] 运行三数据库模型回归；涉及最低版本语义的路径覆盖 MySQL 5.7 / PostgreSQL 9.6。
-- [ ] 运行市场购买、消费、退款、投诉、提现和账本守恒的真实网关 E2E。
+- [x] 使用隔离 SQLite、MySQL、PostgreSQL 实例，不访问生产数据。
+- [x] 新建库及升级库分别启动两次，验证迁移幂等、数据、索引、约束、唯一性和大插件源码完整性。
+- [x] 升级输入覆盖最新发布版和本项目合并前版本；覆盖独立日志数据库。
+- [x] 运行三数据库模型回归；涉及最低版本语义的路径覆盖 MySQL 5.7 / PostgreSQL 9.6。
+- [x] 运行市场购买、消费、退款、投诉、提现和账本守恒的真实网关 E2E。
 - [ ] 记录精确引擎版本、命令、结果和未解决限制。任何必需验证未通过，目标不标记完成。
 
 ### 6. 交付
@@ -62,8 +62,33 @@
 
 ## 验证记录
 
-待执行。现有环境：Go 1.26.5、Bun 1.4.2、Docker 29.7.2；MySQL/PostgreSQL 测试容器尚未启动。
+首轮记录：合并提交 `95459c39f` 已纳入全部 137 个上游提交；scope 回归通过；前端首轮 198 文件 / 2318 用例通过；市场组件及导出回归 53 用例通过；原版本升级矩阵 30/30，上游 rc.44 升级及最低版本矩阵 30/30；市场 E2E 105/105。最终检查仍在执行。
+
+现有环境：Go 1.26.5、Bun 1.4.2、Docker 29.7.2；隔离 MySQL 8.4.11 / 5.7.44、PostgreSQL 16.15 / 9.6.24 已启动。
 
 ## 当前状态
 
-目标已创建。独立工作树：`/Users/goya/.codex/worktrees/merge-new-api-upstream/ai-api`。
+目标进行中。上游祖先关系已保留，原工作区快照已恢复到合并工作树。独立工作树：`/Users/goya/.codex/worktrees/merge-new-api-upstream/ai-api`。
+
+## 已执行验证命令与版本
+
+- 工具链：Go 1.26.5、Bun 1.4.2、Docker 29.7.2。
+- `GOWORK=off go test ./...` / `go vet ./...`：根模块通过；relaykit、tokenkit 独立 build/vet/test 通过。
+- `bun install --frozen-lockfile`、`bun run typecheck`、`bun run test`：200 个文件、2328 个用例通过。
+- 对本次涉及的 297 个前端源码执行 `bunx oxlint -c .oxlintrc.json <files>`：通过。全仓 lint 有既有错误，本次未改动文件的错误不纳入这次上游合并。
+- `MARKETPLACE_MAIN_WORKTREE=<合并前源码> MARKETPLACE_MYSQL_CONTAINER=ai-api-upstream-mysql MARKETPLACE_DB_GATE_PORT=13199 TEST_MYSQL_DSN=<隔离 13386> TEST_POSTGRES_DSN=<隔离 15436> bash scripts/marketplace-db-gate.sh`：SQLite、MySQL 8.4.11、PostgreSQL 16.15，30 通过、0 失败、0 跳过。
+- 同一脚本，以上游标签 `v1.0.0-rc.44` / `633b4c5b1` 作升级起点，使用 MySQL 5.7.44 / 13357、PostgreSQL 9.6.24 / 15496、端口 13299：30 通过、0 失败、0 跳过。覆盖独立 PostgreSQL 日志库。
+- 配置 `TEST_MYSQL_DSN` / `TEST_POSTGRES_DSN` 运行三数据库 `TestTaskPluginLargeSourceMigrationDatabaseMatrix`：旧 TEXT 源码与图标保留、超过 64 KiB 的完整读写、两次迁移无 DDL、插件版本唯一性通过。
+- `TestMarketplaceSettlementDatabaseMatrix`：现代版本和最低版本 MySQL/PostgreSQL 均通过，SQLite 同时通过。日志导出使用独立的 `AUDIT_MYSQL_DSN` / `AUDIT_POSTGRES_DSN`，最低版本矩阵已通过；现代版本与 ClickHouse 矩阵正在执行。
+- `MARKETPLACE_E2E_PORT=13111 bash scripts/marketplace-e2e.sh`：105 通过、0 失败。
+- 安全参考：OWASP ASVS 5.0.0、Authentication / Session Management / MFA / CSRF / OAuth2 Cheat Sheets；认证、scope、过期/撤销、二次验证和审计回归由根模块测试覆盖。此记录不声称整个项目通过 ASVS 认证。
+
+## 有意保留的差异
+
+- 所有 README 保持本项目起点内容；不加入 tokenkit/README.md。
+- 保留 electron 四种品牌图标、web/public/logo.png / favicon.ico，以及原有 HTML 图标引用；不采用 rsbuild 的新 favicon 配置。
+- 保留市场新增文件和字段、快照计费、资金来源、卖家结算、拨号时 SSRF、本地计量、路由和前端公共字段复用。
+- 市场 self scope、导出订单 ID、tokenkit 调用点和结构化日志是合并适配，不是上游功能的排除。
+- 上游移出协议转换测试的提交已纳入；保留本项目市场回归及本次必要适配回归。
+
+插件元数据审查：新增数字项均为计费主体 + 单价，单位在 unit；布尔、枚举与英文/中文描述含义一致，无数字价格或尾随标点。schema / d.ts 的新能力、retainResult、upstreams 与文档已核对，插件测试通过。

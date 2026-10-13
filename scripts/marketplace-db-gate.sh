@@ -146,9 +146,9 @@ else
   mysql_cli() { docker exec -i "${MYSQL_CONTAINER}" mysql -u"${MYSQL_USER}" -p"${MYSQL_PASSWORD}" "$@"; }
   MYSQL_FRESH_DSN="${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DB}?charset=utf8mb4&parseTime=True&loc=Local"
   MYSQL_VERSION=$(docker exec "${MYSQL_CONTAINER}" mysql -u"${MYSQL_USER}" -p"${MYSQL_PASSWORD}" -N -B -e "SELECT VERSION();" 2>/dev/null | tr -d '\r')
-  echo "  engine: MySQL ${MYSQL_VERSION} (docker.io/library/mysql:8.0)"
+  echo "  engine: MySQL ${MYSQL_VERSION}"
 
-  mysql_cli -e "DROP DATABASE IF EXISTS ${MYSQL_DB}; CREATE DATABASE ${MYSQL_DB};" >/dev/null 2>&1 \
+  mysql_cli -e "DROP DATABASE IF EXISTS ${MYSQL_DB}; CREATE DATABASE ${MYSQL_DB} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" >/dev/null 2>&1 \
     && ok "created fresh MySQL database" || fail "could not create MySQL database"
   if start_server "${WORK_DIR}/new-api" "${WORK_DIR}/mysql-fresh-1.log" "${MYSQL_FRESH_DSN}"; then
     ok "fresh MySQL database starts"
@@ -167,7 +167,7 @@ else
   fi
 
   if [[ "${HAVE_MAIN}" == "1" ]]; then
-    mysql_cli -e "DROP DATABASE IF EXISTS ${MYSQL_DB}; CREATE DATABASE ${MYSQL_DB};" >/dev/null 2>&1
+    mysql_cli -e "DROP DATABASE IF EXISTS ${MYSQL_DB}; CREATE DATABASE ${MYSQL_DB} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" >/dev/null 2>&1
     if start_server "${WORK_DIR}/new-api-main" "${WORK_DIR}/mysql-main.log" "${MYSQL_FRESH_DSN}"; then
       ok "main-branch binary created the MySQL upgrade database"
       stop_server
@@ -212,7 +212,7 @@ else
   psql_cli() { psql -h "${PG_HOST}" -p "${PG_PORT}" -U "${PG_USER}" -d postgres "$@"; }
   PG_FRESH_DSN="postgres://${PG_USER}:${PG_PASSWORD}@${PG_HOST}:${PG_PORT}/${PG_DB}?sslmode=disable"
   PG_VERSION=$(psql -h "${PG_HOST}" -p "${PG_PORT}" -U "${PG_USER}" -d postgres -tAc "SHOW server_version;" 2>/dev/null)
-  echo "  engine: PostgreSQL ${PG_VERSION} (docker.io/library/postgres:16-alpine)"
+  echo "  engine: PostgreSQL ${PG_VERSION}"
 
   psql_cli -c "DROP DATABASE IF EXISTS ${PG_DB};" >/dev/null 2>&1
   psql_cli -c "CREATE DATABASE ${PG_DB};" >/dev/null 2>&1 \
