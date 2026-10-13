@@ -55,10 +55,10 @@
 
 ### 6. 交付
 
-- [ ] 核对原工作区内容未被覆盖；确认未提交修改的恢复与兼容结果。
-- [ ] 完成合并提交与必要适配提交，记录上游截止 SHA、排除清单和验证证据。
-- [ ] 将已验证结果安全同步回项目分支，保留用户修改状态。
-- [ ] 更新本计划各项状态并交付可审查差异；不自动推送、发布或部署。
+- [x] 核对原工作区内容未被覆盖；确认未提交修改的恢复与兼容结果。
+- [x] 完成合并提交与必要适配提交，记录上游截止 SHA、排除清单和验证证据。
+- [x] 将已验证结果安全同步回项目分支，保留用户修改状态。
+- [x] 更新本计划各项状态并交付可审查差异；不自动推送、发布或部署。
 
 ## 验证记录
 
@@ -68,7 +68,7 @@
 
 ## 当前状态
 
-目标进行中。上游祖先关系已保留，原工作区快照已恢复到合并工作树。独立工作树：`/Users/goya/.codex/worktrees/merge-new-api-upstream/ai-api`。
+目标已完成。已同步到 `feature/token-marketplace`，原 25 项修改仍未提交，逐文件内容与验证工作树一致。独立工作树保留供审查：`/Users/goya/.codex/worktrees/merge-new-api-upstream/ai-api`。
 
 ## 已执行验证命令与版本
 
@@ -85,7 +85,7 @@
 
 ## 有意保留的差异
 
-- 所有 README 保持本项目起点内容；不加入 tokenkit/README.md。
+- 所有 README 保持本项目起点内容；不加入 tokenkit/README.md；不保留仅用于上游 README 更新的八张新增截图。
 - 保留 electron 四种品牌图标、web/public/logo.png / favicon.ico，以及原有 HTML 图标引用；不采用 rsbuild 的新 favicon 配置。
 - 保留市场新增文件和字段、快照计费、资金来源、卖家结算、拨号时 SSRF、本地计量、路由和前端公共字段复用。
 - 市场 self scope、导出订单 ID、tokenkit 调用点和结构化日志是合并适配，不是上游功能的排除。
@@ -96,3 +96,5 @@
 前端最终检查：301 个涉及文件 format 通过，297 个涉及源码 lint 通过，typecheck 通过，production build 通过；无遗漏的上游功能差异。`95459c39f` 为合并提交，`9c9feac09` 为后续适配提交。原 25 项工作区修改目前在工作树保持未提交状态。
 
 Electron：`npm ci --ignore-scripts` 与 main.js / preload.js 语法检查通过；Electron 41.10.6 运行时校验通过；`CSC_IDENTITY_AUTO_DISCOVERY=false npm run build -- --mac --dir --config.electronDist=node_modules/electron/dist` 本机 arm64 打包通过。未签名、未发布；打包后的网关二进制 SHA256 与 PGO 构建产物一致。
+
+最终交付：`feature/token-marketplace` 已快进到已验证的合并分支。原 25 项修改恢复且未被纳入合并提交；恢复后逐文件比较一致，暂存区为空。原项目依赖安装、typecheck 通过，production build 已通过；此前并行构建在前端重建 dist 时遇到 embed 文件暂缺，前端完成后顺序重跑 Go 构建。测试容器及其匿名卷已清理。原工作区补丁和恢复校验清单保存在 `/tmp/ai-api-upstream-audit.IDBOP6/local-backup`。
