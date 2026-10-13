@@ -4,6 +4,7 @@ import (
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/service/authz"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -74,8 +75,8 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 	adminSettingsRoute := apiRouter.Group("/marketplace/admin")
 	adminSettingsRoute.Use(middleware.AdminAuth())
 	{
-		adminSettingsRoute.GET("/settings", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceSettings)
-		adminSettingsRoute.PUT("/settings", middleware.RequirePermission(authz.MarketplaceWrite), controller.UpdateAdminMarketplaceSettings)
+		handlePermissionRoute(adminSettingsRoute, http.MethodGet, "/settings", authz.MarketplaceRead, controller.GetAdminMarketplaceSettings)
+		handlePermissionRoute(adminSettingsRoute, http.MethodPut, "/settings", authz.MarketplaceWrite, controller.UpdateAdminMarketplaceSettings)
 	}
 
 	// 其余管理员接口在关闭时一律 404。MarketplaceEnabled 放在 AdminAuth 之前，
@@ -84,12 +85,12 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 	adminRoute := apiRouter.Group("/marketplace/admin")
 	adminRoute.Use(middleware.MarketplaceEnabled(), middleware.AdminAuth())
 	{
-		adminRoute.GET("/listings", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceListings)
-		adminRoute.POST("/listings/:id/approve", middleware.RequirePermission(authz.MarketplaceOperate), controller.ApproveMarketplaceListing)
-		adminRoute.POST("/listings/:id/ban", middleware.RequirePermission(authz.MarketplaceOperate), controller.BanMarketplaceListing)
-		adminRoute.GET("/orders", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceOrders)
-		adminRoute.POST("/orders/:id/refund", middleware.RequirePermission(authz.MarketplaceOperate), controller.AdminRefundMarketplaceOrder)
-		adminRoute.GET("/disputes", middleware.RequirePermission(authz.MarketplaceRead), controller.GetAdminMarketplaceDisputes)
-		adminRoute.POST("/disputes/:id/resolve", middleware.RequirePermission(authz.MarketplaceOperate), controller.ResolveMarketplaceDispute)
+		handlePermissionRoute(adminRoute, http.MethodGet, "/listings", authz.MarketplaceRead, controller.GetAdminMarketplaceListings)
+		handlePermissionRoute(adminRoute, http.MethodPost, "/listings/:id/approve", authz.MarketplaceOperate, controller.ApproveMarketplaceListing)
+		handlePermissionRoute(adminRoute, http.MethodPost, "/listings/:id/ban", authz.MarketplaceOperate, controller.BanMarketplaceListing)
+		handlePermissionRoute(adminRoute, http.MethodGet, "/orders", authz.MarketplaceRead, controller.GetAdminMarketplaceOrders)
+		handlePermissionRoute(adminRoute, http.MethodPost, "/orders/:id/refund", authz.MarketplaceOperate, controller.AdminRefundMarketplaceOrder)
+		handlePermissionRoute(adminRoute, http.MethodGet, "/disputes", authz.MarketplaceRead, controller.GetAdminMarketplaceDisputes)
+		handlePermissionRoute(adminRoute, http.MethodPost, "/disputes/:id/resolve", authz.MarketplaceOperate, controller.ResolveMarketplaceDispute)
 	}
 }
