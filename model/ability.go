@@ -2,11 +2,13 @@ package model
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 
 	"github.com/samber/lo"
@@ -164,7 +166,7 @@ func GetChannel(
 
 // filterAbilitiesByConstraints applies the same ChannelSatisfiesFilters
 // predicate used by the memory-cache path. A failed channel lookup fails
-// closed when a task-plugin identity is required and fails open otherwise.
+// closed so ownership and task-plugin identity checks cannot be bypassed.
 func filterAbilitiesByConstraints(abilities []Ability, modelName string, filters []dto.ChannelFilter) []Ability {
 	if len(abilities) == 0 {
 		return nil
@@ -182,11 +184,19 @@ func filterAbilitiesByConstraints(abilities []Ability, modelName string, filters
 
 	var channels []*Channel
 	if err := DB.Where("id IN ?", channelIds).Find(&channels).Error; err != nil {
-		if identityFilterRequiresKey(filters) {
-			return nil
-		}
-		return abilities
+		return nil
 	}
+
+	// Marketplace routing is derived from the listing relation rather than stored on
+	// the channel row, so it must be resolved here too. Without this the check below
+	// would compare ability groups against a channel whose MarketplaceListingId is
+	// still zero, dropping every marketplace candidate on the database selection
+	// path (memory cache disabled, or a cold cache).
+	// A failure here must not remove candidates: the listing relation only ADDS a
+	// marketplace routing group, so a missing or unreadable marketplace table must
+	// leave the pre-existing routes intact rather than dropping every channel that
+	// happens to be owner-scoped.
+	attachMarketplaceListingIds(channels)
 
 	channelsByID := make(map[int]*Channel, len(channels))
 	for _, channel := range channels {
@@ -196,11 +206,93 @@ func filterAbilitiesByConstraints(abilities []Ability, modelName string, filters
 	filtered := make([]Ability, 0, len(abilities))
 	for _, ability := range abilities {
 		channel := channelsByID[ability.ChannelId]
+		if channel != nil && !slices.Contains(channel.GetRoutingGroups(), ability.Group) {
+			continue
+		}
 		if ok, _ := ChannelSatisfiesFilters(channel, modelName, filters); ok {
 			filtered = append(filtered, ability)
 		}
 	}
 	return filtered
+}
+
+// ensureMarketplaceListingId fills in the active listing for a single channel
+// whose relation has not been resolved yet.
+//
+// It is the write-path counterpart of attachMarketplaceListingIds: the abilities
+// rebuild derives routing groups from the channel, so a missing relation would
+// silently omit the marketplace group from the rebuilt set.
+//
+// A lookup failure is deliberately non-fatal. The relation only ADDS a routing
+// group, and propagating the error would abort the caller's whole update — a
+// channel edit would start failing on any deployment whose schema predates the
+// marketplace tables. Leaving the field at zero in that case matches the
+// pre-marketplace behaviour exactly.
+func ensureMarketplaceListingId(tx *gorm.DB, channel *Channel) {
+	if channel == nil || channel.Id <= 0 {
+		return
+	}
+	query := DB
+	if tx != nil {
+		query = tx
+	}
+	// The table must be checked before querying it. On PostgreSQL a failed
+	// statement aborts the entire transaction ("current transaction is aborted"),
+	// so probing an absent table here would poison the caller's transaction and
+	// break an otherwise valid channel update. A deployment whose schema predates
+	// the marketplace has no listings, which is exactly the "no route" case.
+	if !query.Migrator().HasTable(&MarketplaceListing{}) {
+		channel.MarketplaceListingId = 0
+		return
+	}
+	var listing MarketplaceListing
+	err := query.Where("channel_id = ?", channel.Id).First(&listing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		// No listing at all: the channel serves no marketplace route.
+		channel.MarketplaceListingId = 0
+		return
+	}
+	if err != nil {
+		common.SysLog(common.LogText(
+			"failed to resolve the marketplace listing for channel %d, its marketplace route is left unchanged: %v", channel.Id, err))
+		return
+	}
+	if listing.Status == constant.MarketplaceListingStatusActive {
+		channel.MarketplaceListingId = listing.Id
+		return
+	}
+	// The listing is paused, banned, in review or still a draft: it grants no
+	// marketplace route.
+	channel.MarketplaceListingId = 0
+}
+
+// attachMarketplaceListingIds fills in the active listing that grants each
+// channel its marketplace routing group.
+//
+// The relation lives in marketplace_listings, so a channel loaded straight from
+// the database does not carry it. Resolving it here keeps the database selection
+// path consistent with the cached one.
+//
+// A lookup failure is deliberately non-fatal: the relation only adds a
+// marketplace routing group, and the guard below already skips an ability whose
+// group the channel does not serve. Treating a missing table as fatal would drop
+// unrelated routes on deployments where the marketplace schema is absent.
+func attachMarketplaceListingIds(channels []*Channel) {
+	if len(channels) == 0 {
+		return
+	}
+	byChannel, err := ActiveMarketplaceListingByChannel()
+	if err != nil {
+		common.SysLog(common.LogText(
+			"failed to resolve marketplace listings during channel selection, marketplace routes are unavailable for this lookup: %v", err))
+		return
+	}
+	for _, channel := range channels {
+		if channel == nil {
+			continue
+		}
+		channel.MarketplaceListingId = byChannel[channel.Id]
+	}
 }
 
 func identityFilterRequiresKey(filters []dto.ChannelFilter) bool {
@@ -214,7 +306,7 @@ func identityFilterRequiresKey(filters []dto.ChannelFilter) bool {
 
 func (channel *Channel) AddAbilities(tx *gorm.DB) error {
 	models_ := strings.Split(channel.Models, ",")
-	groups_ := strings.Split(channel.Group, ",")
+	groups_ := channel.GetRoutingGroups()
 	abilitySet := make(map[string]struct{})
 	abilities := make([]Ability, 0, len(models_))
 	for _, model := range models_ {
@@ -284,9 +376,17 @@ func (channel *Channel) UpdateAbilities(tx *gorm.DB) error {
 		return err
 	}
 
+	// Marketplace routing is derived from the listing relation rather than stored on
+	// the channel row, so a channel loaded straight from the database would rebuild
+	// its abilities WITHOUT the marketplace group — and because this function
+	// deletes the channel's abilities first, that would permanently drop a live
+	// listing's route on the next unrelated edit. Resolve the relation here so the
+	// rebuild is complete regardless of how the caller obtained the channel.
+	ensureMarketplaceListingId(tx, channel)
+
 	// Then add new abilities
 	models_ := channel.GetModels()
-	groups_ := strings.Split(channel.Group, ",")
+	groups_ := channel.GetRoutingGroups()
 	abilitySet := make(map[string]struct{})
 	abilities := make([]Ability, 0, len(models_))
 	for _, model := range models_ {

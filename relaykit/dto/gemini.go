@@ -149,11 +149,18 @@ func (r *GeminiChatRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	}
 
 	inputText := strings.Join(inputTexts, "\n")
-	return &types.TokenCountMeta{
+	meta := &types.TokenCountMeta{
 		CombineText: inputText,
 		Files:       files,
 		MaxTokens:   maxTokens,
 	}
+	if r.GenerationConfig.CandidateCount != nil {
+		meta.BillingRatios = map[string]float64{"candidate_count": float64(*r.GenerationConfig.CandidateCount)}
+	}
+	if len(r.Tools) > 0 || r.ToolConfig != nil {
+		meta.ToolsCount = 1
+	}
+	return meta
 }
 
 func (r *GeminiChatRequest) IsStream(c *http.Request) bool {

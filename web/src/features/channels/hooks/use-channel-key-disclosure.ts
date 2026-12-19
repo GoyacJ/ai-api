@@ -21,16 +21,20 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useSecureVerification } from '@/features/auth/secure-verification'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
-
-import { getChannelKey } from '../api'
 
 export function useChannelKeyDisclosure(
   open: boolean,
   channelId: number | null
 ) {
+  const {
+    api: { getChannelKey },
+    owned,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const verification = useSecureVerification()
   const cancelVerification = verification.cancel
@@ -58,7 +62,7 @@ export function useChannelKeyDisclosure(
     operation.current = current
     try {
       const proof = await requestVerification({
-        scope: 'channel.key.read',
+        scope: owned ? 'channel.own.key.read' : 'channel.key.read',
         context: { channel_id: channelId },
         title: t('Verify to view channel key'),
         description: t(
@@ -88,7 +92,7 @@ export function useChannelKeyDisclosure(
         setIsChannelKeyLoading(false)
       }
     }
-  }, [channelId, open, requestVerification, t])
+  }, [channelId, open, requestVerification, t, getChannelKey, owned])
 
   const channelKey =
     open && disclosedKey?.channelId === channelId ? disclosedKey.key : null

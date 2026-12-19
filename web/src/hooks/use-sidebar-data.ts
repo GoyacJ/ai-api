@@ -118,7 +118,7 @@ export function useSidebarData(): SidebarData {
           ...(showMarketplace
             ? [
                 {
-                  title: t('Token Market'),
+                  title: t('Package marketplace'),
                   url: '/marketplace',
                   icon: Store,
                 },
@@ -135,17 +135,22 @@ export function useSidebarData(): SidebarData {
             url: '/wallet',
             icon: Wallet,
           },
-          // Orders, listings and earnings moved into the wallet tabs; only the
-          // channel manager stays a top-level personal entry.
-          ...(showMarketplace
-            ? [
-                {
-                  title: t('My Channels'),
-                  url: '/marketplace/my/channels',
-                  icon: PlugZap,
-                },
-              ]
-            : []),
+          {
+            title: t('My Channels'),
+            url: '/marketplace/my/channels',
+            icon: PlugZap,
+          },
+          { title: t('Model pricing'), url: '/model-pricing/user', icon: Box },
+          {
+            title: t('Personal plans'),
+            url: '/subscriptions',
+            icon: CreditCard,
+          },
+          {
+            title: t('Purchased entitlements'),
+            url: '/entitlements',
+            icon: ShoppingBag,
+          },
           {
             title: t('Profile'),
             url: '/profile',
@@ -183,16 +188,17 @@ export function useSidebarData(): SidebarData {
             icon: Ticket,
           },
           {
-            title: t('Subscriptions'),
-            url: '/subscriptions',
+            title: t('Platform plans'),
+            url: '/subscriptions/platform',
             icon: CreditCard,
+            requiredRole: ROLE.ADMIN,
           },
           // Marketplace settings live under System Settings → Operations; these
           // two entries only make sense once the marketplace is serving traffic.
           ...(showMarketplace
             ? [
                 {
-                  title: t('Marketplace listings'),
+                  title: t('Plan governance'),
                   url: '/marketplace/admin/listings',
                   icon: Store,
                 },

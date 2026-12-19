@@ -135,6 +135,12 @@ func main() {
 	// Subscription quota reset task (daily/weekly/monthly/custom)
 	service.StartSubscriptionQuotaResetTask()
 
+	// Personal packages no longer sell token-quantity plans: retire the mode and
+	// refund the unused share of orders already sold before the scheduler starts.
+	if err := service.RetirePersonalTokenPackages(); err != nil {
+		common.SysError(common.LogText("failed to retire personal token packages: %s", err.Error()))
+	}
+
 	// Marketplace order expiry: close orders past expired_time, release the
 	// seller's remaining pending income and disable the marketplace token. The
 	// same maintenance loop unfreezes released custom income, probes custom

@@ -24,8 +24,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatCompactNumber, formatNumber, formatQuota } from '@/lib/format'
 
-import { formatDurationSeconds } from '../lib'
 import type { PublicListing } from '../types'
+import {
+  PackageModeBadge,
+  PackageQuantity,
+  PackageTerms,
+} from './package-summary'
 
 /** Cheapest advertised package; `null` when the listing has no packages. */
 function cheapestPackage(listing: PublicListing) {
@@ -66,7 +70,11 @@ export function ListingCard(props: { listing: PublicListing }) {
         )}
         <div className='flex flex-wrap gap-1'>
           <Badge
-            variant={props.listing.upstream_mode === 'custom' ? 'destructive' : 'secondary'}
+            variant={
+              props.listing.upstream_mode === 'custom'
+                ? 'destructive'
+                : 'secondary'
+            }
           >
             {props.listing.upstream_mode === 'custom'
               ? t('Custom upstream')
@@ -100,8 +108,19 @@ export function ListingCard(props: { listing: PublicListing }) {
                 </dd>
               </div>
               <div className='flex items-center justify-between gap-3'>
-                <dt className='text-muted-foreground'>{t('Validity')}</dt>
-                <dd>{formatDurationSeconds(cheapest.duration_seconds, t)}</dd>
+                <dt className='text-muted-foreground'>
+                  {t('Cheapest package')}
+                </dt>
+                <dd className='flex min-w-0 items-center gap-1.5'>
+                  <PackageModeBadge mode={cheapest.mode} />
+                  <PackageQuantity pkg={cheapest} className='tabular-nums' />
+                </dd>
+              </div>
+              <div className='flex items-start justify-between gap-3'>
+                <dt className='text-muted-foreground'>{t('Terms')}</dt>
+                <dd className='text-end'>
+                  <PackageTerms pkg={cheapest} />
+                </dd>
               </div>
             </>
           )}
@@ -119,11 +138,7 @@ export function ListingCard(props: { listing: PublicListing }) {
           </div>
         </dl>
         <div className='mt-auto'>
-          <Button
-            className='w-full'
-            nativeButton={false}
-            render={detailLink}
-          >
+          <Button className='w-full' nativeButton={false} render={detailLink}>
             {t('View details')}
           </Button>
         </div>

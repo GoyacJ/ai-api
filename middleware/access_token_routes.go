@@ -42,7 +42,15 @@ func accessTokenScopeRule(scope string) accessTokenRouteRule {
 // DeclareAccessTokenPermissionRoute when they are registered.
 var accessTokenRouteRules = map[string]accessTokenRouteRule{
 
+	"GET /api/marketplace/plans":                    accessTokenAnyRule,
+	"GET /api/marketplace/plans/:id":                accessTokenAnyRule,
+	"GET /api/user/model_pricing":                   accessTokenScopeRule("model_pricing_self:read"),
+	"GET /api/user/model_pricing/platform-template": accessTokenScopeRule("model_pricing_self:read"),
+	"PATCH /api/user/model_pricing":                 accessTokenScopeRule("model_pricing_self:write"),
+	"POST /api/user/model_pricing/preview":          accessTokenScopeRule("model_pricing_self:read"),
+	"POST /api/user/model_pricing/convert":          accessTokenScopeRule("model_pricing_self:read"),
 	// Marketplace self-service scopes never grant administrator permissions.
+	"GET /api/user/marketplace/endpoints":                  accessTokenScopeRule("marketplace_self:read"),
 	"GET /api/user/marketplace/channels":                   accessTokenScopeRule("marketplace_self:read"),
 	"GET /api/user/marketplace/listings":                   accessTokenScopeRule("marketplace_self:read"),
 	"GET /api/user/marketplace/listings/:id":               accessTokenScopeRule("marketplace_self:read"),
@@ -235,16 +243,17 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/authz/catalog": accessTokenScopeRule("user:read"),
 
 	// router/api-router.go: /api/token
-	"GET /api/token/":            accessTokenScopeRule("api_key:read"),
-	"GET /api/token/search":      accessTokenScopeRule("api_key:read"),
-	"GET /api/token/auto-groups": accessTokenScopeRule("api_key:read"),
-	"GET /api/token/:id":         accessTokenScopeRule("api_key:read"),
-	"POST /api/token/:id/key":    accessTokenScopeRule("api_key:reveal"),
-	"POST /api/token/":           accessTokenScopeRule("api_key:write"),
-	"PUT /api/token/":            accessTokenScopeRule("api_key:write"),
-	"DELETE /api/token/:id":      accessTokenScopeRule("api_key:write"),
-	"POST /api/token/batch":      accessTokenScopeRule("api_key:write"),
-	"POST /api/token/batch/keys": accessTokenScopeRule("api_key:reveal"),
+	"GET /api/token/":             accessTokenScopeRule("api_key:read"),
+	"GET /api/token/search":       accessTokenScopeRule("api_key:read"),
+	"GET /api/token/auto-groups":  accessTokenScopeRule("api_key:read"),
+	"GET /api/token/owned-groups": accessTokenScopeRule("api_key:read"),
+	"GET /api/token/:id":          accessTokenScopeRule("api_key:read"),
+	"POST /api/token/:id/key":     accessTokenScopeRule("api_key:reveal"),
+	"POST /api/token/":            accessTokenScopeRule("api_key:write"),
+	"PUT /api/token/":             accessTokenScopeRule("api_key:write"),
+	"DELETE /api/token/:id":       accessTokenScopeRule("api_key:write"),
+	"POST /api/token/batch":       accessTokenScopeRule("api_key:write"),
+	"POST /api/token/batch/keys":  accessTokenScopeRule("api_key:reveal"),
 
 	// router/api-router.go: /api/redemption
 	"GET /api/redemption/":           accessTokenScopeRule("redemption:read"),
@@ -341,8 +350,12 @@ var (
 // a route is also the token scope it requires. It runs while routes are
 // registered and panics on conflicting declarations.
 func DeclareAccessTokenPermissionRoute(method, fullPath string, permission authz.Permission) {
+	DeclareAccessTokenScopeRoute(method, fullPath, service.AccessTokenScopeOf(permission))
+}
+
+func DeclareAccessTokenScopeRoute(method, fullPath, scope string) {
 	key := method + " " + fullPath
-	rule := accessTokenScopeRule(service.AccessTokenScopeOf(permission))
+	rule := accessTokenScopeRule(scope)
 	if _, ok := accessTokenRouteRules[key]; ok {
 		panic(fmt.Sprintf("access token route %s is declared twice", key))
 	}

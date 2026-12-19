@@ -40,11 +40,6 @@ await i18n.init({
   initAsync: false,
 })
 
-const ALLOWED_TYPES = [
-  { value: 1, label: 'OpenAI' },
-  { value: 43, label: 'DeepSeek' },
-]
-
 const clients: QueryClient[] = []
 
 /** Seller-side channel row as the list endpoint returns it. */
@@ -75,7 +70,6 @@ function Harness(props: {
     <SellerChannelMutateDrawer
       open
       onOpenChange={() => undefined}
-      allowedChannelTypes={ALLOWED_TYPES}
       modelOptions={props.modelOptions}
     />
   )
@@ -116,7 +110,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('opens on the provider picker and only offers the operator-allowed types', async () => {
+it('opens on the provider picker with every built-in channel type', async () => {
   renderDrawer()
 
   const picker = await screen.findByRole('combobox', {
@@ -127,17 +121,12 @@ it('opens on the provider picker and only offers the operator-allowed types', as
     screen.getByRole('option', { name: 'OpenAI Built-in #1' })
   ).toBeVisible()
   expect(
-    screen.getByRole('option', { name: 'DeepSeek Built-in #43' })
+    screen.getByRole('option', { name: 'Anthropic Built-in #14' })
   ).toBeVisible()
-  expect(
-    screen.queryByRole('option', { name: 'Anthropic Built-in #14' })
-  ).not.toBeInTheDocument()
   // Sellers have no plugin binding, so the plugin source and the numeric
-  // escape hatch into an unlisted type are unavailable.
+  // escape hatch are unavailable; gateway channel types remain selectable
+  // because the marketplace no longer restricts channel types.
   expect(screen.queryByRole('tab', { name: 'Plugins' })).not.toBeInTheDocument()
-  expect(
-    screen.queryByRole('tab', { name: 'Gateways' })
-  ).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Name *')).not.toBeInTheDocument()
 })
 
@@ -259,10 +248,10 @@ it('offers upstream discovery only while editing and merges the fetched models i
   await user.click(
     await screen.findByRole('option', { name: 'OpenAI Built-in #1' })
   )
-  // Discovery reads the saved channel, so a new channel cannot offer it.
+  // Discovery reads the saved channel, so a new channel cannot use it.
   expect(
-    screen.queryByRole('button', { name: 'Fetch from Upstream' })
-  ).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Fetch from Upstream' })
+  ).toBeDisabled()
   expect(post).not.toHaveBeenCalled()
 
   cleanup()

@@ -42,19 +42,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
-import { getChannels, searchChannels, getGroups } from '../api'
 import {
   DEFAULT_PAGE_SIZE,
   CHANNEL_STATUS,
   CHANNEL_STATUS_OPTIONS,
 } from '../constants'
 import {
-  channelsQueryKeys,
   aggregateChannelsByTag,
   getChannelTableRowId,
   isTagAggregateRow,
@@ -67,7 +66,8 @@ import { useChannelsColumns } from './channels-columns'
 import { useChannels } from './channels-provider'
 import { DataTableBulkActions } from './data-table-bulk-actions'
 
-const route = getRouteApi('/_authenticated/channels/')
+const administratorRoute = getRouteApi('/_authenticated/channels/')
+const ownedRoute = getRouteApi('/_authenticated/marketplace/my/channels')
 const CHANNELS_COLUMN_VISIBILITY_STORAGE_KEY = 'channels:column-visibility'
 const CHANNELS_COLUMN_SIZING_STORAGE_KEY = 'channels:column-sizing'
 const CHANNELS_VIEW_MODE_STORAGE_KEY = 'channels:view-mode'
@@ -89,6 +89,13 @@ function isDisabledChannelRow(channel: Channel) {
 }
 
 export function ChannelsTable() {
+  const {
+    api: { getGroups, searchChannels, getChannels },
+    queryKeys: channelsQueryKeys,
+    owned,
+  } = useChannelManagement()
+
+  const route = owned ? ownedRoute : administratorRoute
   const { t } = useTranslation()
   const {
     enableTagMode,
@@ -206,7 +213,7 @@ export function ChannelsTable() {
 
   // Fetch groups for filter
   const { data: groupsData } = useQuery({
-    queryKey: ['groups'],
+    queryKey: [...channelsQueryKeys.all, 'groups'],
     queryFn: async () => requireServerSuccess(await getGroups()),
   })
 

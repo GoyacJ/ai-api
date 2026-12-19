@@ -4,6 +4,8 @@
 状态：规划完成，未开工
 适用对象：执行本方案的 AI 开发代理与人工评审者
 
+2026-10-13 用户变更已实现：我的渠道共用管理员渠道的全部页面、弹框和高级功能；渠道归属由服务端固定为当前用户。D8/D9 的渠道管理限制被本次明确要求替代。旧市场接口与历史验收记录保留，当前页面使用 `/api/user/marketplace/channel`。详见第 16 节。
+
 ---
 
 ## 0. 本文档的使用方式
@@ -1835,3 +1837,36 @@ SQL_DSN= ./new-api --port 3001            # SQLite
 SQL_DSN='root:pw@tcp(127.0.0.1:3306)/newapi' ./new-api --port 3001
 SQL_DSN='postgres://pg:pw@127.0.0.1:5432/newapi' ./new-api --port 3001
 ```
+
+
+## 16. 我的渠道功能统一（2026-10-13）
+
+用户明确要求全部开放，仅限制渠道归属为当前用户。
+
+- 管理员和我的渠道共用 `features/channels` 页面、创建/编辑抽屉、测试、余额、复制、标签批量编辑、多密钥、Ollama、Codex、推理状态及上游模型更新弹框。
+- 用户可选择所有渠道类型，配置模型映射、参数/请求头覆盖、插件、代理和 HTTP/TLS 传输设置。我的渠道不再依赖市场开关。
+- 单个 ID 和整批 ID 在进入处理函数前验证归属。归属和信任等级由服务端设置，列表不返回密钥。查询缓存按用户隔离。
+- 配置分组保留原名称；调度分组按用户隔离。市场分组由发布流程维护。旧能力记录即使留有平台分组，也不能绕过归属隔离。
+- 模型编辑、标签批量编辑和上游模型更新同步清理商品中不再提供的模型价格；必要时暂停商品。已关联市场商品的渠道保留删除保护。
+- HTTP/WebSocket 请求及代理拒绝内网、回环和云元数据目标，并在拨号时复验 DNS。用户仍可配置公开地址的协议、端口和代理。OAuth 凭据交换维持证书校验和固定目标。
+- 密钥查看共用 Passkey/2FA 验证；独立作用域 `channel.own.key.read`，绑定用户、会话、版本和渠道，过期或重复使用均拒绝。PAT 使用 `channel_self:read/write`，未获得写作用域不能执行管理操作。
+
+本次没有增加模型字段、GORM 标签或迁移；SQL 模式验证沿用上游合并记录中的全量迁移矩阵。本次另外在真实 SQLite 3.50.4、MySQL 8.4.11、PostgreSQL 16.15 验证所有权查询、创建、编辑、复制、多密钥、标签批量操作、非法 JSON、商品关联保护、模型价格清理和旧能力记录隔离，均通过。
+
+验证命令：
+
+```bash
+TEST_MYSQL_DSN='root:owned_channels_test@tcp(127.0.0.1:13388)/owned_channels?charset=utf8mb4&parseTime=true' TEST_POSTGRES_DSN='postgres://postgres:owned_channels_test@127.0.0.1:15438/owned_channels?sslmode=disable' GOWORK=off go test ./controller ./service -run 'TestOwnedChannelManagementDatabaseMatrix|TestOwnedChannelTransportKeepsProtectionAndAdvancedOptions|TestSecurityEnrollmentChannelProofRejectsMismatchesBeforeConsumption' -count=1 -v
+GOWORK=off go test ./...
+GOWORK=off go vet ./...
+GOWORK=off go build ./...
+cd web
+bun run typecheck
+bun run test --maxWorkers=1
+bun run build
+bun run i18n:sync
+```
+
+前端 201 个测试文件、2333 项测试全部通过；涉及文件的 oxlint 无 error/warning。首次并发全量运行出现其他页面测试超时/等待失败，串行复跑全部通过，未改动这些页面或测试。新增文案在七种语言中同步。上述数据库为本机临时容器，本次功能开发没有启动连接远程 `.env` 的服务，也未写入远程数据库。
+
+安全审查参考 [OWASP ASVS 5.0.0](https://owasp.org/projects/asvs)、[Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)、[Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) 和 [OAuth2](https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html)。本次验证逐请求归属检查、最小 PAT 作用域、MFA、证明的用户/会话/渠道绑定、版本失效、过期和防重放、限流及审计不记录凭据。管理鉴权使用显式 Authorization Bearer，不接受 Cookie 单独作为这些接口的凭据。上述为本次变更的控制验证，不代表对整个项目的完整 ASVS 认证。

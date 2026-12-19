@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -30,15 +31,19 @@ import (
 type BillingSession struct {
 	relayInfo        *relaycommon.RelayInfo
 	funding          FundingSource
-	preConsumedQuota int    // 实际预扣额度（信任用户可能为 0）
-	tokenConsumed    int    // 令牌额度实际扣减量
-	extraReserved    int    // 发送前补充预扣的额度（订阅退款时需要单独回滚）
-	trusted          bool   // 是否命中信任额度旁路
-	fundingSettled   bool   // funding.Settle 已成功，资金来源已提交
-	settled          bool   // Settle 全部完成（资金 + 令牌）
-	refunded         bool   // Refund 已调用
-	lang             string // 请求声明的语言，为空表示未声明
-	mu               sync.Mutex
+	preConsumedQuota int // 实际预扣额度（信任用户可能为 0）
+	// fundingAmount 是交给资金来源预扣的数量。额度/订阅模式等于额度；tokens
+	// 模式是 token 数量——这类订单没有金额余额，用金额去预留会让预留恒为 0，
+	// 于是订单永远不会被扣减。0 表示沿用 preConsumedQuota。
+	fundingAmount  int
+	tokenConsumed  int    // 令牌额度实际扣减量
+	extraReserved  int    // 发送前补充预扣的额度（订阅退款时需要单独回滚）
+	trusted        bool   // 是否命中信任额度旁路
+	fundingSettled bool   // funding.Settle 已成功，资金来源已提交
+	settled        bool   // Settle 全部完成（资金 + 令牌）
+	refunded       bool   // Refund 已调用
+	lang           string // 请求声明的语言，为空表示未声明
+	mu             sync.Mutex
 }
 
 // Settle 根据实际消耗额度进行结算。
@@ -50,8 +55,40 @@ func (s *BillingSession) Settle(actualQuota int) error {
 	if s.settled {
 		return nil
 	}
+	// 未被收取的差额必须在所有退出路径上都被审计，包括下面提前返回的 tokens
+	// 模式路径：请求已经服务，订单却收不回全部用量是一笔无声的损失，记账层的
+	// 截断不能替代审计。放在 defer 里可以覆盖提前返回，不必在每个分支重复。
+	defer func() {
+		if s.funding == nil || s.funding.Source() != BillingSourceMarketplace {
+			return
+		}
+		// 用量突破已验证请求上界本身就是异常，无论订单余量是否够补扣都要审计：
+		// 够补扣时损失被掩盖了，但预扣模型对这个上游已经不可信，计划要求立刻审计
+		// 并暂停该上游的新购买（见 SuspendMarketplaceUpstreamForOverrun）。
+		if tokens, ok := s.funding.(*TokensFunding); ok && tokens.RelayedBeyondReservation() {
+			common.SysError(common.LogText(
+				"marketplace order %d served usage beyond its reserved upper bound (reserved=%d, used=%d, uncollected=%d); userId=%d tokenId=%d channelId=%d requestId=%s",
+				s.relayInfo.MarketplaceOrderId, tokens.ReservedUpperBound(), tokens.SettledTokens(),
+				tokens.Shortfall(), s.relayInfo.UserId, s.relayInfo.TokenId,
+				s.relayInfo.ChannelId, s.relayInfo.RequestId))
+			SuspendMarketplaceUpstreamForOverrun(
+				s.relayInfo.MarketplaceOrderId, max(tokens.SettledTokens()-tokens.ReservedUpperBound(), 1))
+		}
+		shortfall := s.funding.Shortfall()
+		if shortfall <= 0 {
+			return
+		}
+		common.SysError(common.LogText(
+			"marketplace order %d could not collect %d from the request; served usage exceeded the order balance (userId=%d, tokenId=%d, channelId=%d, requestId=%s)",
+			s.relayInfo.MarketplaceOrderId, shortfall, s.relayInfo.UserId,
+			s.relayInfo.TokenId, s.relayInfo.ChannelId, s.relayInfo.RequestId))
+	}()
 	delta := actualQuota - s.preConsumedQuota
-	if delta == 0 {
+	// tokens 套餐的量纲是 token 而不是额度：它的 preConsumedQuota 恒为 0，
+	// 因此 delta 也可能是 0（零价模型的 summary.Quota 为 0）。若在这里直接返回，
+	// 资金来源永远收不到 Settle，本次请求预留的 token 就会永远挂在
+	// ReservedTokens 上，既不能再用也不会归还。这类订单必须继续走 funding.Settle。
+	if delta == 0 && s.fundingAmount <= 0 {
 		s.settled = true
 		return nil
 	}
@@ -63,6 +100,12 @@ func (s *BillingSession) Settle(actualQuota int) error {
 		s.fundingSettled = true
 	}
 	// 2) 调整令牌额度
+	//
+	// tokens / time 套餐的市场 Token 是 UnlimitedQuota（见
+	// controller.marketplaceTokenQuotaForMode），它的额度字段不是资金来源，
+	// 订单的 token 余量/有效期才是。这里仍然调用一次增量调整：UnlimitedQuota
+	// 的 Token 不会被 ValidateUserToken 的耗尽检查或 TryReserveTokenQuota 拦截，
+	// 因此这个数值只用于展示，不影响授权，也不会成为第二条扣费路径。
 	var tokenErr error
 	if !s.relayInfo.IsPlayground {
 		if delta > 0 {
@@ -147,6 +190,12 @@ func (s *BillingSession) needsRefundLocked() bool {
 	if sub, ok := s.funding.(*SubscriptionFunding); ok && sub.preConsumed > 0 {
 		return true
 	}
+	// tokens 市场订单按 token 数量预扣，金额口径的 tokenConsumed 仍为 0，因此
+	// 必须单独识别：否则失败的请求会直接跳过退款，把那笔预留永久留在订单上
+	// （既不能被买家使用，也不能被卖家结算），直到维护任务按悬挂预留回收。
+	if tokens, ok := s.funding.(*TokensFunding); ok && tokens.HasOutstandingReservation() {
+		return true
+	}
 	return false
 }
 
@@ -218,7 +267,13 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 	}
 
 	// ---- 2) 预扣资金来源 ----
-	if err := s.funding.PreConsume(effectiveQuota); err != nil {
+	// 预留数量默认等于额度；tokens 模式的订单以 token 数量出资，此时由
+	// NewBillingSession 填入 fundingAmount，额度预留则为 0（订单没有金额余额）。
+	fundingAmount := effectiveQuota
+	if s.fundingAmount > 0 {
+		fundingAmount = s.fundingAmount
+	}
+	if err := s.funding.PreConsume(fundingAmount); err != nil {
 		// 预扣费失败，回滚令牌额度
 		if s.tokenConsumed > 0 && !s.relayInfo.IsPlayground {
 			if rollbackErr := model.IncreaseTokenQuota(s.relayInfo.TokenId, s.relayInfo.TokenKey, s.tokenConsumed); rollbackErr != nil {
@@ -242,6 +297,14 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 			// 市场订单余额不足：以订单余额不足表达，不回退钱包或订阅（D2）。
 			return types.NewErrorWithStatusCode(
 				fmt.Errorf("市场订单余额不足: %s", logger.FormatQuota(s.relayInfo.FinalPreConsumedQuota)),
+				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
+				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		}
+		if errors.Is(err, ErrInsufficientMarketplaceOrderTokens) {
+			// tokens 套餐的余量不足：同样不回退其他资金来源，否则买家可以用
+			// 钱包或订阅继续消耗一个已经用尽的 token 套餐。
+			return types.NewErrorWithStatusCode(
+				fmt.Errorf("市场订单 token 余量不足"),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
@@ -390,12 +453,35 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
 
-	// 市场订单请求只能由订单余额出资：不回退钱包，也不回退订阅（D2）。
+	// 市场订单请求只能由订单本身的资源出资：不回退钱包，也不回退订阅（D2）。
 	// 计费偏好在这里被忽略，否则买家可以用订阅绕过订单余额。
+	//
+	// 出资方式取决于套餐模式：quota 用金额额度，tokens 用 token 数量，
+	// time 不预留（有效期就是边界）。模式未知或订单缺失时按 quota 处理，
+	// 与历史订单的解释一致。
 	if relayInfo.MarketplaceOrderId != 0 {
+		order, err := model.GetMarketplaceOrderById(relayInfo.MarketplaceOrderId)
+		if err != nil {
+			return nil, types.NewErrorWithStatusCode(
+				fmt.Errorf("市场订单不可用"),
+				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
+				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		}
 		session := &BillingSession{
 			relayInfo: relayInfo,
-			funding:   &OrderFunding{orderId: relayInfo.MarketplaceOrderId},
+			funding:   OrderFundingSourceFor(order, relayInfo),
+		}
+		// tokens 订单以 token 数量出资：预扣金额为 0（订单没有金额余额），
+		// 真正的预留量是定价阶段算出的请求上界。缺少它会让这类订单的每一次
+		// 请求都预留 0，从而完全绕过 token 余额。
+		if model.MarketplaceOrderMode(order) == constant.MarketplacePackageModeTokens {
+			session.fundingAmount = relayInfo.MarketplacePreConsumedTokens
+			if session.fundingAmount <= 0 {
+				return nil, types.NewErrorWithStatusCode(
+					errors.New("市场订单 token 预留量无效"),
+					types.ErrorCodeModelPriceError, http.StatusBadRequest,
+					types.ErrOptionWithSkipRetry())
+			}
 		}
 		if apiErr := session.preConsume(c, preConsumedQuota); apiErr != nil {
 			return nil, apiErr

@@ -1,0 +1,178 @@
+COMMAND TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] GOWORK=off go test -p 1 ./service -run ^TestPackageMarketplaceDatabaseMatrix$ -count=1 -v
+=== RUN   TestPackageMarketplaceDatabaseMatrix
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite
+    package_marketplace_test.go:169: database version: 3.50.4
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/purchase_freezes_complete_contract_and_replay_survives_unpublication
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/buyer
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/plan_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/personal_price_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/amount
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/wallet_unit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/fee
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/upstream_URL
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/model_mapping
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/expired
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/invalid_digest
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/self_purchase_is_refused
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/purchased_order_settles_and_refunds_exact_wallet_units
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/quota
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/time
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/same_key_concurrent_purchases_charge_exactly_once
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/distinct_keys_cannot_overdraw_one_wallet
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql
+    package_marketplace_test.go:169: database version: 8.4.11
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/purchase_freezes_complete_contract_and_replay_survives_unpublication
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/buyer
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/plan_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/personal_price_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/amount
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/wallet_unit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/fee
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/upstream_URL
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/model_mapping
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/expired
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/invalid_digest
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/self_purchase_is_refused
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/purchased_order_settles_and_refunds_exact_wallet_units
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/quota
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/time
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/same_key_concurrent_purchases_charge_exactly_once
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/distinct_keys_cannot_overdraw_one_wallet
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres
+    package_marketplace_test.go:169: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/purchase_freezes_complete_contract_and_replay_survives_unpublication
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/buyer
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/plan_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/personal_price_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/amount
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/wallet_unit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/fee
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/upstream_URL
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/model_mapping
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/expired
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/invalid_digest
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/self_purchase_is_refused
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/purchased_order_settles_and_refunds_exact_wallet_units
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/quota
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/time
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/same_key_concurrent_purchases_charge_exactly_once
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/distinct_keys_cannot_overdraw_one_wallet
+--- PASS: TestPackageMarketplaceDatabaseMatrix (1.98s)
+    --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite (0.11s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/purchase_freezes_complete_contract_and_replay_survives_unpublication (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/buyer (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/plan_version (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/personal_price_version (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/amount (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/wallet_unit (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/multiplier (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/fee (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/upstream_URL (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/model_mapping (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/expired (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/invalid_digest (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/self_purchase_is_refused (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/purchased_order_settles_and_refunds_exact_wallet_units (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/quota (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/tokens (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/time (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/same_key_concurrent_purchases_charge_exactly_once (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/distinct_keys_cannot_overdraw_one_wallet (0.00s)
+    --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql (1.29s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/purchase_freezes_complete_contract_and_replay_survives_unpublication (0.05s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision (0.36s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/buyer (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/plan_version (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/personal_price_version (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/amount (0.07s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/wallet_unit (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/multiplier (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/fee (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/upstream_URL (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/model_mapping (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/expired (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/invalid_digest (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting (0.07s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers (0.04s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/self_purchase_is_refused (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/purchased_order_settles_and_refunds_exact_wallet_units (0.05s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive (0.10s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/quota (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/tokens (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/time (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider (0.12s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model (0.06s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers (0.07s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/same_key_concurrent_purchases_charge_exactly_once (0.06s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/distinct_keys_cannot_overdraw_one_wallet (0.16s)
+    --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres (0.58s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/purchase_freezes_complete_contract_and_replay_survives_unpublication (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision (0.13s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/buyer (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/plan_version (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/personal_price_version (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/amount (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/wallet_unit (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/multiplier (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/fee (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/upstream_URL (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/model_mapping (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/expired (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/invalid_digest (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/self_purchase_is_refused (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/purchased_order_settles_and_refunds_exact_wallet_units (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive (0.07s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/quota (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/tokens (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/time (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/same_key_concurrent_purchases_charge_exactly_once (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/distinct_keys_cannot_overdraw_one_wallet (0.03s)
+PASS
+ok  	github.com/QuantumNous/new-api/service	2.985s
+
+RESULT exit=0

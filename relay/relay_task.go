@@ -199,13 +199,34 @@ func ApplyOriginTaskAffinity(c *gin.Context, info *relaycommon.RelayInfo) *dto.T
 func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitResult, *dto.TaskError) {
 	info.InitChannelMeta(c)
 
-	// 任务类端点没有本地计数可依据的输入/输出文本，custom 渠道一律拒绝（D12）。
-	if info.ChannelTrustLevel == constant.ChannelTrustLevelCustom && info.MarketplaceOrderId != 0 {
+	// 任务类端点没有可依据的输入/输出文本 token 计数，因此两类市场订单都必须拒绝：
+	// custom 渠道（上游不可信，D12）与 tokens 套餐（按归一化 token 计量，任务产出
+	// 不是 token）。否则买家会用任务把 token 套餐当成不计量的服务使用。
+	if info.MarketplaceOrderId != 0 &&
+		(info.ChannelTrustLevel == constant.ChannelTrustLevelCustom ||
+			info.MarketplaceMode == constant.MarketplacePackageModeTokens) {
 		return nil, service.TaskErrorWrapperLocal(
-			errors.New("自定义上游渠道仅支持文本对话类端点"),
+			errors.New("该市场订单不支持任务类端点"),
 			"invalid_request",
 			http.StatusBadRequest,
 		)
+	}
+
+	// 时间套餐可以提交任务（它的边界是有效期而不是计量单位），因此这里同样要执行
+	// 订单级速率与并发准入。任务入口不经过 controller/relay.go 的文本路径，缺了这
+	// 一步就意味着时间订单能借任务端点绕过购买时固定下来的限速与并发上限。
+	if info.MarketplaceOrderId != 0 {
+		orderLease, limitErr := service.AdmitMarketplaceOrderRequest(c, info.MarketplaceOrderId)
+		if limitErr != nil {
+			return nil, service.TaskErrorWrapperLocal(
+				limitErr,
+				"rate_limit_exceeded",
+				http.StatusTooManyRequests,
+			)
+		}
+		// 任务提交是「提交即返回」的：槽位在提交完成时释放，任务自身的执行时长由
+		// 轮询与结算路径约束，不占用提交阶段的并发额度。
+		defer orderLease.Release()
 	}
 
 	// 1. 确定 platform → 创建适配器 → 验证请求
@@ -265,8 +286,18 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	if pinnedPlugin.Plugin != nil {
 		pluginKey = pinnedPlugin.Plugin.Meta.Key
 	}
-	exprStr, exists := billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
-	useTiered := exists || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr
+	exprStr, exists := "", false
+	useTiered := false
+	if info.MarketplaceOrderId > 0 {
+		exprStr, exists, err = service.ResolvePackageTaskPricing(info, pluginKey)
+		if err != nil {
+			return nil, service.TaskErrorWrapper(err, "model_price_error", http.StatusBadRequest)
+		}
+		useTiered = exists
+	} else {
+		exprStr, exists = billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
+		useTiered = exists || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr
+	}
 	if useTiered {
 		provider, supported := adaptor.(channel.TaskUsageFactsProvider)
 		if billingexpr.UsesFixedPricing(exprStr) {
@@ -299,10 +330,13 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			return nil, service.TaskErrorWrapper(runErr, "model_price_error", http.StatusBadRequest)
 		}
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
-		quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * groupRatioInfo.GroupRatio)
+		quota, clamp := common.QuotaRoundChecked(cost * service.PackageQuotaPerUnit(info) * groupRatioInfo.GroupRatio)
 		noteTaskQuotaClamp(info, clamp)
+		if info.MarketplaceOrderId > 0 && clamp != nil {
+			return nil, service.TaskErrorWrapper(clamp, "model_price_error", http.StatusBadRequest)
+		}
 		priceData = types.PriceData{Quota: quota, QuotaToPreConsume: quota, GroupRatioInfo: groupRatioInfo}
-		info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{BillingMode: billing_setting.BillingModeTieredExpr, ModelName: modelName, ExprString: exprStr, ExprHash: billingexpr.ExprHashString(exprStr), GroupRatio: groupRatioInfo.GroupRatio, EstimatedQuotaBeforeGroup: cost * common.QuotaPerUnit, EstimatedQuotaAfterGroup: quota, EstimatedTier: trace.MatchedTier, QuotaPerUnit: common.QuotaPerUnit, ExprVersion: billingexpr.ExprVersion(exprStr), TaskUsageBilling: true, UsageFacts: facts}
+		info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{BillingMode: billing_setting.BillingModeTieredExpr, ModelName: modelName, ExprString: exprStr, ExprHash: billingexpr.ExprHashString(exprStr), GroupRatio: groupRatioInfo.GroupRatio, EstimatedQuotaBeforeGroup: cost * service.PackageQuotaPerUnit(info), EstimatedQuotaAfterGroup: quota, EstimatedTier: trace.MatchedTier, QuotaPerUnit: service.PackageQuotaPerUnit(info), ExprVersion: billingexpr.ExprVersion(exprStr), TaskUsageBilling: true, UsageFacts: facts}
 	} else {
 		priceData, err = helper.ModelPriceHelperPerCall(c, info)
 		if err != nil {
@@ -335,6 +369,9 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	if info.TieredBillingSnapshot == nil && !common.StringsContains(constant.TaskPricePatches, modelName) {
 		quotaWithRatios := info.PriceData.ApplyOtherRatiosToFloat(float64(info.PriceData.Quota))
 		quota, clamp := common.QuotaFromFloatChecked(quotaWithRatios)
+		if info.MarketplaceOrderId > 0 && clamp != nil {
+			return nil, service.TaskErrorWrapper(clamp, "model_price_error", http.StatusBadRequest)
+		}
 		info.PriceData.Quota = quota
 		noteTaskQuotaClamp(info, clamp)
 	}

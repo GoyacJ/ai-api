@@ -22,14 +22,15 @@ import { useCallback } from 'react'
 import { getChannelTypeConfig } from '@/features/channels/lib/channel-type-config'
 import { statusQueryOptions } from '@/lib/status-query'
 
-import { DEFAULT_MARKETPLACE_CHANNEL_TYPES } from '../constants'
 import { resolveMarketplaceStatusLimits } from '../lib/marketplace-status'
 
 export interface MarketplaceOperatorLimits {
   /** 0 means "no configured bound" and disables the client-side maximum. */
   maxQuota: number
   maxDurationSeconds: number
-  allowedChannelTypes: number[]
+  maxTokens: number
+  maxRequestsPerMinute: number
+  maxConcurrency: number
 }
 
 /**
@@ -50,8 +51,9 @@ export function useMarketplaceOperatorLimits(): {
     limits: {
       maxQuota: parsed.maxPackageQuota ?? 0,
       maxDurationSeconds: parsed.maxPackageDurationSeconds ?? 0,
-      allowedChannelTypes:
-        parsed.allowedChannelTypes ?? DEFAULT_MARKETPLACE_CHANNEL_TYPES,
+      maxTokens: parsed.maxPackageTokens ?? 0,
+      maxRequestsPerMinute: parsed.maxPackageRequestsPerMinute ?? 0,
+      maxConcurrency: parsed.maxPackageMaxConcurrency ?? 0,
     },
     isLoading: query.isLoading,
   }

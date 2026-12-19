@@ -33,8 +33,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 
-import { handleEnableTagChannels, handleDisableTagChannels } from '../lib'
 import type { Channel } from '../types'
 import { useChannels } from './channels-provider'
 
@@ -43,6 +43,10 @@ interface DataTableTagRowActionsProps {
 }
 
 export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
+  const {
+    actions: { handleEnableTagChannels, handleDisableTagChannels },
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const tag = row.original.tag
   const { setOpen, setCurrentTag } = useChannels()

@@ -23,12 +23,24 @@ import (
 // provide the current request body through BodyStorage or BillingRequestInput;
 // channel retries retain the resulting billing session and pricing snapshot.
 func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	marketplaceTokenOrder := info != nil && info.MarketplaceOrderId != 0 &&
+		(info.MarketplaceMode == constant.MarketplacePackageModeTokens ||
+			common.GetContextKeyString(c, constant.ContextKeyMarketplaceMode) == constant.MarketplacePackageModeTokens)
+	if marketplaceTokenOrder {
+		if info.Request == nil {
+			return types.NewError(errors.New("token marketplace requires a countable request body"), types.ErrorCodeCountTokenFailed)
+		}
+		if err := helper.ApplyMarketplaceTokenOutputBound(info.Request); err != nil {
+			return types.NewError(err, types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest))
+		}
+	}
+
 	// Custom marketplace upstreams are seller-controlled (trust_level=2), so
 	// sensitive-word screening is mandatory even when the global switch is off.
 	needSensitiveCheck := setting.ShouldCheckPromptSensitive() ||
 		(info != nil && info.ChannelTrustLevel == constant.ChannelTrustLevelCustom)
 	meta := &types.TokenCountMeta{TokenType: types.TokenTypeTokenizer}
-	if info.Request != nil && (needSensitiveCheck || constant.CountToken) {
+	if info.Request != nil && (needSensitiveCheck || constant.CountToken || marketplaceTokenOrder) {
 		meta = info.Request.GetTokenCountMeta()
 	} else {
 		// Avoid building CombineText when only the pricing quantities are needed.
@@ -43,6 +55,10 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 			meta = request.GetTokenCountMeta()
 		}
 	}
+	if marketplaceTokenOrder && meta != nil && (len(meta.Files) > 0 || meta.ToolsCount > 0) {
+		return types.NewError(errors.New("token marketplace supports text-only requests without tool extensions"),
+			types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest))
+	}
 
 	if needSensitiveCheck && meta != nil {
 		if contains, words := service.CheckSensitiveText(meta.CombineText); contains {
@@ -53,7 +69,16 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 		}
 	}
 
-	tokens, err := service.EstimateRequestToken(c, meta, info)
+	var tokens int
+	var err error
+	if marketplaceTokenOrder {
+		// A token-funded order must know its complete input before reservation. The
+		// platform's global estimation switch remains available to other funding
+		// sources, but cannot turn this order's balance check into a zero estimate.
+		tokens, err = service.CountRequestToken(c, meta, info)
+	} else {
+		tokens, err = service.EstimateRequestToken(c, meta, info)
+	}
 	if err != nil {
 		return types.NewError(err, types.ErrorCodeCountTokenFailed)
 	}

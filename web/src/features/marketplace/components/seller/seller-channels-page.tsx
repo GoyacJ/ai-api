@@ -31,8 +31,6 @@ import {
 import { SellerChannelsTable } from './seller-channels-table'
 
 export interface SellerChannelsPageProps {
-  /** Whitelist from the operator marketplace settings. */
-  allowedChannelTypes: { value: number; label: string }[]
   modelOptions: string[]
 }
 
@@ -74,7 +72,6 @@ function SellerChannelsContent(props: SellerChannelsPageProps) {
       <SellerChannelMutateDrawer
         open={open === 'create' || open === 'update'}
         onOpenChange={(next) => !next && setOpen(null)}
-        allowedChannelTypes={props.allowedChannelTypes}
         modelOptions={props.modelOptions}
       />
       <SellerChannelDeleteDialog />

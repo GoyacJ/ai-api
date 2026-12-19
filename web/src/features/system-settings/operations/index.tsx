@@ -60,17 +60,25 @@ const defaultOperationsSettings: OperationsSettings = {
   'perf_metrics_setting.retention_days': 0,
   // Defaults mirror setting/marketplace_setting/marketplace_setting.go.
   'marketplace_setting.enabled': false,
+  'marketplace_setting.purchases_enabled': true,
   'marketplace_setting.fee_rate': 0.1,
-  'marketplace_setting.allowed_channel_types': [1, 14, 16, 17, 24, 25, 43],
   'marketplace_setting.pause_refund_after_seconds': 86400,
   'marketplace_setting.max_listings_per_seller': 10,
   'marketplace_setting.max_package_duration_seconds': 7776000,
   'marketplace_setting.max_package_quota': 500000000000,
+  'marketplace_setting.max_package_tokens': 10000000000,
+  'marketplace_setting.max_package_requests_per_minute': 6000,
+  'marketplace_setting.max_package_max_concurrency': 1000,
   'marketplace_setting.custom_enabled': false,
   'marketplace_setting.custom_hold_seconds': 604800,
   'marketplace_setting.custom_require_review': true,
+  'marketplace_setting.custom_seller_require_email': true,
   'marketplace_setting.custom_seller_min_account_age_seconds': 604800,
   'marketplace_setting.custom_probe_interval_seconds': 3600,
+  'marketplace_setting.custom_channel_usage_deviation_threshold': 0.5,
+  'marketplace_setting.custom_channel_qps_limit': 0,
+  'marketplace_setting.custom_channel_concurrency_limit': 0,
+  'marketplace_setting.custom_channel_daily_request_alert': 0,
 }
 
 export function OperationsSettings() {

@@ -146,6 +146,44 @@ func InvalidateSubscriptionPlanCache(planId int) {
 type SubscriptionPlan struct {
 	Id int `json:"id"`
 
+	OwnerUserId                 int     `json:"owner_user_id" gorm:"index;not null;default:0"`
+	ServiceScope                string  `json:"service_scope" gorm:"type:varchar(16);not null;default:'platform';index"`
+	ChannelId                   int     `json:"channel_id" gorm:"index;not null;default:0"`
+	PublicationStatus           string  `json:"publication_status" gorm:"type:varchar(16);not null;default:'draft';index"`
+	FulfillmentStatus           string  `json:"fulfillment_status" gorm:"type:varchar(16);not null;default:'active'"`
+	FulfillmentStoppedAt        int64   `json:"fulfillment_stopped_at" gorm:"not null;default:0"`
+	FulfillmentSuspensionReason string  `json:"fulfillment_suspension_reason" gorm:"type:varchar(32);not null;default:''"`
+	ReviewStatus                string  `json:"review_status" gorm:"type:varchar(16);not null;default:'none'"`
+	ReviewFingerprint           string  `json:"-" gorm:"type:varchar(64);not null;default:''"`
+	Version                     int64   `json:"version" gorm:"not null;default:1"`
+	Models                      string  `json:"models" gorm:"type:text"`
+	Endpoints                   string  `json:"endpoints" gorm:"type:text"`
+	Mode                        string  `json:"mode" gorm:"type:varchar(16);not null;default:'quota'"`
+	TotalTokens                 int64   `json:"total_tokens" gorm:"not null;default:0"`
+	MaxRequestsPerMinute        int     `json:"max_requests_per_minute" gorm:"not null;default:0"`
+	MaxConcurrency              int     `json:"max_concurrency" gorm:"not null;default:0"`
+	BillingMultiplier           float64 `json:"billing_multiplier" gorm:"not null;default:1"`
+	// ModelPrices is the seller's own per-model price list for this package,
+	// encoded as [{"model","input_price","output_price"}] in USD per 1M tokens.
+	// It replaces the personal model pricing rows as the package's pricing
+	// contract; empty keeps the legacy personal-pricing lookup for old plans.
+	ModelPrices string `json:"-" gorm:"type:text"`
+	// ServiceStartTime / ServiceEndTime are unix seconds. A buyer may purchase
+	// only inside the window, and every order expires at ServiceEndTime.
+	ServiceStartTime int64 `json:"service_start_time" gorm:"bigint;not null;default:0"`
+	ServiceEndTime   int64 `json:"service_end_time" gorm:"bigint;not null;default:0"`
+	// Quantity is the number of copies that may be sold (0 = unlimited).
+	Quantity int `json:"quantity" gorm:"type:int;not null;default:0"`
+	// CoverImage is a data URI for the plan's display image. LongText keeps the
+	// 2 MiB decoded cap storable on MySQL, where a bare TEXT holds only 64 KiB.
+	// It is never part of plan JSON: buyers load it through the cover endpoint.
+	CoverImage LongText `json:"-"`
+	// Legacy references are migration-only and never accepted by public editors.
+	LegacyListingId  *int    `json:"-" gorm:"uniqueIndex:idx_subscription_legacy_package,priority:1"`
+	LegacyPackageId  *string `json:"-" gorm:"type:varchar(64);uniqueIndex:idx_subscription_legacy_package,priority:2"`
+	LegacyPricing    string  `json:"-" gorm:"type:text"`
+	LegacyPriceQuota *int64  `json:"-"`
+
 	Title    string `json:"title" gorm:"type:varchar(128);not null"`
 	Subtitle string `json:"subtitle" gorm:"type:varchar(255);default:''"`
 
@@ -391,7 +429,7 @@ func getSubscriptionPlanByIdTx(tx *gorm.DB, id int) (*SubscriptionPlan, error) {
 		return nil, errors.New("invalid plan id")
 	}
 	key := subscriptionPlanCacheKey(id)
-	if key != "" {
+	if key != "" && tx == nil {
 		if cached, found, err := getSubscriptionPlanCache().Get(key); err == nil && found {
 			cached.NormalizeDefaults()
 			return &cached, nil
@@ -406,7 +444,9 @@ func getSubscriptionPlanByIdTx(tx *gorm.DB, id int) (*SubscriptionPlan, error) {
 		return nil, err
 	}
 	plan.NormalizeDefaults()
-	_ = getSubscriptionPlanCache().SetWithTTL(key, plan, subscriptionPlanCacheTTL())
+	if tx == nil {
+		_ = getSubscriptionPlanCache().SetWithTTL(key, plan, subscriptionPlanCacheTTL())
+	}
 	return &plan, nil
 }
 
@@ -485,7 +525,7 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 	if tx == nil {
 		return nil, errors.New("tx is nil")
 	}
-	if plan == nil || plan.Id == 0 {
+	if plan == nil || plan.Id == 0 || !plan.IsPlatformPlan() {
 		return nil, errors.New("invalid plan")
 	}
 	if userId <= 0 {
@@ -593,9 +633,12 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		if order.Status != common.TopUpStatusPending {
 			return ErrSubscriptionOrderStatusInvalid
 		}
-		plan, err := GetSubscriptionPlanById(order.PlanId)
+		plan, err := getSubscriptionPlanByIdTx(tx, order.PlanId)
 		if err != nil {
 			return err
+		}
+		if !plan.IsPlatformPlan() {
+			return gorm.ErrRecordNotFound
 		}
 		if !plan.Enabled {
 			// still allow completion for already purchased orders
@@ -769,6 +812,9 @@ func PurchaseSubscriptionWithBalance(userId int, planId int) error {
 		plan, err := getSubscriptionPlanByIdTx(tx, planId)
 		if err != nil {
 			return err
+		}
+		if !plan.IsPlatformPlan() {
+			return gorm.ErrRecordNotFound
 		}
 		if !plan.Enabled {
 			return common.NewMessage("Subscription plan is not enabled")
@@ -1352,6 +1398,9 @@ func PreConsumeUserSubscription(requestId string, userId int, modelName string, 
 			plan, err := getSubscriptionPlanByIdTx(tx, sub.PlanId)
 			if err != nil {
 				return err
+			}
+			if !plan.IsPlatformPlan() {
+				continue
 			}
 			if err := maybeResetUserSubscriptionWithPlanTx(tx, &sub, plan, now); err != nil {
 				return err

@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import z from 'zod'
 
-import { MarketplacePublicListingsRoute } from '@/features/marketplace'
 import { getMarketplaceGateForGuard } from '@/features/marketplace/lib/marketplace-status'
+import { PackageMarketplace } from '@/features/package-marketplace/components/plan-discovery'
 
 const listingSearchSchema = z.object({
   sort: z.string().optional().catch(undefined),
@@ -40,5 +40,5 @@ export const Route = createFileRoute('/marketplace/')({
       throw redirect({ to: '/' })
     }
   },
-  component: MarketplacePublicListingsRoute,
+  component: PackageMarketplace,
 })

@@ -18,6 +18,77 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { StatusVariant } from '@/components/status-badge'
 
+import { MARKETPLACE_PACKAGE_MODES, type MarketplacePackageMode } from './types'
+
+// ============================================================================
+// Package modes
+// ============================================================================
+
+export const PACKAGE_MODE = {
+  QUOTA: 'quota',
+  TOKENS: 'tokens',
+  TIME: 'time',
+} as const
+
+/**
+ * Per-mode presentation config.
+ *
+ * `quantityField` names the package field that carries the mode's sold amount
+ * and `quantityUnit` the unit it is measured in, so a component can pick the
+ * right formatter instead of guessing:
+ * - `'quota'` → platform quota units, format with `formatQuota`.
+ * - `'tokens'` → normalized token counts, format with `formatTokenCount`.
+ * - `'time'` → the sold amount is a duration, format with `formatDurationSeconds`.
+ */
+export const PACKAGE_MODE_CONFIG: Record<
+  MarketplacePackageMode,
+  {
+    /** i18n key; render with `t(config.label)`. */
+    label: string
+    /** i18n key; render with `t(config.description)`. */
+    description: string
+    quantityField: 'quota' | 'total_tokens' | 'duration_seconds'
+    quantityUnit: 'quota' | 'tokens' | 'time'
+  }
+> = {
+  [PACKAGE_MODE.QUOTA]: {
+    label: 'Legacy quota package',
+    description:
+      'Legacy mode: an amount quota allowance with a validity period. Not a token count.',
+    quantityField: 'quota',
+    quantityUnit: 'quota',
+  },
+  [PACKAGE_MODE.TOKENS]: {
+    label: 'Token package',
+    description:
+      'A fixed total of normalized input and output tokens with no expiry.',
+    quantityField: 'total_tokens',
+    quantityUnit: 'tokens',
+  },
+  [PACKAGE_MODE.TIME]: {
+    label: 'Time package',
+    description:
+      'Unlimited tokens for a fixed validity period, with optional per-order request rate and concurrency limits.',
+    quantityField: 'duration_seconds',
+    quantityUnit: 'time',
+  },
+}
+
+export const PACKAGE_MODE_OPTIONS = MARKETPLACE_PACKAGE_MODES.map((value) => ({
+  value,
+  label: PACKAGE_MODE_CONFIG[value].label,
+}))
+
+/** Resolve a possibly-absent or unknown server mode; legacy data is quota. */
+export function resolvePackageMode(
+  mode: string | undefined
+): MarketplacePackageMode {
+  const known = mode
+    ? MARKETPLACE_PACKAGE_MODES.includes(mode as MarketplacePackageMode)
+    : false
+  return known ? (mode as MarketplacePackageMode) : PACKAGE_MODE.QUOTA
+}
+
 // ============================================================================
 // Listing status
 // ============================================================================
@@ -155,26 +226,13 @@ export const SELLER_CHANNEL_STATUS_CONFIG: Record<
 }
 
 // ============================================================================
-// Channel type whitelist
+// Channel type option
 // ============================================================================
 
 export interface MarketplaceChannelTypeOption {
   value: number
   label: string
 }
-
-/**
- * Phase-one channel types the marketplace accepts by default.
- *
- * Capability gap: the operator whitelist lives only in the admin-only
- * `GET /api/marketplace/admin/settings` response (`marketplace_setting`), and
- * there is no public endpoint a seller may read. This list mirrors the shipped
- * default so sellers see a usable selector; when it drifts from the operator
- * configuration the server rejects the upload and its message names the type.
- * Administrators — who can read the settings endpoint — always see the
- * authoritative list instead.
- */
-export const DEFAULT_MARKETPLACE_CHANNEL_TYPES = [1, 14, 16, 17, 24, 25, 43]
 
 // ============================================================================
 // Messages (values are i18n keys; always render through `t(...)`)
@@ -211,3 +269,38 @@ export const ERROR_MESSAGES = {
   WITHDRAW_FAILED: 'Withdrawal failed',
   SETTINGS_SAVE_FAILED: 'Failed to save settings',
 } as const
+
+// ============================================================================
+// Endpoint keys
+// ============================================================================
+
+/**
+ * Display label for a server-published endpoint key.
+ *
+ * The server identifies endpoints by stable keys (language-independent, and the
+ * same values used in an order's snapshot and in the relay gate). The UI must
+ * translate them for display rather than render the raw key, and an unknown key
+ * falls back to the key itself so a newly added endpoint is still visible.
+ *
+ * The labels double as i18n keys, so they are translated with `t()` at the call
+ * site.
+ */
+export const ENDPOINT_LABEL: Record<string, string> = {
+  chat_completions: 'Chat completions',
+  completions: 'Completions',
+  responses: 'Responses',
+  messages: 'Messages',
+  gemini_generate_content: 'Gemini generateContent',
+  embeddings: 'Embeddings',
+  images: 'Images',
+  audio: 'Audio',
+  rerank: 'Rerank',
+  moderations: 'Moderations',
+  tasks: 'Tasks',
+  realtime: 'Realtime',
+}
+
+/** The label to render for an endpoint key, falling back to the key itself. */
+export function endpointLabel(endpoint: string): string {
+  return ENDPOINT_LABEL[endpoint] ?? endpoint
+}

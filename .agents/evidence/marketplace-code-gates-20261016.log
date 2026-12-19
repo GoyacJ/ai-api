@@ -1,0 +1,111 @@
+Marketplace remediation code and local acceptance gates
+Date: 2026-10-16 local time
+
+Go
+PASS: env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN -u TEST_MYSQL_LOG_DSN -u TEST_POSTGRES_LOG_DSN GOWORK=off go test -p 1 -count=1 ./...
+PASS: GOWORK=off go vet ./...
+PASS: GOWORK=off go build ./...
+PASS: (cd relaykit && GOWORK=off go build ./...)
+PASS: modified Go files checked with gofmt -l; no output
+PASS: env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN GOWORK=off go test -p 1 -v ./service -run '^(TestMarketplaceOrderLimitRedisPaths|TestCrashedInstanceLeaseIsReclaimed)$' -count=1 (real Redis, 2 tests passed; no skip)
+
+Frontend (web/)
+PASS: bun run i18n:sync
+PASS: bun run typecheck
+PASS: bun run test -- src/features/marketplace src/features/keys (20 files, 166 tests)
+PASS: bun run build
+
+Local end-to-end
+PASS: bash scripts/marketplace-e2e.sh (22 passed, 0 failed, 2 skipped)
+The skipped sections require a public HTTPS/443 upstream. The test used loopback, which user-owned channels correctly reject.
+
+External acceptance
+PASS: python3 scripts/marketplace-multigateway-e2e.py (two independent gateway processes, isolated PostgreSQL 18.1 schema, configured Redis 8.4.0; shared time-order concurrency refused before upstream and released for the next relay)
+UNRUN: GOWORK=off go test -p 1 -v ./controller -run 'TestG4' -count=1 (6 tests skipped because G4_UPSTREAM_URL was unset; process exit 0 does not mean the gate passed)
+PASS: node --check scripts/browser-acceptance/marketplace-browser-e2e.mjs
+UNRUN: node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run (exit 2; missing GATEWAY_URL, MARKETPLACE_E2E_SELLER_USERNAME, MARKETPLACE_E2E_SELLER_PASSWORD, MARKETPLACE_E2E_BUYER_USERNAME, MARKETPLACE_E2E_BUYER_PASSWORD, MARKETPLACE_E2E_UPSTREAM_API_KEY; preflight exits before Chrome or gateway requests)
+
+Repository checks
+PASS: git diff --check
+PASS: bash -n scripts/marketplace-e2e.sh
+PASS: bash -n scripts/marketplace-db-gate.sh
+
+Database matrix and exact database versions are recorded separately in marketplace-db-gate-20261016-pass.log.
+PASS, limited: isolated upgraded-SQLite backup/restore and previous HEAD binary startup/projection probe. NOT PASSED: full rollback rehearsal proving active three-mode order access, relay, settlement and refund. See marketplace-rollback-probe-20261016.log.
+
+Follow-up after F6 outbound-context correction
+PASS: env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN -u TEST_MYSQL_LOG_DSN -u TEST_POSTGRES_LOG_DSN GOWORK=off go test -p 1 -count=1 -v ./controller ./service -run '^(TestMarketplaceTimeOrderCancellationReachesUpstream|TestMarketplaceTimeOrderConcurrencyStopsUpstreamCall|TestLeaseRenewalStopsAtTheOrderDeadline|TestLeaseRenewalRedisErrorCancelsInFlightRequest|TestCrashedInstanceLeaseIsReclaimed|TestMarketplaceOrderLimitRedisPaths)$' (6 tests passed; order deadline and client disconnect closed the active upstream; multi-node admission failed closed without Redis)
+PASS: env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN -u TEST_MYSQL_LOG_DSN -u TEST_POSTGRES_LOG_DSN GOWORK=off go test -p 1 -count=1 ./... (all packages)
+PASS: GOWORK=off go vet ./...
+PASS: GOWORK=off go build ./...
+PASS: (cd relaykit && GOWORK=off go build ./...)
+PASS: (cd tokenkit && GOWORK=off go build ./...)
+PASS: gofmt check and git diff --check
+PASS: bash scripts/marketplace-e2e.sh (22 passed, 0 failed, 2 skipped; the skips require a public HTTPS/443 upstream)
+PASS: python3 scripts/marketplace-multigateway-e2e.py (latest rerun: PostgreSQL 18.1 isolated schema, Redis 8.4.0, two gateways; shared concurrency/refusal/release, SIGKILL lease expiry recovery, and both purchase transaction interruption points)
+PASS: node --check scripts/browser-acceptance/marketplace-browser-e2e.mjs
+UNRUN: node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run (exit 2; GATEWAY_URL, both ordinary-user login pairs, and MARKETPLACE_E2E_UPSTREAM_API_KEY are not configured)
+UNRUN: GOWORK=off go test -p 1 -v ./controller -run 'TestG4' -count=1 (G4_UPSTREAM_URL is not configured)
+
+S6 browser acceptance script refinement
+PASS: node --check scripts/browser-acceptance/marketplace-browser-e2e.mjs
+PASS: git diff --check
+UNRUN: node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run (exit 2; .env contains PostgreSQL/Redis configuration only; GATEWAY_URL, seller/buyer login variables, and MARKETPLACE_E2E_UPSTREAM_API_KEY are absent. Chrome was not started and no gateway request was made.)
+
+Local gateway discovery for S6
+PASS: read-only GET http://127.0.0.1:3000/api/status returned HTTP 200; GET / returned HTML 200. No login or mutation request was sent.
+UNRUN: GATEWAY_URL=http://127.0.0.1:3000 node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run (exit 2; only seller/buyer login variables and MARKETPLACE_E2E_UPSTREAM_API_KEY remain missing; preflight stopped before Chrome or gateway requests.)
+LIMITATION: `ps`/`lsof` identify the listener as a `go-build` temporary binary launched Oct 13 from the repository working directory. It predates the current marketplace fixes and is not a valid S6 target.
+
+S6 browser interaction primitives
+PASS: Chrome 155.0.8059.82 headless CDP smoke — activate an isolated target, click a text input, select/replace its value using CDP input, then replace a numeric input and verify exact DOM values.
+PASS: node --check scripts/browser-acceptance/marketplace-browser-e2e.mjs
+PASS: git diff --check
+UNRUN: GATEWAY_URL=http://127.0.0.1:3000 node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run (exit 2; seller/buyer login variables and MARKETPLACE_E2E_UPSTREAM_API_KEY are missing; Chrome and gateway were not used by the preflight.)
+
+S6 browser preflight contract
+PASS: node --check scripts/browser-acceptance/marketplace-browser-e2e.mjs
+PASS: node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run with required variables absent exits 2 and lists missing names.
+PASS: node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run with dummy non-secret variables and a valid URL exits 0 without starting Chrome or contacting the gateway; trailing slash is normalized.
+PASS: same dry-run with an FTP URL exits 2 and identifies invalid scheme.
+
+Cache transition regression
+PASS: GOWORK=off go test ./controller -run '^TestMarketplaceSellerResumeRevalidatesAndRestoresTheRoute$' -count=1 — with in-memory routing enabled, publish adds the market route, pause removes it while preserving the seller route, startup cache rebuild preserves both states, and valid resume restores both routes.
+PASS: env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN -u TEST_MYSQL_LOG_DSN -u TEST_POSTGRES_LOG_DSN GOWORK=off go test -p 1 -count=1 ./controller
+LIMITATION: this tests the production cache initializer in-process; S6 still needs a browser flow against a current gateway and a real process restart.
+
+Current external-input audit
+UNRUN: `env -u G4_UPSTREAM_URL GOWORK=off go test -p 1 -v ./controller -run '^TestG4' -count=1` — all six tests explicitly skipped because G4_UPSTREAM_URL is absent; the `go test` process exit 0 is not a G4 pass.
+UNRUN: `node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run` — exits 2 before browser/gateway access because seller/buyer login variables, MARKETPLACE_E2E_UPSTREAM_API_KEY are absent. `.env` contains DB/Redis and gateway runtime settings only; it has no browser credentials or public upstream URL/key.
+LIMITATION: the only listener on port 3000 is PID 59311, an old go-build binary launched Tue Oct 13 23:34:09 2026. It is not a gateway built from the current worktree.
+
+Cross-gateway routing cache restart gate
+PASS: `python3 -m py_compile scripts/marketplace-multigateway-e2e.py`
+PASS: `python3 scripts/marketplace-multigateway-e2e.py` (exit 0; PostgreSQL 18.1 isolated schema, Redis 8.4.0, `MEMORY_CACHE_ENABLED=true`, two current-worktree gateway processes)
+PASS: Gateway B restarted while the listing was paused and denied the order token before upstream access. After the listing resumed in the database, B's paused in-memory snapshot still failed closed. Restarting B rebuilt the active listing route and the same order key relayed successfully exactly once.
+PASS: Existing shared concurrency/refusal/release, SIGKILL lease recovery, and both purchase-transaction interruption cases also passed in this run; temporary schema, processes, and the synthetic order's Redis keys were cleaned up.
+
+Rollback purchase-pause control
+PASS: `env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN -u TEST_MYSQL_LOG_DSN -u TEST_POSTGRES_LOG_DSN GOWORK=off go test -p 1 ./controller ./service -run 'TestMarketplaceSettingsSurviveReload|TestPurchaseMarketplaceOrderIdempotencyKey' -count=1` — settings persistence survives reload; paused purchases reject a new idempotency key while replaying the committed key without a second charge.
+PASS: Same focused Go packages in full — `... go test -p 1 ./controller ./service -count=1` (controller and service passed).
+PASS: `cd web && bun run test -- src/features/marketplace src/features/keys src/features/system-settings/operations/__tests__/marketplace-settings-section.test.tsx` — 21 files, 171 tests passed.
+PASS: `cd web && bun run typecheck`; `cd web && bun run build`; `cd web && bun run i18n:sync`; temporary missing-key scan — all `t()` keys exist in `en.json` and sync report has zero missing keys in all seven locales.
+PASS: `git diff --check`.
+LIMITATION: this option reuses the existing options persistence mechanism and adds no schema or SQL change. The three-engine fresh/upgrade matrix evidence predates this option addition; the full rollback rehearsal, S6 browser run, and G4 public HTTPS run remain unpassed.
+PASS: Extended the existing `TestMarketplaceSettlementDatabaseMatrix` to persist `marketplace_setting.purchases_enabled=false` through `UpdateMarketplaceSettings` and verify the option row. SQLite 3.51.0, PostgreSQL 18.1 (configured `.env` `SQL_DSN`), and MySQL 8.4.11 passed. The test uses a table prefix; cleanup removes its tables and the temporary MySQL test account.
+PASS: `env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN -u TEST_MYSQL_LOG_DSN -u TEST_POSTGRES_LOG_DSN GOWORK=off go test -p 1 -count=1 ./...` (all packages).
+PASS: `GOWORK=off go vet ./...`; `GOWORK=off go build ./...`.
+PASS: `cd web && bun run typecheck`; `cd web && bun run build`; changed-file Oxlint; marketplace/keys/settings Vitest (21 files, 171 passed) and updated settings-section test (5 passed); `cd web && bun run i18n:sync` (all locales have zero missing keys).
+PASS: `git diff --check`.
+UNRUN: S6 still needs seller/buyer login variables and `MARKETPLACE_E2E_UPSTREAM_API_KEY`; G4 still needs the controlled HTTPS/443 `G4_UPSTREAM_URL`. The full three-mode old-binary rollback remains unpassed because the tested old binary drops tokens/time order fields.
+
+Security baseline recheck (2026-10-16)
+PASS: OWASP ASVS official project page identifies v5.0.0 as the latest stable release: https://github.com/OWASP/ASVS/releases and https://github.com/OWASP/ASVS.
+PASS: Parsed the official v5.0.0 flat requirement JSON and confirmed the IDs and descriptions referenced in the security mapping: V2.2.1, V2.3.1-V2.3.4, V6.3.1, V6.3.8, V8.2.2, V8.3.1-V8.3.2, V14.2.2, V14.2.6, V14.3.2-V14.3.3, V16.2.5.
+PASS: OWASP Authentication, Session Management, and Authorization Cheat Sheets were consulted for the mapped controls.
+LIMITATION: This verifies the ASVS release/reference mapping and existing focused regressions; it is not an independent penetration test or DAST run. The plan's existing CSRF/session-boundary revalidation limitation remains.
+
+Acceptance and rollback recheck (2026-10-16)
+UNRUN: Current process environment and `.env` contain no GATEWAY_URL, seller/buyer login variables, MARKETPLACE_E2E_UPSTREAM_API_KEY, or G4_UPSTREAM_URL. `node scripts/browser-acceptance/marketplace-browser-e2e.mjs --dry-run` reports the six browser variables missing and exits before launching Chrome.
+PASS: `git log --all -G 'PackageMode|TotalTokens|RemainingTokens|TimeLimit|total_tokens|remaining_tokens' -- model/marketplace.go` returned no reachable revision; `git tag --list` returned no tags. The local refs contain no identifiable prior three-mode compatibility target.
+LIMITATION: The tested HEAD binary projects tokens/time orders as quota=0 and drops mode/total_tokens. A compatible service build must be designated and kept available before a full rollback rehearsal can pass.

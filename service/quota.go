@@ -29,13 +29,15 @@ type TokenDetails struct {
 }
 
 type QuotaInfo struct {
-	InputDetails  TokenDetails
-	OutputDetails TokenDetails
-	ModelName     string
-	UsePrice      bool
-	ModelPrice    float64
-	ModelRatio    float64
-	GroupRatio    float64
+	InputDetails    TokenDetails
+	OutputDetails   TokenDetails
+	ModelName       string
+	UsePrice        bool
+	ModelPrice      float64
+	ModelRatio      float64
+	GroupRatio      float64
+	FrozenPriceData *types.PriceData
+	QuotaPerUnit    float64
 }
 
 func hasCustomModelRatio(modelName string, currentRatio float64) bool {
@@ -49,16 +51,28 @@ func hasCustomModelRatio(modelName string, currentRatio float64) bool {
 func calculateAudioQuota(info QuotaInfo) (int, *common.QuotaClamp) {
 	if info.UsePrice {
 		modelPrice := decimal.NewFromFloat(info.ModelPrice)
-		quotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
+		quotaUnit := common.QuotaPerUnit
+		if info.FrozenPriceData != nil {
+			quotaUnit = info.QuotaPerUnit
+		}
+		quotaPerUnit := decimal.NewFromFloat(quotaUnit)
 		groupRatio := decimal.NewFromFloat(info.GroupRatio)
 
 		quota := modelPrice.Mul(quotaPerUnit).Mul(groupRatio)
 		return common.QuotaFromDecimalChecked(quota)
 	}
 
-	completionRatio := decimal.NewFromFloat(ratio_setting.GetCompletionRatio(info.ModelName))
-	audioRatio := decimal.NewFromFloat(ratio_setting.GetAudioRatio(info.ModelName))
-	audioCompletionRatio := decimal.NewFromFloat(ratio_setting.GetAudioCompletionRatio(info.ModelName))
+	completion, audio, audioCompletion := 1.0, 1.0, 1.0
+	if data := info.FrozenPriceData; data != nil {
+		completion, audio, audioCompletion = data.CompletionRatio, data.AudioRatio, data.AudioCompletionRatio
+	} else {
+		completion = ratio_setting.GetCompletionRatio(info.ModelName)
+		audio = ratio_setting.GetAudioRatio(info.ModelName)
+		audioCompletion = ratio_setting.GetAudioCompletionRatio(info.ModelName)
+	}
+	completionRatio := decimal.NewFromFloat(completion)
+	audioRatio := decimal.NewFromFloat(audio)
+	audioCompletionRatio := decimal.NewFromFloat(audioCompletion)
 
 	groupRatio := decimal.NewFromFloat(info.GroupRatio)
 	modelRatio := decimal.NewFromFloat(info.ModelRatio)
@@ -78,7 +92,7 @@ func calculateAudioQuota(info QuotaInfo) (int, *common.QuotaClamp) {
 	quota = quota.Mul(ratio)
 
 	// If ratio is not zero and quota is less than or equal to zero, set quota to 1
-	if !ratio.IsZero() && quota.LessThanOrEqual(decimal.Zero) {
+	if info.FrozenPriceData == nil && !ratio.IsZero() && quota.LessThanOrEqual(decimal.Zero) {
 		quota = decimal.NewFromInt(1)
 	}
 
@@ -86,6 +100,25 @@ func calculateAudioQuota(info QuotaInfo) (int, *common.QuotaClamp) {
 }
 
 func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.RealtimeUsage) error {
+	if relayInfo.MarketplaceSnapshotVersion > 0 {
+		if relayInfo.Billing == nil {
+			return errors.New("package realtime billing session is missing")
+		}
+		if relayInfo.MarketplaceMode != constant.MarketplacePackageModeQuota {
+			return errors.New("realtime requires a quota-funded package")
+		}
+		quota, clamp := calculateAudioQuota(QuotaInfo{InputDetails: TokenDetails{TextTokens: usage.InputTokenDetails.TextTokens, AudioTokens: usage.InputTokenDetails.AudioTokens}, OutputDetails: TokenDetails{TextTokens: usage.OutputTokenDetails.TextTokens, AudioTokens: usage.OutputTokenDetails.AudioTokens}, ModelRatio: relayInfo.PriceData.ModelRatio, GroupRatio: relayInfo.PriceData.GroupRatioInfo.GroupRatio, ModelPrice: relayInfo.PriceData.ModelPrice, UsePrice: relayInfo.PriceData.UsePrice, FrozenPriceData: &relayInfo.PriceData, QuotaPerUnit: PackageQuotaPerUnit(relayInfo)})
+		noteQuotaClamp(relayInfo, clamp)
+		target, err := common.QuotaFromFloatStrict(float64(relayInfo.FinalPreConsumedQuota) + float64(quota))
+		if err != nil || clamp != nil {
+			return errors.New("package realtime reservation exceeds quota limit")
+		}
+		if err = relayInfo.Billing.Reserve(target); err != nil {
+			return err
+		}
+		relayInfo.FinalPreConsumedQuota = relayInfo.Billing.GetPreConsumedQuota()
+		return nil
+	}
 	if relayInfo.UsePrice {
 		return nil
 	}
@@ -156,6 +189,11 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 
 func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, modelName string,
 	usage *dto.RealtimeUsage, extraContent []*common.Message) {
+	if relayInfo.MarketplaceSnapshotVersion > 0 {
+		canonical := &dto.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens, TotalTokens: usage.TotalTokens, PromptTokensDetails: dto.InputTokenDetails{TextTokens: usage.InputTokenDetails.TextTokens, AudioTokens: usage.InputTokenDetails.AudioTokens, CachedTokens: usage.InputTokenDetails.CachedTokens}, CompletionTokenDetails: dto.OutputTokenDetails{TextTokens: usage.OutputTokenDetails.TextTokens, AudioTokens: usage.OutputTokenDetails.AudioTokens}}
+		PostAudioConsumeQuota(ctx, relayInfo, canonical, extraContent)
+		return
+	}
 
 	var tieredResult *billingexpr.TieredResult
 	tieredOk, tieredQuota, tieredRes := TryTieredSettle(relayInfo, billingexpr.TokenParams{
@@ -303,7 +341,7 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	if tieredOk {
 		tieredResult = tieredRes
 	}
-	fixedPriceBilling := tieredOk && isFixedPriceSettlement(relayInfo, tieredRes)
+	fixedPriceBilling := tieredOk && isFixedPriceSettlement(relayInfo, tieredRes) || relayInfo.MarketplaceSnapshotVersion > 0 && relayInfo.PriceData.UsePrice
 
 	useTimeSeconds := time.Now().Unix() - relayInfo.StartTime.Unix()
 	textInputTokens := usage.PromptTokensDetails.TextTokens
@@ -314,9 +352,15 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 
 	tokenName := ctx.GetString("token_name")
 	billingModelName := relayInfo.GetBillingModelName()
-	completionRatio := decimal.NewFromFloat(ratio_setting.GetCompletionRatio(billingModelName))
-	audioRatio := decimal.NewFromFloat(ratio_setting.GetAudioRatio(billingModelName))
-	audioCompletionRatio := decimal.NewFromFloat(ratio_setting.GetAudioCompletionRatio(billingModelName))
+	completion, audio, audioCompletion := relayInfo.PriceData.CompletionRatio, relayInfo.PriceData.AudioRatio, relayInfo.PriceData.AudioCompletionRatio
+	if relayInfo.MarketplaceSnapshotVersion == 0 {
+		completion = ratio_setting.GetCompletionRatio(billingModelName)
+		audio = ratio_setting.GetAudioRatio(billingModelName)
+		audioCompletion = ratio_setting.GetAudioCompletionRatio(billingModelName)
+	}
+	completionRatio := decimal.NewFromFloat(completion)
+	audioRatio := decimal.NewFromFloat(audio)
+	audioCompletionRatio := decimal.NewFromFloat(audioCompletion)
 
 	modelRatio := relayInfo.PriceData.ModelRatio
 	groupRatio := relayInfo.PriceData.GroupRatioInfo.GroupRatio
@@ -338,6 +382,10 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 		GroupRatio: groupRatio,
 	}
 
+	if relayInfo.MarketplaceSnapshotVersion > 0 {
+		quotaInfo.FrozenPriceData = &relayInfo.PriceData
+		quotaInfo.QuotaPerUnit = PackageQuotaPerUnit(relayInfo)
+	}
 	quota, clamp := calculateAudioQuota(quotaInfo)
 	noteQuotaClamp(relayInfo, clamp)
 	if tieredOk {
@@ -374,8 +422,18 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 		model.UpdateChannelUsedQuota(relayInfo.ChannelId, quota)
 	}
 
+	if relayInfo.MarketplaceSnapshotVersion > 0 && relayInfo.MarketplaceMode == constant.MarketplacePackageModeTokens {
+		relayInfo.MarketplaceActualTokens, _ = common.QuotaFromDecimalChecked(decimal.NewFromInt(int64(max(usage.PromptTokens, 0))).Add(decimal.NewFromInt(int64(max(usage.CompletionTokens, 0)))))
+	}
+
 	if err := SettleBilling(ctx, relayInfo, quota); err != nil {
 		logger.LogError(ctx, common.LogText("error settling billing: %s", err.Error()))
+	}
+
+	if relayInfo.MarketplaceOrderId > 0 {
+		if err := SettleMarketplaceOrderUsage(relayInfo.MarketplaceOrderId, quota); err != nil {
+			logger.LogError(ctx, "error settling package audio income: "+err.Error())
+		}
 	}
 
 	logModel := billingModelName
@@ -387,18 +445,19 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	}
 	attachQuotaSaturation(ctx, relayInfo, other)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
-		ChannelId:        relayInfo.ChannelId,
-		PromptTokens:     usage.PromptTokens,
-		CompletionTokens: usage.CompletionTokens,
-		ModelName:        logModel,
-		TokenName:        tokenName,
-		Quota:            quota,
-		Content:          logContent,
-		TokenId:          relayInfo.TokenId,
-		UseTimeSeconds:   int(useTimeSeconds),
-		IsStream:         relayInfo.IsStream,
-		Group:            relayInfo.UsingGroup,
-		Other:            other,
+		MarketplaceOrderId: relayInfo.MarketplaceOrderId,
+		ChannelId:          relayInfo.ChannelId,
+		PromptTokens:       usage.PromptTokens,
+		CompletionTokens:   usage.CompletionTokens,
+		ModelName:          logModel,
+		TokenName:          tokenName,
+		Quota:              quota,
+		Content:            logContent,
+		TokenId:            relayInfo.TokenId,
+		UseTimeSeconds:     int(useTimeSeconds),
+		IsStream:           relayInfo.IsStream,
+		Group:              relayInfo.UsingGroup,
+		Other:              other,
 	})
 	relayInfo.PerformanceOutputTokens = int64(usage.CompletionTokens)
 }

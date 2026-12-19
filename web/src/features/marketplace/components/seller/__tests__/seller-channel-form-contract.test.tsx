@@ -39,11 +39,6 @@ await i18n.init({
   initAsync: false,
 })
 
-const CHANNEL_TYPE_OPTIONS = [
-  { value: 1, label: 'OpenAI' },
-  { value: 14, label: 'Anthropic' },
-]
-
 const clients: QueryClient[] = []
 
 /** Opens the drawer in create mode as soon as it mounts. */
@@ -57,7 +52,6 @@ function DrawerHarness() {
     <SellerChannelMutateDrawer
       open
       onOpenChange={() => undefined}
-      allowedChannelTypes={CHANNEL_TYPE_OPTIONS}
       modelOptions={['gpt-4o']}
     />
   )

@@ -1,0 +1,93 @@
+Package marketplace HTTP lifecycle evidence
+Gateway: http://127.0.0.1:32180 (caller-managed isolated test gateway)
+Upstream: public HTTPS simulated OpenAI-compatible upstream, not a paid real provider.
+No TLS, DNS, SSRF, authentication, or publication bypass; all publication probes used actual HTTPS.
+The script itself performs only HTTP; synthetic accounts, wallets and seller nonempty email are pre-provisioned test fixtures. No claim of real mailbox verification.
+Authentication: existing dedicated token key-read endpoint, fresh primary password login immediately before first key read, owner check, foreign-owner denial, masked metadata. The current server does not enforce a separate token key-read step-up scope; no such enforcement is claimed.
+References: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html and https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html . No broad ASVS compliance claim.
+Secrets are memory-only; emitted evidence is allowlisted numeric accounting and fixed labels.
+
+This evidence intentionally combines TWO invocations, not a single uninterrupted four-plan run:
+1. Full default run completed quota-fixed then exposed shared OpenAI/Sora provider expression-freeze defect. Order 1 is refunded; plan 4 unpublished/stopped. The following expression draft plan 5 failed before purchase and is retained as an audit artifact.
+2. After a genuine source fix and caller-managed gateway rebuild/restart, --cases quota-expression,tokens,time completed the three remaining cases with exit 0. Orders 2,3,4 refunded; plans 6,7,8 unpublished/stopped.
+Prior real HTTP failure also exposed a platform-price gate in personal channel publication probes; parent fixed this with RED/GREEN regression before invocation 1 shown below. No global model price was seeded to hide either defect.
+
+IMPORTANT interpretation of invocation 1 line used_quota=100000: this is the post-refund closed DTO total-minus-zero remainder, NOT actual charged usage. The script asserted before refund 15000,30000,45000 over three relays. Actual earned gross281250=625000*45000/100000 and refund343750. Subsequent script versions log the trusted pre-refund counters instead.
+Exact fees in quota mode sum per-request rounding, not a guessed cumulative fee.
+Custom token mode uses the gateway's local custom-upstream token meter, not mock upstream usage; first request13, total39 tokens. Time mode reads trusted served_seconds at the stop boundary rather than forcing a clock/DB counter.
+The isolated disk monitor threshold was set to100 through the authorized admin API and retained for parallel UI verification. This is not a network policy override.
+
+Command 1 (credential environment value omitted):
+PACKAGE_E2E_ACCOUNTS=<private-0600-fixture> PACKAGE_E2E_UPSTREAM_URL=<public-HTTPS-mock> python3 -B scripts/package-marketplace-e2e.py
+Exit: 1 after quota-fixed succeeded and next expression publication failed.
+SIMULATED-UPSTREAM ONLY: real gateway APIs and public HTTPS mock; no paid provider; this script performs no SQL writes.
+Preconditions: isolated synthetic accounts/wallets; seller mailbox may be fixture-provisioned, not proof of real email verification.
+Token disclosure: immediate password login + existing dedicated session-authorized key-read API; no separate token step-up scope claimed.
+Security references: OWASP Authentication and Session Management Cheat Sheets; credentials/keys never logged; ownership checked.
+PASS isolated gateway disk monitoring threshold configured through admin API disk_threshold=100
+PASS independent personal mock channel created channel_id=6
+PASS real publication probe accepted plan_id=4
+PASS wallet/order/token committed; owner-only key read plan_id=4 order_id=1 paid_quota=625000 wallet_after_purchase=999375000
+PASS exact quota charge from frozen personal pricing order_id=1 first_request_quota=15000
+PASS settlement/frozen-price/unpublish/stop/refund conserved plan_id=4 order_id=1 used_quota=100000 used_tokens=0 served_seconds=0 realized_gross=281250 refund_quota=343750 seller_release=253125 fee_quota=28125 final_wallet=999718750
+FAIL API rejected: POST /api/user/plans/5/publish HTTP 200 code=
+
+Command 2 (credential environment value omitted):
+PACKAGE_E2E_ACCOUNTS=<private-0600-fixture> PACKAGE_E2E_UPSTREAM_URL=<public-HTTPS-mock> python3 -B scripts/package-marketplace-e2e.py --cases quota-expression,tokens,time
+Exit: 0
+SIMULATED-UPSTREAM ONLY: real gateway APIs and public HTTPS mock; no paid provider; this script performs no SQL writes.
+Preconditions: isolated synthetic accounts/wallets; seller mailbox may be fixture-provisioned, not proof of real email verification.
+Token disclosure: immediate password login + existing dedicated session-authorized key-read API; no separate token step-up scope claimed.
+Security references: OWASP Authentication and Session Management Cheat Sheets; credentials/keys never logged; ownership checked.
+PASS isolated gateway disk monitoring threshold configured through admin API disk_threshold=100
+PASS independent personal mock channel created channel_id=7
+PASS real publication probe accepted plan_id=6
+PASS wallet/order/token committed; owner-only key read plan_id=6 order_id=2 paid_quota=625000 wallet_after_purchase=999093750
+PASS exact quota charge from frozen personal pricing order_id=2 first_request_quota=4500
+PASS settlement/frozen-price/unpublish/stop/refund conserved plan_id=6 order_id=2 used_quota=13500 used_tokens=0 served_seconds=0 relay_count=3 realized_gross=84375 refund_quota=540625 seller_release=75936 fee_quota=8439 final_wallet=999634375
+PASS real publication probe accepted plan_id=7
+PASS wallet/order/token committed; owner-only key read plan_id=7 order_id=3 paid_quota=625000 wallet_after_purchase=999009375
+PASS custom token mode settled local metering without monetary pricing order_id=3 first_request_tokens=13 remaining_tokens=99987
+PASS settlement/frozen-price/unpublish/stop/refund conserved plan_id=7 order_id=3 used_quota=0 used_tokens=39 served_seconds=0 relay_count=3 realized_gross=243 refund_quota=624757 seller_release=219 fee_quota=24 final_wallet=999634132
+PASS real publication probe accepted plan_id=8
+PASS wallet/order/token committed; owner-only key read plan_id=8 order_id=4 paid_quota=625000 wallet_after_purchase=999009132
+PASS settlement/frozen-price/unpublish/stop/refund conserved plan_id=8 order_id=4 used_quota=0 used_tokens=0 served_seconds=2 relay_count=3 realized_gross=347 refund_quota=624653 seller_release=313 fee_quota=34 final_wallet=999633785
+PASS legacy marketplace writes return 410
+PASS requested HTTP lifecycle subset: quota-expression,tokens,time
+
+Shared-channel provider regression RED (real isolated SQLite3.50.4):
+GOWORK=off go test ./service -run '^TestPackageMarketplaceDatabaseMatrix$/sqlite/valid_personal_expression' -count=1 -v
+=== RUN   TestPackageMarketplaceDatabaseMatrix
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite
+    package_marketplace_test.go:169: database version: 3.50.4
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/valid_personal_expression_can_be_quoted
+    package_marketplace_test.go:317: 
+        	Error Trace:	/Users/goya/Repo/Git/ai-api/service/package_marketplace_test.go:317
+        	Error:      	Received unexpected error:
+        	            	personal provider pricing is unavailable
+        	Test:       	TestPackageMarketplaceDatabaseMatrix/sqlite/valid_personal_expression_can_be_quoted
+        	Messages:   	a validated personal fixed expression must be sellable
+--- FAIL: TestPackageMarketplaceDatabaseMatrix (0.02s)
+    --- FAIL: TestPackageMarketplaceDatabaseMatrix/sqlite (0.02s)
+        --- FAIL: TestPackageMarketplaceDatabaseMatrix/sqlite/valid_personal_expression_can_be_quoted (0.00s)
+FAIL
+FAIL	github.com/QuantumNous/new-api/service	0.527s
+FAIL
+
+Provider regression GREEN after the production fix is recorded in the caller-run full real three-database matrix:
+.agents/evidence/package-marketplace-db-service-ready3-20261016T074357Z.log
+Command: TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] GOWORK=off go test -p 1 ./service -run '^TestPackageMarketplaceDatabaseMatrix$' -count=1 -v
+Verified evidence: SQLite3.50.4 / MySQL8.4.11 / PostgreSQL16.15; valid_personal_expression_can_be_quoted PASS at lines124/157/190 respectively; complete matrix PASS at lines205-206. This GREEN run includes all corrupt-inner pricing, provider alias/schema, transaction rollback, accounting and concurrency cases.
+
+Final conservation across the four completed orders:
+Initial buyer wallet: 1000000000
+Four purchases: 2500000
+Refunds: 2133785 = 343750 + 540625 + 624757 + 624653
+Realized gross: 366215 = 281250 + 84375 + 243 + 347
+Seller release: 329593 = 253125 + 75936 + 219 + 313
+Fees: 36622 = 28125 + 8439 + 24 + 34
+Final buyer wallet: 999633785 = 1000000000 - 366215
+2500000 = 2133785 + 329593 + 36622
+Each refund was replayed with no second wallet credit or ledger append.
+Legacy listing/order writes returned410 marketplace_write_retired.
+UI follow-up: separate newly created personal model gpt-4o mock channel8 is enabled. This resource is independent of the completed lifecycle channels6/7 and does not alter existing plans.

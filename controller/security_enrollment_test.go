@@ -818,43 +818,50 @@ func TestSecurityEnrollmentOperationContext(t *testing.T) {
 }
 
 func TestSecurityEnrollmentChannelProofRejectsMismatchesBeforeConsumption(t *testing.T) {
-	user, identity := setupSecurityEnrollmentTest(t)
-	require.NoError(t, model.DB.Model(user).Update("role", common.RoleRootUser).Error)
-	require.NoError(t, model.PublishUserAuthCache(user.Id))
-	twoFA := &model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}
-	require.NoError(t, model.DB.Create(twoFA).Error)
-	operation := service.VerificationOperation{Scope: service.VerificationScopeChannelKeyRead, Context: []byte(`{"channel_id":123}`)}
-	code, err := totp.GenerateCode(twoFA.Secret, time.Now())
-	require.NoError(t, err)
-	proof, err := service.VerifySecurityInput(identity, service.VerificationInput{Method: "2fa", Scope: operation.Scope, Context: operation.Context, Code: code})
-	require.NoError(t, err)
-	for _, test := range []struct {
-		name      string
-		identity  service.AuthIdentity
-		operation service.VerificationOperation
-		err       error
-	}{
-		{"channel", identity, service.VerificationOperation{Scope: operation.Scope, Context: []byte(`{"channel_id":456}`)}, service.ErrProofContext},
-		{"scope", identity, service.VerificationOperation{Scope: "passkey.delete"}, service.ErrProofScope},
-		{"user", service.AuthIdentity{UserID: user.Id + 1, SessionID: identity.SessionID, UserAuthVersion: identity.UserAuthVersion, SessionVersion: identity.SessionVersion}, operation, service.ErrAuthTokenInvalid},
-		{"session", service.AuthIdentity{UserID: user.Id, SessionID: "other-session", UserAuthVersion: identity.UserAuthVersion, SessionVersion: identity.SessionVersion}, operation, service.ErrAuthTokenInvalid},
-		{"session version", service.AuthIdentity{UserID: user.Id, SessionID: identity.SessionID, UserAuthVersion: identity.UserAuthVersion, SessionVersion: identity.SessionVersion + 1}, operation, service.ErrAuthTokenInvalid},
-		{"user version", service.AuthIdentity{UserID: user.Id, SessionID: identity.SessionID, UserAuthVersion: identity.UserAuthVersion + 1, SessionVersion: identity.SessionVersion}, operation, service.ErrAuthTokenInvalid},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			_, err := service.ConsumeOperationProof(proof.ProofToken, test.identity, test.operation)
-			assert.ErrorIs(t, err, test.err)
+	for _, scope := range []string{service.VerificationScopeChannelKeyRead, service.VerificationScopeOwnedChannelKeyRead} {
+		t.Run(scope, func(t *testing.T) {
+			user, identity := setupSecurityEnrollmentTest(t)
+			if scope == service.VerificationScopeChannelKeyRead {
+				require.NoError(t, model.DB.Model(user).Update("role", common.RoleRootUser).Error)
+			}
+			require.NoError(t, model.PublishUserAuthCache(user.Id))
+			twoFA := &model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}
+			require.NoError(t, model.DB.Create(twoFA).Error)
+			operation := service.VerificationOperation{Scope: scope, Context: []byte(`{"channel_id":123}`)}
+			code, err := totp.GenerateCode(twoFA.Secret, time.Now())
+			require.NoError(t, err)
+			proof, err := service.VerifySecurityInput(identity, service.VerificationInput{Method: "2fa", Scope: operation.Scope, Context: operation.Context, Code: code})
+			require.NoError(t, err)
+			for _, test := range []struct {
+				name      string
+				identity  service.AuthIdentity
+				operation service.VerificationOperation
+				err       error
+			}{
+				{"channel", identity, service.VerificationOperation{Scope: operation.Scope, Context: []byte(`{"channel_id":456}`)}, service.ErrProofContext},
+				{"scope", identity, service.VerificationOperation{Scope: "passkey.delete"}, service.ErrProofScope},
+				{"user", service.AuthIdentity{UserID: user.Id + 1, SessionID: identity.SessionID, UserAuthVersion: identity.UserAuthVersion, SessionVersion: identity.SessionVersion}, operation, service.ErrAuthTokenInvalid},
+				{"session", service.AuthIdentity{UserID: user.Id, SessionID: "other-session", UserAuthVersion: identity.UserAuthVersion, SessionVersion: identity.SessionVersion}, operation, service.ErrAuthTokenInvalid},
+				{"session version", service.AuthIdentity{UserID: user.Id, SessionID: identity.SessionID, UserAuthVersion: identity.UserAuthVersion, SessionVersion: identity.SessionVersion + 1}, operation, service.ErrAuthTokenInvalid},
+				{"user version", service.AuthIdentity{UserID: user.Id, SessionID: identity.SessionID, UserAuthVersion: identity.UserAuthVersion + 1, SessionVersion: identity.SessionVersion}, operation, service.ErrAuthTokenInvalid},
+			} {
+				t.Run(test.name, func(t *testing.T) {
+					_, err := service.ConsumeOperationProof(proof.ProofToken, test.identity, test.operation)
+					assert.ErrorIs(t, err, test.err)
+				})
+			}
+			require.NoError(t, model.DB.Model(twoFA).Update("is_enabled", false).Error)
+			_, err = service.ConsumeOperationProof(proof.ProofToken, identity, operation)
+			assert.ErrorIs(t, err, service.ErrProofMethod)
+			require.NoError(t, model.DB.Model(twoFA).Update("is_enabled", true).Error)
+			authorization, err := service.ConsumeOperationProof(proof.ProofToken, identity, operation)
+			require.NoError(t, err)
+			assert.Positive(t, authorization.ProofID)
+			_, err = service.ConsumeOperationProof(proof.ProofToken, identity, operation)
+			assert.ErrorIs(t, err, service.ErrProofConsumed)
+
 		})
 	}
-	require.NoError(t, model.DB.Model(twoFA).Update("is_enabled", false).Error)
-	_, err = service.ConsumeOperationProof(proof.ProofToken, identity, operation)
-	assert.ErrorIs(t, err, service.ErrProofMethod)
-	require.NoError(t, model.DB.Model(twoFA).Update("is_enabled", true).Error)
-	authorization, err := service.ConsumeOperationProof(proof.ProofToken, identity, operation)
-	require.NoError(t, err)
-	assert.Positive(t, authorization.ProofID)
-	_, err = service.ConsumeOperationProof(proof.ProofToken, identity, operation)
-	assert.ErrorIs(t, err, service.ErrProofConsumed)
 }
 
 func TestSecurityEnrollmentProofConcurrentConsumption(t *testing.T) {

@@ -17,20 +17,32 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { toIntlLocale } from '@/i18n/languages'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { approveAdminListing, banAdminListing, refundAdminOrder, resolveAdminDispute } from '../../api'
+import {
+  approveAdminListing,
+  banAdminListing,
+  refundAdminOrder,
+  resolveAdminDispute,
+} from '../../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../../constants'
+import {
+  formatOrderQuantity,
+  orderUsage,
+  quantityUnitLabel,
+} from '../../lib/format'
 import { marketplaceQueryKeys } from '../../query-keys'
+import { PackageModeBadge } from '../package-summary'
 import { useAdminMarketplace } from './admin-marketplace-provider'
 
 /**
@@ -40,7 +52,8 @@ import { useAdminMarketplace } from './admin-marketplace-provider'
  * that consequence explicitly.
  */
 export function AdminMarketplaceDialogs() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const queryClient = useQueryClient()
   const {
     open,
@@ -113,7 +126,9 @@ export function AdminMarketplaceDialogs() {
     try {
       const res = await resolveAdminDispute(currentDispute.id, {
         reject,
-        refund_rate: reject ? 0 : Math.min(1, Math.max(0, Number(refundRate) || 0)),
+        refund_rate: reject
+          ? 0
+          : Math.min(1, Math.max(0, Number(refundRate) || 0)),
         resolution: resolution.trim(),
       })
       if (res.success) {
@@ -122,7 +137,9 @@ export function AdminMarketplaceDialogs() {
         setResolution('')
         setRefundRate('1')
         triggerRefresh()
-        await queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.adminDisputes() })
+        await queryClient.invalidateQueries({
+          queryKey: marketplaceQueryKeys.adminDisputes(),
+        })
         await invalidateOrders()
         await invalidateListings()
       } else {
@@ -179,7 +196,9 @@ export function AdminMarketplaceDialogs() {
         handleConfirm={() => void handleApprove()}
       >
         {currentListing && (
-          <p className='text-muted-foreground text-sm'>{currentListing.title}</p>
+          <p className='text-muted-foreground text-sm'>
+            {currentListing.title}
+          </p>
         )}
       </ConfirmDialog>
 
@@ -196,7 +215,9 @@ export function AdminMarketplaceDialogs() {
         handleConfirm={handleBan}
       >
         {currentListing && (
-          <p className='text-muted-foreground text-sm'>{currentListing.title}</p>
+          <p className='text-muted-foreground text-sm'>
+            {currentListing.title}
+          </p>
         )}
       </ConfirmDialog>
 
@@ -213,13 +234,29 @@ export function AdminMarketplaceDialogs() {
         <div className='space-y-3'>
           <div className='space-y-1'>
             <Label htmlFor='marketplace-refund-rate'>{t('Refund rate')}</Label>
-            <Input id='marketplace-refund-rate' type='number' min={0} max={1} step={0.01} value={refundRate} onChange={(event) => setRefundRate(event.target.value)} />
+            <Input
+              id='marketplace-refund-rate'
+              type='number'
+              min={0}
+              max={1}
+              step={0.01}
+              value={refundRate}
+              onChange={(event) => setRefundRate(event.target.value)}
+            />
           </div>
           <div className='space-y-1'>
             <Label htmlFor='marketplace-resolution'>{t('Resolution')}</Label>
-            <Input id='marketplace-resolution' value={resolution} onChange={(event) => setResolution(event.target.value)} />
+            <Input
+              id='marketplace-resolution'
+              value={resolution}
+              onChange={(event) => setResolution(event.target.value)}
+            />
           </div>
-          <Button variant='outline' disabled={isSubmitting || resolution.trim() === ''} onClick={() => void handleResolve(true)}>
+          <Button
+            variant='outline'
+            disabled={isSubmitting || resolution.trim() === ''}
+            onClick={() => void handleResolve(true)}
+          >
             {t('Reject complaint')}
           </Button>
         </div>
@@ -240,13 +277,28 @@ export function AdminMarketplaceDialogs() {
         {currentOrder && (
           <dl className='space-y-1 text-sm'>
             <div className='flex items-center justify-between gap-3'>
+              <dt className='text-muted-foreground'>{t('Package type')}</dt>
+              <dd>
+                <PackageModeBadge mode={currentOrder.mode} />
+              </dd>
+            </div>
+            <div className='flex items-center justify-between gap-3'>
               <dt className='text-muted-foreground'>{t('Order ID')}</dt>
               <dd className='tabular-nums'>{currentOrder.id}</dd>
             </div>
             <div className='flex items-center justify-between gap-3'>
-              <dt className='text-muted-foreground'>{t('Remaining')}</dt>
+              <dt className='text-muted-foreground'>
+                {t('Remaining {{unit}}', {
+                  unit: t(quantityUnitLabel(orderUsage(currentOrder).unit)),
+                })}
+              </dt>
               <dd className='tabular-nums'>
-                {formatQuota(currentOrder.remain_quota)}
+                {formatOrderQuantity(
+                  orderUsage(currentOrder).remain,
+                  orderUsage(currentOrder).unit,
+                  t,
+                  locale
+                )}
               </dd>
             </div>
           </dl>

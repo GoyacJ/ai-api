@@ -331,10 +331,17 @@ func ollamaEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *h
 	return usage, nil
 }
 
-func FetchOllamaModels(baseURL, apiKey string) ([]OllamaModel, error) {
+func FetchOllamaModels(baseURL, apiKey string, clients ...*http.Client) ([]OllamaModel, error) {
 	url := fmt.Sprintf("%s/api/tags", baseURL)
 
 	client := &http.Client{}
+	if len(clients) > 0 && clients[0] != nil {
+		configured := *clients[0]
+		if configured.Timeout == 0 {
+			configured.Timeout = client.Timeout
+		}
+		client = &configured
+	}
 	request, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %v", err)
@@ -371,7 +378,7 @@ func FetchOllamaModels(baseURL, apiKey string) ([]OllamaModel, error) {
 }
 
 // 拉取 Ollama 模型 (非流式)
-func PullOllamaModel(baseURL, apiKey, modelName string) error {
+func PullOllamaModel(baseURL, apiKey, modelName string, clients ...*http.Client) error {
 	url := fmt.Sprintf("%s/api/pull", baseURL)
 
 	pullRequest := OllamaPullRequest{
@@ -386,6 +393,13 @@ func PullOllamaModel(baseURL, apiKey, modelName string) error {
 
 	client := &http.Client{
 		Timeout: 30 * 60 * 1000 * time.Millisecond, // 30分钟超时，支持大模型
+	}
+	if len(clients) > 0 && clients[0] != nil {
+		configured := *clients[0]
+		if configured.Timeout == 0 {
+			configured.Timeout = client.Timeout
+		}
+		client = &configured
 	}
 	request, err := http.NewRequest("POST", url, strings.NewReader(string(requestBody)))
 	if err != nil {
@@ -412,7 +426,7 @@ func PullOllamaModel(baseURL, apiKey, modelName string) error {
 }
 
 // 流式拉取 Ollama 模型 (支持进度回调)
-func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback func(OllamaPullResponse)) error {
+func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback func(OllamaPullResponse), clients ...*http.Client) error {
 	url := fmt.Sprintf("%s/api/pull", baseURL)
 
 	pullRequest := OllamaPullRequest{
@@ -427,6 +441,13 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 
 	client := &http.Client{
 		Timeout: 60 * 60 * 1000 * time.Millisecond, // 1小时超时，支持超大模型
+	}
+	if len(clients) > 0 && clients[0] != nil {
+		configured := *clients[0]
+		if configured.Timeout == 0 {
+			configured.Timeout = client.Timeout
+		}
+		client = &configured
 	}
 	request, err := http.NewRequest("POST", url, strings.NewReader(string(requestBody)))
 	if err != nil {
@@ -489,7 +510,7 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 }
 
 // 删除 Ollama 模型
-func DeleteOllamaModel(baseURL, apiKey, modelName string) error {
+func DeleteOllamaModel(baseURL, apiKey, modelName string, clients ...*http.Client) error {
 	url := fmt.Sprintf("%s/api/delete", baseURL)
 
 	deleteRequest := OllamaDeleteRequest{
@@ -502,6 +523,13 @@ func DeleteOllamaModel(baseURL, apiKey, modelName string) error {
 	}
 
 	client := &http.Client{}
+	if len(clients) > 0 && clients[0] != nil {
+		configured := *clients[0]
+		if configured.Timeout == 0 {
+			configured.Timeout = client.Timeout
+		}
+		client = &configured
+	}
 	request, err := http.NewRequest("DELETE", url, strings.NewReader(string(requestBody)))
 	if err != nil {
 		return fmt.Errorf("failed to create request: %v", err)
@@ -526,7 +554,7 @@ func DeleteOllamaModel(baseURL, apiKey, modelName string) error {
 	return nil
 }
 
-func FetchOllamaVersion(baseURL, apiKey string) (string, error) {
+func FetchOllamaVersion(baseURL, apiKey string, clients ...*http.Client) (string, error) {
 	trimmedBase := strings.TrimRight(baseURL, "/")
 	if trimmedBase == "" {
 		return "", fmt.Errorf("baseURL is empty")
@@ -535,6 +563,13 @@ func FetchOllamaVersion(baseURL, apiKey string) (string, error) {
 	url := fmt.Sprintf("%s/api/version", trimmedBase)
 
 	client := &http.Client{Timeout: 10 * time.Second}
+	if len(clients) > 0 && clients[0] != nil {
+		configured := *clients[0]
+		if configured.Timeout == 0 {
+			configured.Timeout = client.Timeout
+		}
+		client = &configured
+	}
 	request, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %v", err)

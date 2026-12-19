@@ -26,8 +26,8 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 
-import { handleCopyChannel } from '../../lib'
 import { useChannels } from '../channels-provider'
 
 type CopyChannelDialogProps = {
@@ -39,6 +39,10 @@ export function CopyChannelDialog({
   open,
   onOpenChange,
 }: CopyChannelDialogProps) {
+  const {
+    actions: { handleCopyChannel },
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const { currentRow } = useChannels()
   const queryClient = useQueryClient()

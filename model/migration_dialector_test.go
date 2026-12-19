@@ -7,10 +7,15 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"gorm.io/gorm/logger"
+	"gorm.io/gorm/schema"
 )
 
 type MigrationIdentityFields struct {
@@ -215,6 +220,71 @@ func TestMigrationSchemaStability(t *testing.T) {
 					assert.Equal(t, []float64{12.345678, 1.25}, prices)
 				})
 			}
+		})
+	}
+}
+
+// TestMarketplaceLogColumnOnSeparateLogDatabase covers the database gate's
+// requirement to exercise the shared path affected by a separately configured log
+// database. MarketplaceOrderId is a new column on the Log model, and the log
+// database can be a different engine from the primary one, so the column must be
+// created there independently: a log write that references it would otherwise fail
+// at runtime on a deployment that splits the two.
+func TestMarketplaceLogColumnOnSeparateLogDatabase(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var dialector gorm.Dialector
+			switch dialect {
+			case "sqlite":
+				dialector = sqlite.Open(filepath.Join(t.TempDir(), "logs.db"))
+			case "mysql":
+				dsn := os.Getenv("TEST_MYSQL_DSN")
+				if dsn == "" {
+					t.Skip("TEST_MYSQL_DSN is not configured")
+				}
+				dialector = mysql.Open(dsn)
+			case "postgres":
+				dsn := os.Getenv("TEST_POSTGRES_DSN")
+				if dsn == "" {
+					t.Skip("TEST_POSTGRES_DSN is not configured")
+				}
+				dialector = postgres.Open(dsn)
+			}
+
+			prefix := ""
+			if dialect != "sqlite" {
+				prefix = "logdb_" + dialect + "_"
+			}
+			db, err := gorm.Open(dialector, &gorm.Config{
+				Logger:         logger.Default.LogMode(logger.Silent),
+				NamingStrategy: schema.NamingStrategy{TablePrefix: prefix},
+			})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			sqlDB.SetMaxOpenConns(1)
+
+			// Two migration passes, as two startups would run.
+			for pass := range 2 {
+				require.NoError(t, db.AutoMigrate(&Log{}), "log migration pass %d must succeed on %s", pass, dialect)
+			}
+			assert.True(t, db.Migrator().HasColumn(&Log{}, "marketplace_order_id"),
+				"the marketplace log column must exist on the separate log database (%s)", dialect)
+			// The lookup index is part of the contract: consume logs are queried by
+			// marketplace order. Use GORM's dialect-neutral check rather than a
+			// dialect-specific catalog query.
+			assert.True(t, db.Migrator().HasIndex(&Log{}, "MarketplaceOrderId"),
+				"the marketplace log lookup index must exist on the separate log database (%s)", dialect)
+
+			// A log row carrying the marketplace link must round-trip, which is what
+			// the consume-log path does after a marketplace relay.
+			require.NoError(t, db.Create(&Log{
+				UserId: 1, Type: LogTypeConsume, ModelName: "gpt-4o",
+				MarketplaceOrderId: 42, CreatedAt: common.GetTimestamp(),
+			}).Error)
+			var stored Log
+			require.NoError(t, db.Where("marketplace_order_id = ?", 42).First(&stored).Error)
+			assert.Equal(t, 42, stored.MarketplaceOrderId)
 		})
 	}
 }

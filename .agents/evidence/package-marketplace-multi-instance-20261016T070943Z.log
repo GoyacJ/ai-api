@@ -1,0 +1,44 @@
+COMMAND bash scripts/package-marketplace-revocation.sh
+UTC 20261016T070943Z
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_dh4_jg8c
+CURRENT BINARY SHA256 f02e0008e2f74d151dc0f6cd68e0dbc75ace6ca334f5903bbb379052ae882980 SQLite 3.53.4
+PASS dedicated Redis container package-revocation-338ac926968e port=52867
+PASS migration ready port=52869
+PASS gateway-a ready port=52876
+PASS gateway-b ready port=52883
+PASS API POST /api/user/marketplace/channels
+FIXTURE DB enable personal channel 1 and use published plan rows below. NO claim of actual publish/probe success.
+PASS gateway-b-fixture-cache-load ready port=52883
+PASS API PATCH /api/user/model_pricing
+PASS API POST /api/user/plans
+PASS API POST /api/marketplace/plans/1/quote
+PASS API POST /api/user/marketplace/purchases
+PASS B token/cache warm reached oversized-max_tokens validator HTTP400 (NOT successful relay)
+PASS API POST /api/user/plans/1/stop
+PASS A seller stop B immediate refusal HTTP403 body={"error": {"code": "", "message": "Package entitlement is unavailable (request id: 202610160709450818850008268d9d6Tkqwq9Py)", "type": "new_api_error"}}
+PASS API POST /api/user/plans/1/resume
+PASS B token/cache warm reached oversized-max_tokens validator HTTP400 (NOT successful relay)
+PASS API POST /api/marketplace/admin/orders/1/refund
+PASS A admin refund B immediate refusal HTTP403 body={"error": {"code": "", "message": "\u5e02\u573a\u4ee4\u724c\u4e0d\u53ef\u7528 (request id: 202610160709450963160008268d9d6doFBvTB1)", "type": "new_api_error"}}
+PASS API POST /api/user/plans
+PASS API POST /api/marketplace/plans/2/quote
+PASS API POST /api/user/marketplace/purchases
+PASS B token/cache warm reached oversized-max_tokens validator HTTP400 (NOT successful relay)
+PASS API GET /api/marketplace/admin/settings
+PASS API PUT /api/marketplace/admin/settings
+PASS API PUT /api/marketplace/admin/settings
+PASS B token/cache warm reached oversized-max_tokens validator HTTP400 (NOT successful relay)
+PASS purchases_enabled=false blocks fresh purchases, preserves sold TokenAuth validator access
+PASS legacy write HTTP410 POST /api/user/marketplace/listings
+PASS legacy write HTTP410 PUT /api/user/marketplace/listings/999
+PASS legacy write HTTP410 POST /api/user/marketplace/listings/999/publish
+PASS legacy write HTTP410 POST /api/user/marketplace/orders
+PASS rollback compatibility gate: only identical snapshot-capable SHA256 allowlisted
+PASS DETECT/REFUSE incompatible rc44 rollback SHA256=f5227b4516434e2b38f7677b172f8cfe7e2ca9f8c60c348ad33799813411a889 before starting; binary not executed against fixture V1 DB
+PASS gateway-b-compatible-switch ready port=52883
+PASS B token/cache warm reached oversized-max_tokens validator HTTP400 (NOT successful relay)
+PASS controlled same-build restart preserves V1 snapshots and sold TokenAuth access
+LIMITATIONS: no real upstream relay success, real publish probe, concurrent inflight revocation, older distinct compatible binary, or completion/charge reconciliation proved by this harness. Missing-model warmup proves auth gate/cache, not successful consumption. Publication was explicit DB fixture. purchases switch applied through API on EACH process. No SSRF bypass used.
+RESULT PASS isolated dual-process SQLite+Redis API quote/purchase/revocation and controlled compatibility switch
+CLEANUP dedicated Redis stopped rc=0
+CLEANUP owned gateway processes terminated; artifacts retained /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_dh4_jg8c

@@ -18,9 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { createServerError } from '@/lib/server-error-message'
 
-import { fetchModels, fetchUpstreamModels } from '../api'
+import type { fetchModels } from '../api'
 
 type DiscoveryState = {
   status: 'idle' | 'loading' | 'success' | 'error' | 'stale'
@@ -38,6 +39,10 @@ type ChannelModelDiscoveryProps = {
 }
 
 export function useChannelModelDiscovery(props: ChannelModelDiscoveryProps) {
+  const {
+    api: { fetchUpstreamModels, fetchModels },
+  } = useChannelManagement()
+
   const [state, setState] = useState<DiscoveryState>({
     status: 'idle',
     models: [],
@@ -78,7 +83,7 @@ export function useChannelModelDiscovery(props: ChannelModelDiscoveryProps) {
         error,
       }))
     }
-  }, [props.enabled, props.request])
+  }, [props.enabled, props.request, fetchModels, fetchUpstreamModels])
 
   return { ...state, fetch }
 }

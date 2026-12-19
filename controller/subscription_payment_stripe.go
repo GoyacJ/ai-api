@@ -36,6 +36,10 @@ func SubscriptionRequestStripePay(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if !plan.IsPlatformPlan() {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
 	if !plan.Enabled {
 		common.ApiErrorT(c, "Subscription plan is not enabled")
 		return

@@ -62,8 +62,10 @@ export function getMarketplaceGate(): MarketplaceGate {
 export function isMarketplaceVisible(
   status: Record<string, unknown> | null | undefined
 ): boolean {
-  return resolveMarketplaceGate(status as Record<string, unknown> | null) !==
+  return (
+    resolveMarketplaceGate(status as Record<string, unknown> | null) !==
     'disabled'
+  )
 }
 
 /**
@@ -87,14 +89,19 @@ export async function getMarketplaceGateForGuard(
 
 /** Operator bounds published on `/api/status`, used to pre-validate seller forms. */
 export interface MarketplaceStatusLimits {
-  allowedChannelTypes: number[] | null
   maxListingsPerSeller: number | null
   maxPackageQuota: number | null
   maxPackageDurationSeconds: number | null
+  maxPackageTokens: number | null
+  maxPackageRequestsPerMinute: number | null
+  maxPackageMaxConcurrency: number | null
   feeRate: number | null
 }
 
-function readNumber(source: Record<string, unknown>, key: string): number | null {
+function readNumber(
+  source: Record<string, unknown>,
+  key: string
+): number | null {
   const raw = source[key]
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw
   if (typeof raw === 'string') {
@@ -115,32 +122,31 @@ export function resolveMarketplaceStatusLimits(
   status: Record<string, unknown> | null | undefined
 ): MarketplaceStatusLimits {
   const none: MarketplaceStatusLimits = {
-    allowedChannelTypes: null,
     maxListingsPerSeller: null,
     maxPackageQuota: null,
     maxPackageDurationSeconds: null,
+    maxPackageTokens: null,
+    maxPackageRequestsPerMinute: null,
+    maxPackageMaxConcurrency: null,
     feeRate: null,
   }
   if (!status) return none
   const raw = status[MARKETPLACE_LIMITS_STATUS_KEY]
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return none
   const source = raw as Record<string, unknown>
-  // A malformed list must not silently become "no type is allowed", which would
-  // block every seller from creating a channel. Anything unusable means "no
-  // client-side constraint"; the server still validates.
-  const channelTypes = source.allowed_channel_types
-  let allowedChannelTypes: number[] | null = null
-  if (Array.isArray(channelTypes)) {
-    const numeric = channelTypes.filter(
-      (value): value is number => typeof value === 'number' && Number.isFinite(value)
-    )
-    allowedChannelTypes = numeric.length > 0 ? numeric : null
-  }
   return {
-    allowedChannelTypes,
     maxListingsPerSeller: readNumber(source, 'max_listings_per_seller'),
     maxPackageQuota: readNumber(source, 'max_package_quota'),
-    maxPackageDurationSeconds: readNumber(source, 'max_package_duration_seconds'),
+    maxPackageDurationSeconds: readNumber(
+      source,
+      'max_package_duration_seconds'
+    ),
+    maxPackageTokens: readNumber(source, 'max_package_tokens'),
+    maxPackageRequestsPerMinute: readNumber(
+      source,
+      'max_package_requests_per_minute'
+    ),
+    maxPackageMaxConcurrency: readNumber(source, 'max_package_max_concurrency'),
     feeRate: readNumber(source, 'fee_rate'),
   }
 }

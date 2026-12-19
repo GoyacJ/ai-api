@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { DEFAULT_MARKETPLACE_CHANNEL_TYPES } from '@/features/marketplace/constants'
 
 import { SystemBehaviorSection } from '../general/system-behavior-section'
 import { EmailSettingsSection } from '../integrations/email-settings-section'
@@ -144,11 +143,10 @@ const OPERATIONS_SECTIONS = [
         defaultValues={{
           'marketplace_setting.enabled':
             settings['marketplace_setting.enabled'] ?? false,
+          'marketplace_setting.purchases_enabled':
+            settings['marketplace_setting.purchases_enabled'] ?? true,
           'marketplace_setting.fee_rate':
             settings['marketplace_setting.fee_rate'] ?? 0.1,
-          'marketplace_setting.allowed_channel_types':
-            settings['marketplace_setting.allowed_channel_types'] ??
-            DEFAULT_MARKETPLACE_CHANNEL_TYPES,
           'marketplace_setting.pause_refund_after_seconds':
             settings['marketplace_setting.pause_refund_after_seconds'] ?? 86400,
           'marketplace_setting.max_listings_per_seller':
@@ -158,12 +156,22 @@ const OPERATIONS_SECTIONS = [
             7776000,
           'marketplace_setting.max_package_quota':
             settings['marketplace_setting.max_package_quota'] ?? 500000000000,
+          'marketplace_setting.max_package_tokens':
+            settings['marketplace_setting.max_package_tokens'] ?? 10000000000,
+          'marketplace_setting.max_package_requests_per_minute':
+            settings['marketplace_setting.max_package_requests_per_minute'] ??
+            6000,
+          'marketplace_setting.max_package_max_concurrency':
+            settings['marketplace_setting.max_package_max_concurrency'] ?? 1000,
           'marketplace_setting.custom_enabled':
             settings['marketplace_setting.custom_enabled'] ?? false,
           'marketplace_setting.custom_hold_seconds':
             settings['marketplace_setting.custom_hold_seconds'] ?? 604800,
           'marketplace_setting.custom_require_review':
             settings['marketplace_setting.custom_require_review'] ?? true,
+          'marketplace_setting.custom_seller_require_email':
+            settings['marketplace_setting.custom_seller_require_email'] ??
+            true,
           'marketplace_setting.custom_seller_min_account_age_seconds':
             settings[
               'marketplace_setting.custom_seller_min_account_age_seconds'
@@ -171,6 +179,18 @@ const OPERATIONS_SECTIONS = [
           'marketplace_setting.custom_probe_interval_seconds':
             settings['marketplace_setting.custom_probe_interval_seconds'] ??
             3600,
+          'marketplace_setting.custom_channel_usage_deviation_threshold':
+            settings[
+              'marketplace_setting.custom_channel_usage_deviation_threshold'
+            ] ?? 0.5,
+          'marketplace_setting.custom_channel_qps_limit':
+            settings['marketplace_setting.custom_channel_qps_limit'] ?? 0,
+          'marketplace_setting.custom_channel_concurrency_limit':
+            settings['marketplace_setting.custom_channel_concurrency_limit'] ??
+            0,
+          'marketplace_setting.custom_channel_daily_request_alert':
+            settings['marketplace_setting.custom_channel_daily_request_alert'] ??
+            0,
         }}
       />
     ),

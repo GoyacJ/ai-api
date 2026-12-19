@@ -90,11 +90,16 @@ var channelReadOnlyFields = map[string]struct{}{
 	"used_quota":           {},
 	// Marketplace ownership and trust metadata is assigned by the marketplace
 	// seller endpoints, never by the admin channel editor.
-	"owner_user_id": {},
-	"trust_level":   {},
+	"owner_user_id":  {},
+	"resource_scope": {},
+	"trust_level":    {},
+	// The active marketplace listing is derived from the listing relation on
+	// every cache sync; it is not a field a client may set.
+	"marketplace_listing_id": {},
 }
 
 func clearChannelReadOnlyFields(channel *PatchChannel, requestData map[string]any) {
+	channel.ResourceScope = ""
 	if _, ok := requestData["created_time"]; ok {
 		channel.CreatedTime = 0
 	}
@@ -118,6 +123,9 @@ func clearChannelReadOnlyFields(channel *PatchChannel, requestData map[string]an
 	}
 	if _, ok := requestData["trust_level"]; ok {
 		channel.TrustLevel = 0
+	}
+	if _, ok := requestData["marketplace_listing_id"]; ok {
+		channel.MarketplaceListingId = 0
 	}
 }
 

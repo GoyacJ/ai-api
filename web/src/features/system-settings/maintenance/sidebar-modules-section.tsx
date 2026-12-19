@@ -167,8 +167,8 @@ export function SidebarModulesSection({
         description: t('Advanced platform configuration.'),
       },
       subscription: {
-        title: t('Subscription Management'),
-        description: t('Manage subscription plans and pricing.'),
+        title: t('Platform plans'),
+        description: t('Manage platform subscription plans and pricing.'),
       },
       marketplace: {
         title: t('Marketplace management'),

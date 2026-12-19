@@ -28,7 +28,18 @@ import type { ApiKey, ApiKeyFormData } from '../types'
 // Form Schema
 // ============================================================================
 
-export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
+export function getApiKeyFormSchema(
+  t: TFunction,
+  maxAutoGroups = 5,
+  originalToken?: ApiKey
+) {
+  const legacyOwnedGroup =
+    originalToken &&
+    originalToken.id > 0 &&
+    originalToken.route_scope === 'owned' &&
+    !originalToken.owned_channel_id
+      ? originalToken.owned_group || ''
+      : ''
   const autoGroupLimit =
     Number.isInteger(maxAutoGroups) && maxAutoGroups > 0 ? maxAutoGroups : 5
 
@@ -41,13 +52,30 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
       model_limits: z.array(z.string()),
       allow_ips: z.string().optional(),
       group: z.string().optional(),
+      route_scope: z.enum(['', 'platform', 'owned']),
+      owned_channel_id: z.number().int().nonnegative(),
+      owned_group: z.string().optional(),
       auto_groups_mode: z.enum(['inherit', 'custom']),
       auto_groups: z.array(z.string()),
       cross_group_retry: z.boolean().optional(),
       tokenCount: z.number().min(1).optional(),
     })
     .superRefine((data, ctx) => {
-      if (data.group === 'auto') {
+      // Only an unchanged, persisted legacy group may bypass channel selection.
+      // Ownership and personal scope are still enforced by the server.
+      if (
+        data.route_scope === 'owned' &&
+        data.owned_channel_id === 0 &&
+        !(legacyOwnedGroup && data.owned_group === legacyOwnedGroup)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['owned_channel_id'],
+          message: t('Select one of your personal channels'),
+        })
+      }
+
+      if (data.route_scope !== 'owned' && data.group === 'auto') {
         if (
           data.auto_groups_mode === 'custom' &&
           data.auto_groups.length === 0
@@ -111,6 +139,9 @@ export const API_KEY_FORM_DEFAULT_VALUES: ApiKeyFormValues = {
   model_limits: [],
   allow_ips: '',
   group: DEFAULT_GROUP,
+  route_scope: '',
+  owned_channel_id: 0,
+  owned_group: '',
   auto_groups_mode: 'inherit',
   auto_groups: [],
   cross_group_retry: true,
@@ -139,6 +170,15 @@ export function getApiKeyFormDefaultValues(
 export function transformFormDataToPayload(
   data: ApiKeyFormValues
 ): ApiKeyFormData {
+  // A self-use token routes through the owner's own channels: it carries no
+  // platform group, no auto-group list and no cross-group retry, because those
+  // all describe platform routing.
+  const isOwned = data.route_scope === 'owned'
+  let crossGroupRetry = false
+  if (!isOwned && data.group === 'auto') {
+    crossGroupRetry = !!data.cross_group_retry
+  }
+
   return {
     name: data.name,
     remain_quota: data.unlimited_quota
@@ -151,12 +191,18 @@ export function transformFormDataToPayload(
     model_limits_enabled: data.model_limits.length > 0,
     model_limits: data.model_limits.join(','),
     allow_ips: data.allow_ips || '',
-    group: data.group || '',
+    // A self-use token carries no platform group: the server clears it for
+    // route_scope=owned as well.
+    group: isOwned ? '' : data.group || '',
+    route_scope: data.route_scope,
+    owned_channel_id: isOwned ? data.owned_channel_id : 0,
+    owned_group:
+      isOwned && data.owned_channel_id === 0 ? data.owned_group || '' : '',
     auto_groups:
-      data.group === 'auto' && data.auto_groups_mode === 'custom'
+      !isOwned && data.group === 'auto' && data.auto_groups_mode === 'custom'
         ? data.auto_groups
         : [],
-    cross_group_retry: data.group === 'auto' ? !!data.cross_group_retry : false,
+    cross_group_retry: crossGroupRetry,
   }
 }
 
@@ -174,6 +220,9 @@ export function transformApiKeyToFormDefaults(
     .filter((group) => availableSet.has(group))
     .slice(0, Math.max(0, maxAutoGroups))
   const autoGroupsMode = storedAutoGroups.length > 0 ? 'custom' : 'inherit'
+  // Normalise the stored scope to the two values the form offers: anything other
+  // than 'owned' behaves as platform routing.
+  const routeScope = apiKey.route_scope === 'owned' ? 'owned' : 'platform'
 
   return {
     name: apiKey.name,
@@ -190,6 +239,9 @@ export function transformApiKeyToFormDefaults(
       : [],
     allow_ips: apiKey.allow_ips || '',
     group: apiKey.group || DEFAULT_GROUP,
+    route_scope: routeScope,
+    owned_channel_id: routeScope === 'owned' ? apiKey.owned_channel_id || 0 : 0,
+    owned_group: routeScope === 'owned' ? apiKey.owned_group || '' : '',
     auto_groups_mode: autoGroupsMode,
     auto_groups: autoGroups,
     cross_group_retry: !!apiKey.cross_group_retry,

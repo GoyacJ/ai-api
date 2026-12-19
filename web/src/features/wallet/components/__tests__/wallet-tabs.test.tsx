@@ -25,7 +25,9 @@ import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { SectionPageLayout } from '@/components/layout'
+import { UNBOUNDED_LISTING_LIMITS } from '@/features/marketplace/lib'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 
 import type { WalletTab } from '../../lib/wallet-tabs'
 import { WalletTabbedSection } from '../wallet-tabbed-section'
@@ -66,7 +68,7 @@ function TabHarness(props: { initialTab?: WalletTab }) {
         <WalletTabbedSection
           tab={tab}
           onTabChange={setTab}
-          limits={{ maxQuota: 0, maxDurationSeconds: 0 }}
+          limits={UNBOUNDED_LISTING_LIMITS}
           overview={<p>Top-up overview</p>}
         />
       </SectionPageLayout.Content>
@@ -91,6 +93,7 @@ function renderTabs(initialTab?: WalletTab) {
 }
 
 beforeEach(() => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'seller', role: 1 })
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
     if (url.startsWith('/api/user/marketplace/orders')) {
       return { data: { success: true, data: { items: [], total: 0 } } }
@@ -106,8 +109,13 @@ beforeEach(() => {
     if (url.startsWith('/api/user/marketplace/ledger')) {
       return { data: { success: true, data: { items: [], total: 0 } } }
     }
-    if (url.startsWith('/api/user/marketplace/channels')) {
-      return { data: { success: true, data: [sellerChannel] } }
+    if (url.startsWith('/api/user/channels/')) {
+      return {
+        data: { success: true, data: { items: [sellerChannel], total: 1 } },
+      }
+    }
+    if (url.startsWith('/api/user/plans')) {
+      return { data: { success: true, data: { items: [], total: 0 } } }
     }
     if (url.startsWith('/api/channel/models')) {
       return { data: { success: true, data: [{ id: 'gpt-4o' }] } }
@@ -147,13 +155,13 @@ it('reports tab changes so the route can persist them in the URL', async () => {
   )
 })
 
-it('opens the listing drawer from the create action inside the listings tab', async () => {
+it('opens the plan editor from the legacy wallet listings tab', async () => {
   const user = userEvent.setup()
   renderTabs('listings')
 
   // The action and the drawer must share dialog state: without one provider
   // around both, clicking create would do nothing.
-  const create = await screen.findByRole('button', { name: 'Create listing' })
+  const create = await screen.findByRole('button', { name: 'Create Plan' })
   await user.click(create)
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
 })
@@ -169,7 +177,7 @@ it('renders one pagination bar per tab, not one per mounted table', async () => 
   const user = userEvent.setup()
   renderTabs()
 
-  for (const tab of ['My Orders', 'My Listings']) {
+  for (const tab of ['My Orders', 'Personal plans']) {
     await user.click(screen.getByRole('tab', { name: tab }))
     // Scope to the page footer: that is where every table's pagination lands.
     const footer = document.querySelector('.empty\\:hidden')
@@ -185,9 +193,7 @@ it('only requests the active tab so opening the wallet is not four queries', asy
   // The same unmounting keeps the inactive tabs from fetching: /wallet must not
   // pull orders, listings and the ledger just because it was opened.
   renderTabs('wallet')
-  const requested = vi
-    .mocked(api.get)
-    .mock.calls.map(([url]) => String(url))
+  const requested = vi.mocked(api.get).mock.calls.map(([url]) => String(url))
   expect(requested.some((url) => url.startsWith('/api/user/marketplace'))).toBe(
     false
   )

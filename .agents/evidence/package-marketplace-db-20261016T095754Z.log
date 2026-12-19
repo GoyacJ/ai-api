@@ -1,0 +1,933 @@
+UTC 20261016T095754Z
+COMMAND bash scripts/package-marketplace-db-gate.sh
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al
+COMMAND go version
+go version go1.26.5 darwin/arm64
+SQLite Python runtime 3.53.4
+CONTAINER mkt-mysql image=mysql:8.4 image_id=sha256:0744ee5ef89ce6ccfa13de3e579fe6b9e27f93dd70da9c06d2c908b1b193fb8d
+CONTAINER mkt-pg image=postgres:16 image_id=sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=SELECT VERSION();
+MySQL server 8.4.11
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=SHOW server_version;
+PostgreSQL server 16.15 (Debian 16.15-1.pgdg13+2)
+COMMAND GET https://api.github.com/repos/QuantumNous/new-api/releases/latest
+BASELINE version=v1.0.0-rc.44 SHA256=f5227b4516434e2b38f7677b172f8cfe7e2ca9f8c60c348ad33799813411a889 source=https://github.com/QuantumNous/new-api/releases/download/v1.0.0-rc.44/new-api-macos-v1.0.0-rc.44
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_matrix CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_matrix;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_fresh CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_fresh;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_upgrade CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_upgrade;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_logs CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095754z_29380_logs;
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./model -run ^(TestPackagePlan|TestSubscriptionPlanModelIndexIsExactAndIdempotent|TestMarketplaceOrderIdempotencyKeyIndex|TestUpdateChannelStatusColdAndStaleCacheUsePersistedState) -count=1 -v
+=== RUN   TestUpdateChannelStatusColdAndStaleCacheUsePersistedState
+=== RUN   TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/cold
+=== RUN   TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/stale-enabled-cache
+--- PASS: TestUpdateChannelStatusColdAndStaleCacheUsePersistedState (0.00s)
+    --- PASS: TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/cold (0.00s)
+    --- PASS: TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/stale-enabled-cache (0.00s)
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/sqlite
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/mysql
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/postgres
+--- PASS: TestMarketplaceOrderIdempotencyKeyIndex (0.71s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/sqlite (0.02s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/mysql (0.41s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/postgres (0.28s)
+=== RUN   TestPackagePlanLegacyChannelGroupDefault
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/sqlite
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/mysql
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/postgres
+--- PASS: TestPackagePlanLegacyChannelGroupDefault (0.67s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/mysql (0.29s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/postgres (0.36s)
+=== RUN   TestPackagePlanLegacyMigration
+=== RUN   TestPackagePlanLegacyMigration/sqlite
+    marketplace_test.go:878: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigration/mysql
+=== RUN   TestPackagePlanLegacyMigration/postgres
+--- PASS: TestPackagePlanLegacyMigration (0.76s)
+    --- PASS: TestPackagePlanLegacyMigration/sqlite (0.05s)
+    --- PASS: TestPackagePlanLegacyMigration/mysql (0.45s)
+    --- PASS: TestPackagePlanLegacyMigration/postgres (0.26s)
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite
+    marketplace_test.go:979: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres
+--- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed (0.59s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite (0.03s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql (0.35s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres (0.22s)
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent/sqlite
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent/mysql
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent/postgres
+--- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent (0.75s)
+    --- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent/sqlite (0.02s)
+    --- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent/mysql (0.38s)
+    --- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent/postgres (0.35s)
+PASS
+ok  	github.com/QuantumNous/new-api/model	5.596s
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./controller -run ^TestPersonalModelPricingDatabaseMatrix$ -count=1 -v
+=== RUN   TestPersonalModelPricingDatabaseMatrix
+=== RUN   TestPersonalModelPricingDatabaseMatrix/sqlite
+[SYS] 2026/10/16 - 17:58:15 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 17:58:15 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1msqlite error 1
+[0m[33m[0.191ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:15 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    model_pricing_conversion_endpoints_test.go:50: database version: 3.50.4
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:58:15 [31;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:105 [35;1msqlite error 2067
+[0m[33m[0.044ms] [34;1m[rows:0][0m INSERT INTO `user_model_pricings` (`owner_user_id`,`identity_key`,`model_name`,`provider_key`,`pricing`,`version`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?) RETURNING `id`
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:58:15 [31;1m/Users/goya/Repo/Git/ai-api/model/user_model_pricing.go:699 [35;1msqlite error 5
+[0m[33m[0.045ms] [34;1m[rows:0][0m UPDATE `user_model_pricings` SET `pricing`=?,`updated_at`=?,`version`=? WHERE id = ? AND owner_user_id = ? AND version = ?
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:58:15 [34;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:169
+[0m[35m[warn] [0mremoving callback `personal_pricing_snapshot_barrier` from /Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:169
+=== RUN   TestPersonalModelPricingDatabaseMatrix/mysql
+    model_pricing_conversion_endpoints_test.go:50: isolated database: newapi_audit_1792144695406397000 (mysql)
+[SYS] 2026/10/16 - 17:58:15 | using MySQL as database 
+
+2026/10/16 17:58:15 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mmysql error 1146
+[0m[33m[0.889ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 17:58:15 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792144695406397000.options' doesn't exist 
+    model_pricing_conversion_endpoints_test.go:50: database version: 8.4.11
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:58:15 [31;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:105 [35;1mmysql error 1062
+[0m[33m[1.195ms] [34;1m[rows:0][0m INSERT INTO `user_model_pricings` (`owner_user_id`,`identity_key`,`model_name`,`provider_key`,`pricing`,`version`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?)
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+=== RUN   TestPersonalModelPricingDatabaseMatrix/postgres
+    model_pricing_conversion_endpoints_test.go:50: isolated database: newapi_audit_1792144695660851000 (postgres)
+[SYS] 2026/10/16 - 17:58:15 | using PostgreSQL as database 
+
+2026/10/16 17:58:15 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mpostgres error SQLSTATE 42P01
+[0m[33m[0.875ms] [34;1m[rows:0][0m INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:15 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    model_pricing_conversion_endpoints_test.go:50: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:58:15 [31;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:105 [35;1mpostgres error SQLSTATE 23505
+[0m[33m[0.620ms] [34;1m[rows:0][0m INSERT INTO "user_model_pricings" ("owner_user_id","identity_key","model_name","provider_key","pricing","version","created_at","updated_at") VALUES ($1$,$2$,$3$,$4$,$5$,$6$,$7$,$8$) RETURNING "id"
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+--- PASS: TestPersonalModelPricingDatabaseMatrix (0.52s)
+    --- PASS: TestPersonalModelPricingDatabaseMatrix/sqlite (0.04s)
+    --- PASS: TestPersonalModelPricingDatabaseMatrix/mysql (0.25s)
+    --- PASS: TestPersonalModelPricingDatabaseMatrix/postgres (0.23s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.577s
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./controller -run ^TestChannelUnfinishedEntitlementCompatibility$ -count=1 -v
+=== RUN   TestChannelUnfinishedEntitlementCompatibility
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite
+[SYS] 2026/10/16 - 17:58:19 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 17:58:19 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1msqlite error 1
+[0m[33m[0.198ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:19 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    channel_authz_test.go:268: database version: 3.50.4
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/key_rotation
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/add_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/remove_promised_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_model_mapping
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/change_trust
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_base_URL
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_organization
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_header_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_parameter_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_channel_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_extra_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol_metadata
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql
+    channel_authz_test.go:268: isolated database: newapi_audit_1792144699598488000 (mysql)
+[SYS] 2026/10/16 - 17:58:19 | using MySQL as database 
+
+2026/10/16 17:58:19 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mmysql error 1146
+[0m[33m[0.931ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 17:58:19 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792144699598488000.options' doesn't exist 
+    channel_authz_test.go:268: database version: 8.4.11
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/key_rotation
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/add_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/remove_promised_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_model_mapping
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/change_trust
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_base_URL
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_organization
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_header_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_parameter_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_channel_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_extra_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol_metadata
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres
+    channel_authz_test.go:268: isolated database: newapi_audit_1792144699874755000 (postgres)
+[SYS] 2026/10/16 - 17:58:19 | using PostgreSQL as database 
+
+2026/10/16 17:58:19 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mpostgres error SQLSTATE 42P01
+[0m[33m[0.664ms] [34;1m[rows:0][0m INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:19 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    channel_authz_test.go:268: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/key_rotation
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/add_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/remove_promised_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_model_mapping
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/change_trust
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_base_URL
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_organization
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_header_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_parameter_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_channel_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_extra_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol_metadata
+--- PASS: TestChannelUnfinishedEntitlementCompatibility (0.56s)
+    --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite (0.08s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/key_rotation (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/add_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/remove_promised_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_model_mapping (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/change_trust (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_base_URL (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_organization (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_header_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_parameter_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_channel_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_extra_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol_metadata (0.00s)
+    --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql (0.28s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/key_rotation (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/add_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/remove_promised_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_model_mapping (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/change_trust (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_base_URL (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_organization (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_header_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_parameter_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_channel_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_extra_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol_metadata (0.00s)
+    --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres (0.20s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/key_rotation (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/add_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/remove_promised_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_model_mapping (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/change_trust (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_base_URL (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_organization (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_header_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_parameter_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_channel_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_extra_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol_metadata (0.00s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.585s
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./controller -run ^TestPackagePurchaseResponsePreservesOwnedTokenMetadata$ -count=1 -v
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata/sqlite
+[SYS] 2026/10/16 - 17:58:23 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 17:58:23 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1msqlite error 1
+[0m[33m[0.283ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:23 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    channel_authz_test.go:747: database version: 3.50.4
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] POST   /purchase                 --> github.com/QuantumNous/new-api/controller.PurchasePackagePlan (2 handlers)
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata/mysql
+    channel_authz_test.go:747: isolated database: newapi_audit_1792144703479233000 (mysql)
+[SYS] 2026/10/16 - 17:58:23 | using MySQL as database 
+
+2026/10/16 17:58:23 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mmysql error 1146
+[0m[33m[1.317ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 17:58:23 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792144703479233000.options' doesn't exist 
+    channel_authz_test.go:747: database version: 8.4.11
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] POST   /purchase                 --> github.com/QuantumNous/new-api/controller.PurchasePackagePlan (2 handlers)
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata/postgres
+    channel_authz_test.go:747: isolated database: newapi_audit_1792144703672720000 (postgres)
+[SYS] 2026/10/16 - 17:58:23 | using PostgreSQL as database 
+
+2026/10/16 17:58:23 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mpostgres error SQLSTATE 42P01
+[0m[33m[1.304ms] [34;1m[rows:0][0m INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:23 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    channel_authz_test.go:747: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] POST   /purchase                 --> github.com/QuantumNous/new-api/controller.PurchasePackagePlan (2 handlers)
+--- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata (0.41s)
+    --- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata/sqlite (0.03s)
+    --- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata/mysql (0.19s)
+    --- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata/postgres (0.18s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.400s
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./controller -run ^TestPublicPackagePlansFilterAndPaginateInDatabase$ -count=1 -v
+=== RUN   TestPublicPackagePlansFilterAndPaginateInDatabase
+=== RUN   TestPublicPackagePlansFilterAndPaginateInDatabase/sqlite
+[SYS] 2026/10/16 - 17:58:27 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 17:58:27 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1msqlite error 1
+[0m[33m[0.226ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:27 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    channel_authz_test.go:476: database version: 3.50.4
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /public                   --> github.com/QuantumNous/new-api/controller.GetPublicPackagePlans (2 handlers)
+=== RUN   TestPublicPackagePlansFilterAndPaginateInDatabase/mysql
+    channel_authz_test.go:476: isolated database: newapi_audit_1792144707121095000 (mysql)
+[SYS] 2026/10/16 - 17:58:27 | using MySQL as database 
+
+2026/10/16 17:58:27 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mmysql error 1146
+[0m[33m[0.775ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 17:58:27 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792144707121095000.options' doesn't exist 
+    channel_authz_test.go:476: database version: 8.4.11
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /public                   --> github.com/QuantumNous/new-api/controller.GetPublicPackagePlans (2 handlers)
+=== RUN   TestPublicPackagePlansFilterAndPaginateInDatabase/postgres
+    channel_authz_test.go:476: isolated database: newapi_audit_1792144707326158000 (postgres)
+[SYS] 2026/10/16 - 17:58:27 | using PostgreSQL as database 
+
+2026/10/16 17:58:27 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mpostgres error SQLSTATE 42P01
+[0m[33m[0.654ms] [34;1m[rows:0][0m INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:27 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    channel_authz_test.go:476: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /public                   --> github.com/QuantumNous/new-api/controller.GetPublicPackagePlans (2 handlers)
+--- PASS: TestPublicPackagePlansFilterAndPaginateInDatabase (0.52s)
+    --- PASS: TestPublicPackagePlansFilterAndPaginateInDatabase/sqlite (0.03s)
+    --- PASS: TestPublicPackagePlansFilterAndPaginateInDatabase/mysql (0.21s)
+    --- PASS: TestPublicPackagePlansFilterAndPaginateInDatabase/postgres (0.29s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.536s
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./controller -run ^TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase$ -count=1 -v
+=== RUN   TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase
+=== RUN   TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase/sqlite
+[SYS] 2026/10/16 - 17:58:30 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 17:58:30 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1msqlite error 1
+[0m[33m[0.256ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:30 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    channel_authz_test.go:557: database version: 3.50.4
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /entitlements             --> github.com/QuantumNous/new-api/controller.GetUnifiedEntitlements (2 handlers)
+[GIN-debug] GET    /orders                   --> github.com/QuantumNous/new-api/controller.GetUnifiedPackageOrders (2 handlers)
+=== RUN   TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase/mysql
+    channel_authz_test.go:557: isolated database: newapi_audit_1792144711046777000 (mysql)
+[SYS] 2026/10/16 - 17:58:31 | using MySQL as database 
+
+2026/10/16 17:58:31 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mmysql error 1146
+[0m[33m[1.502ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 17:58:31 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792144711046777000.options' doesn't exist 
+    channel_authz_test.go:557: database version: 8.4.11
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /entitlements             --> github.com/QuantumNous/new-api/controller.GetUnifiedEntitlements (2 handlers)
+[GIN-debug] GET    /orders                   --> github.com/QuantumNous/new-api/controller.GetUnifiedPackageOrders (2 handlers)
+=== RUN   TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase/postgres
+    channel_authz_test.go:557: isolated database: newapi_audit_1792144711495201000 (postgres)
+[SYS] 2026/10/16 - 17:58:31 | using PostgreSQL as database 
+
+2026/10/16 17:58:31 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mpostgres error SQLSTATE 42P01
+[0m[33m[1.068ms] [34;1m[rows:0][0m INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:58:31 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    channel_authz_test.go:557: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /entitlements             --> github.com/QuantumNous/new-api/controller.GetUnifiedEntitlements (2 handlers)
+[GIN-debug] GET    /orders                   --> github.com/QuantumNous/new-api/controller.GetUnifiedPackageOrders (2 handlers)
+--- PASS: TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase (0.86s)
+    --- PASS: TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase/sqlite (0.08s)
+    --- PASS: TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase/mysql (0.45s)
+    --- PASS: TestUnifiedEntitlementsAndOrdersFilterAndPaginateInDatabase/postgres (0.33s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.923s
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./service -run ^TestPackageMarketplaceDatabaseMatrix$ -count=1 -v
+=== RUN   TestPackageMarketplaceDatabaseMatrix
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite
+    package_marketplace_test.go:183: database version: 3.50.4
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/purchase_freezes_complete_contract_and_replay_survives_unpublication
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/buyer
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/plan_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/personal_price_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/amount
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/wallet_unit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/fee
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/upstream_URL
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/model_mapping
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/expired
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/invalid_digest
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/migrated_seller_price_stays_exact_and_freezes_legacy_rates
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale/negative_effective_price
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale/invalid_request_rule_condition
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale/negative_request_multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/valid_personal_expression_can_be_quoted
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/self_purchase_is_refused
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/purchased_order_settles_and_refunds_exact_wallet_units
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/quota
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/time
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/same_key_concurrent_purchases_charge_exactly_once
+=== RUN   TestPackageMarketplaceDatabaseMatrix/sqlite/distinct_keys_cannot_overdraw_one_wallet
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql
+    package_marketplace_test.go:183: database version: 8.4.11
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/purchase_freezes_complete_contract_and_replay_survives_unpublication
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/buyer
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/plan_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/personal_price_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/amount
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/wallet_unit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/fee
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/upstream_URL
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/model_mapping
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/expired
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/invalid_digest
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/migrated_seller_price_stays_exact_and_freezes_legacy_rates
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale/negative_effective_price
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale/invalid_request_rule_condition
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale/negative_request_multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/valid_personal_expression_can_be_quoted
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/self_purchase_is_refused
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/purchased_order_settles_and_refunds_exact_wallet_units
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/quota
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/time
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/same_key_concurrent_purchases_charge_exactly_once
+=== RUN   TestPackageMarketplaceDatabaseMatrix/mysql/distinct_keys_cannot_overdraw_one_wallet
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres
+    package_marketplace_test.go:183: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/purchase_freezes_complete_contract_and_replay_survives_unpublication
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/buyer
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/plan_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/personal_price_version
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/amount
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/wallet_unit
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/fee
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/upstream_URL
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/model_mapping
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/expired
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/invalid_digest
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/migrated_seller_price_stays_exact_and_freezes_legacy_rates
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale/negative_effective_price
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale/invalid_request_rule_condition
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale/negative_request_multiplier
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/valid_personal_expression_can_be_quoted
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/self_purchase_is_refused
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/purchased_order_settles_and_refunds_exact_wallet_units
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/quota
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/tokens
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/time
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/same_key_concurrent_purchases_charge_exactly_once
+=== RUN   TestPackageMarketplaceDatabaseMatrix/postgres/distinct_keys_cannot_overdraw_one_wallet
+--- PASS: TestPackageMarketplaceDatabaseMatrix (1.98s)
+    --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite (0.12s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/purchase_freezes_complete_contract_and_replay_survives_unpublication (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/buyer (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/plan_version (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/personal_price_version (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/amount (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/wallet_unit (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/multiplier (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/fee (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/upstream_URL (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/model_mapping (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/expired (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/quote_seals_buyer_and_every_billing_revision/invalid_digest (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/migrated_seller_price_stays_exact_and_freezes_legacy_rates (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale/negative_effective_price (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale/invalid_request_rule_condition (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/corrupt_inner_personal_pricing_fails_before_sale/negative_request_multiplier (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/valid_personal_expression_can_be_quoted (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/self_purchase_is_refused (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/purchased_order_settles_and_refunds_exact_wallet_units (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/quota (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/tokens (0.00s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/three_funding_modes_are_mutually_exclusive/time (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/same_key_concurrent_purchases_charge_exactly_once (0.00s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/sqlite/distinct_keys_cannot_overdraw_one_wallet (0.00s)
+    --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql (1.25s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/purchase_freezes_complete_contract_and_replay_survives_unpublication (0.09s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision (0.34s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/buyer (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/plan_version (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/personal_price_version (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/amount (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/wallet_unit (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/multiplier (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/fee (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/upstream_URL (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/model_mapping (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/expired (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/quote_seals_buyer_and_every_billing_revision/invalid_digest (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/migrated_seller_price_stays_exact_and_freezes_legacy_rates (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale (0.09s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale/negative_effective_price (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale/invalid_request_rule_condition (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/corrupt_inner_personal_pricing_fails_before_sale/negative_request_multiplier (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/valid_personal_expression_can_be_quoted (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting (0.09s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers (0.04s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/self_purchase_is_refused (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/purchased_order_settles_and_refunds_exact_wallet_units (0.05s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive (0.12s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/quota (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/tokens (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/three_funding_modes_are_mutually_exclusive/time (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider (0.09s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers (0.05s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/same_key_concurrent_purchases_charge_exactly_once (0.04s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/mysql/distinct_keys_cannot_overdraw_one_wallet (0.04s)
+    --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres (0.61s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/purchase_freezes_complete_contract_and_replay_survives_unpublication (0.05s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision (0.17s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/buyer (0.03s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/plan_version (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/personal_price_version (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/amount (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/wallet_unit (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/multiplier (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/fee (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/upstream_URL (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/model_mapping (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/expired (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/quote_seals_buyer_and_every_billing_revision/invalid_digest (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/migrated_seller_price_stays_exact_and_freezes_legacy_rates (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale/negative_effective_price (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale/invalid_request_rule_condition (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/corrupt_inner_personal_pricing_fails_before_sale/negative_request_multiplier (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/valid_personal_expression_can_be_quoted (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/tokens (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/failed_token_or_ledger_insert_rolls_back_all_accounting/marketplace_ledgers (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/self_purchase_is_refused (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/purchased_order_settles_and_refunds_exact_wallet_units (0.03s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive (0.05s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/quota (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/tokens (0.01s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/three_funding_modes_are_mutually_exclusive/time (0.01s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider (0.04s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/declared_shared_model (0.02s)
+            --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/provider_schemas_and_aliases_are_frozen_per_executing_provider/recursive_alias_shared_by_both_providers (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/same_key_concurrent_purchases_charge_exactly_once (0.02s)
+        --- PASS: TestPackageMarketplaceDatabaseMatrix/postgres/distinct_keys_cannot_overdraw_one_wallet (0.02s)
+PASS
+ok  	github.com/QuantumNous/new-api/service	2.879s
+COMMAND GOWORK=off go build -o [isolated-work]/new-api .
+
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS sqlite-fresh-1 ready; ALTER TABLE=21; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/sqlite-fresh-1.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS sqlite-fresh-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/sqlite-fresh-2.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/tmp/marketplace-db-baseline-20261016/new-api-macos-v1.0.0-rc.44 --port 61332
+PASS sqlite-baseline ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/sqlite-baseline.log
+COMMAND sqlite3 [upgrade] SQL=INSERT INTO users (username,password,display_name,role,status,quota,used_quota) VALUES ('package-gate-user','not-a-real-password','Gate',1,1,123456,789);INSERT INTO channels (id,type,"key",name,status,models) VALUES (880001,1,'not-a-real-upstream-key','package-gate-channel',1,'gate-model');INSERT INTO tokens (id,user_id,"key",name,status,remain_quota,used_quota) VALUES (880001,1,'not-a-real-api-token','package-gate-token',1,4321,123);INSERT INTO subscription_plans (id,title,total_amount,price_amount) VALUES (880001,'package-gate-platform-plan',2222,1.25);
+COMMAND sqlite3 [upgrade] SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND sqlite3 [upgrade] SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT tbl_name||':'||name FROM sqlite_master WHERE type='index' ORDER BY 1;
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS sqlite-upgrade-1 ready; ALTER TABLE=30; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/sqlite-upgrade-1.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS sqlite-upgrade-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/sqlite-upgrade-2.log
+COMMAND sqlite3 [upgrade] SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND sqlite3 [upgrade] SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT tbl_name||':'||name FROM sqlite_master WHERE type='index' ORDER BY 1;
+PASS sqlite released data values and all original indexes preserved
+COMMAND sqlite3 [upgrade] SQL=UPDATE channels SET owner_user_id=880002,resource_scope='personal' WHERE id=880001;INSERT INTO marketplace_listings (id,seller_id,channel_id,title,upstream_mode,models,packages,status,paused_time) VALUES (880001,880002,880001,'legacy gate','official','[{"model":"gate-model","input_price":1,"output_price":2}]','[{"id":"quota","quota":5000000,"duration_seconds":3600,"price":1250000},{"id":"tokens","mode":"tokens","total_tokens":1000,"price":500000}]','paused',1700000000);INSERT INTO marketplace_orders (id,listing_id,seller_id,buyer_id,token_id,package_snapshot,models_snapshot,mode,total_tokens,remaining_tokens,reserved_tokens,used_tokens,paid_quota,seller_pending,status) VALUES (880001,880001,880002,1,880001,'{"id":"tokens","mode":"tokens","total_tokens":999,"price":500000}','[{"model":"gate-model","input_price":3,"output_price":4}]','tokens',999,700,19,280,500000,333333,'active');
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS sqlite-legacy-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/sqlite-legacy-1.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS sqlite-legacy-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/sqlite-legacy-2.log
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND publication_status='unpublished' AND fulfillment_status='suspended';
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND legacy_package_id='quota' AND legacy_price_quota=1250000 AND price_amount=2.5;
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM marketplace_orders WHERE id=880001 AND subscription_plan_id>0 AND channel_id=880001 AND listing_id=880001 AND snapshot_version=0 AND total_tokens=999 AND remaining_tokens=700 AND reserved_tokens=19 AND used_tokens=280 AND paid_quota=500000 AND seller_pending=333333;
+PASS sqlite current legacy data migrated twice; opaque mapping, paused state, quota-money unit and reserved balances preserved
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-fresh-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-fresh-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-fresh-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-fresh-2.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/tmp/marketplace-db-baseline-20261016/new-api-macos-v1.0.0-rc.44 --port 61332
+PASS mysql-baseline ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-baseline.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=INSERT INTO users (username,password,display_name,role,status,quota,used_quota) VALUES ('package-gate-user','not-a-real-password','Gate',1,1,123456,789);INSERT INTO channels (id,type,`key`,name,status,models) VALUES (880001,1,'not-a-real-upstream-key','package-gate-channel',1,'gate-model');INSERT INTO tokens (id,user_id,`key`,name,status,remain_quota,used_quota) VALUES (880001,1,'not-a-real-api-token','package-gate-token',1,4321,123);INSERT INTO subscription_plans (id,title,total_amount,price_amount) VALUES (880001,'package-gate-platform-plan',2222,1.25);
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT DISTINCT CONCAT(table_name,':',index_name) FROM information_schema.statistics WHERE table_schema='package_migration_gate_20261016t095754z_29380_upgrade' ORDER BY 1;
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-upgrade-1 ready; ALTER TABLE=30; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-upgrade-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-upgrade-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-upgrade-2.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT DISTINCT CONCAT(table_name,':',index_name) FROM information_schema.statistics WHERE table_schema='package_migration_gate_20261016t095754z_29380_upgrade' ORDER BY 1;
+PASS mysql released data values and all original indexes preserved
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=UPDATE channels SET owner_user_id=880002,resource_scope='personal' WHERE id=880001;INSERT INTO marketplace_listings (id,seller_id,channel_id,title,upstream_mode,models,packages,status,paused_time) VALUES (880001,880002,880001,'legacy gate','official','[{"model":"gate-model","input_price":1,"output_price":2}]','[{"id":"quota","quota":5000000,"duration_seconds":3600,"price":1250000},{"id":"tokens","mode":"tokens","total_tokens":1000,"price":500000}]','paused',1700000000);INSERT INTO marketplace_orders (id,listing_id,seller_id,buyer_id,token_id,package_snapshot,models_snapshot,mode,total_tokens,remaining_tokens,reserved_tokens,used_tokens,paid_quota,seller_pending,status) VALUES (880001,880001,880002,1,880001,'{"id":"tokens","mode":"tokens","total_tokens":999,"price":500000}','[{"model":"gate-model","input_price":3,"output_price":4}]','tokens',999,700,19,280,500000,333333,'active');
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-legacy-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-legacy-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-legacy-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-legacy-2.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND publication_status='unpublished' AND fulfillment_status='suspended';
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND legacy_package_id='quota' AND legacy_price_quota=1250000 AND price_amount=2.5;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM marketplace_orders WHERE id=880001 AND subscription_plan_id>0 AND channel_id=880001 AND listing_id=880001 AND snapshot_version=0 AND total_tokens=999 AND remaining_tokens=700 AND reserved_tokens=19 AND used_tokens=280 AND paid_quota=500000 AND seller_pending=333333;
+PASS mysql current legacy data migrated twice; opaque mapping, paused state, quota-money unit and reserved balances preserved
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-fresh-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-fresh-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-fresh-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-fresh-2.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/tmp/marketplace-db-baseline-20261016/new-api-macos-v1.0.0-rc.44 --port 61332
+PASS postgres-baseline ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-baseline.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=INSERT INTO users (username,password,display_name,role,status,quota,used_quota) VALUES ('package-gate-user','not-a-real-password','Gate',1,1,123456,789);INSERT INTO channels (id,type,"key",name,status,models) VALUES (880001,1,'not-a-real-upstream-key','package-gate-channel',1,'gate-model');INSERT INTO tokens (id,user_id,"key",name,status,remain_quota,used_quota) VALUES (880001,1,'not-a-real-api-token','package-gate-token',1,4321,123);INSERT INTO subscription_plans (id,title,total_amount,price_amount) VALUES (880001,'package-gate-platform-plan',2222,1.25);
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT tablename||':'||indexname FROM pg_indexes WHERE schemaname='public' ORDER BY 1;
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-upgrade-1 ready; ALTER TABLE=30; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-upgrade-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-upgrade-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-upgrade-2.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT tablename||':'||indexname FROM pg_indexes WHERE schemaname='public' ORDER BY 1;
+PASS postgres released data values and all original indexes preserved
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=UPDATE channels SET owner_user_id=880002,resource_scope='personal' WHERE id=880001;INSERT INTO marketplace_listings (id,seller_id,channel_id,title,upstream_mode,models,packages,status,paused_time) VALUES (880001,880002,880001,'legacy gate','official','[{"model":"gate-model","input_price":1,"output_price":2}]','[{"id":"quota","quota":5000000,"duration_seconds":3600,"price":1250000},{"id":"tokens","mode":"tokens","total_tokens":1000,"price":500000}]','paused',1700000000);INSERT INTO marketplace_orders (id,listing_id,seller_id,buyer_id,token_id,package_snapshot,models_snapshot,mode,total_tokens,remaining_tokens,reserved_tokens,used_tokens,paid_quota,seller_pending,status) VALUES (880001,880001,880002,1,880001,'{"id":"tokens","mode":"tokens","total_tokens":999,"price":500000}','[{"model":"gate-model","input_price":3,"output_price":4}]','tokens',999,700,19,280,500000,333333,'active');
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-legacy-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-legacy-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-legacy-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-legacy-2.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND publication_status='unpublished' AND fulfillment_status='suspended';
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND legacy_package_id='quota' AND legacy_price_quota=1250000 AND price_amount=2.5;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_upgrade SQL=SELECT COUNT(*) FROM marketplace_orders WHERE id=880001 AND subscription_plan_id>0 AND channel_id=880001 AND listing_id=880001 AND snapshot_version=0 AND total_tokens=999 AND remaining_tokens=700 AND reserved_tokens=19 AND used_tokens=280 AND paid_quota=500000 AND seller_pending=333333;
+PASS postgres current legacy data migrated twice; opaque mapping, paused state, quota-money unit and reserved balances preserved
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-separate-log-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-separate-log-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS mysql-separate-log-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/mysql-separate-log-2.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t095754z_29380_logs SQL=SELECT COUNT(marketplace_order_id) FROM logs;
+PASS mysql independent log database columns and repeated startup
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-separate-log-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-separate-log-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t095754z_29380_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/new-api --port 61332
+PASS postgres-separate-log-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_67f6j3al/postgres-separate-log-2.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t095754z_29380_logs SQL=SELECT COUNT(marketplace_order_id) FROM logs;
+PASS postgres independent log database columns and repeated startup
+RESULT PASS all required SQLite/MySQL/PostgreSQL focused tests, fresh/repeated startup, official release upgrade and current legacy migration; isolated databases retained
+Evidence /Users/goya/Repo/Git/ai-api/.agents/evidence/package-marketplace-db-20261016T095754Z.log

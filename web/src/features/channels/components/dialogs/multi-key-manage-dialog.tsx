@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -45,18 +46,8 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { getServerMessage } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
-import {
-  getMultiKeyStatus,
-  enableMultiKey,
-  disableMultiKey,
-  deleteMultiKey,
-  enableAllMultiKeys,
-  disableAllMultiKeys,
-  deleteDisabledMultiKeys,
-} from '../../api'
 import { MULTI_KEY_FILTER_OPTIONS } from '../../constants'
 import {
-  channelsQueryKeys,
   formatTimestamp,
   getMultiKeyStatusConfig,
   getMultiKeyConfirmMessage,
@@ -76,15 +67,31 @@ export function MultiKeyManageDialog({
   open,
   onOpenChange,
 }: MultiKeyManageDialogProps) {
+  const {
+    api: {
+      getMultiKeyStatus,
+      enableMultiKey,
+      disableMultiKey,
+      deleteMultiKey,
+      enableAllMultiKeys,
+      disableAllMultiKeys,
+      deleteDisabledMultiKeys,
+    },
+    queryKeys: channelsQueryKeys,
+    owned,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const { currentRow } = useChannels()
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
-  const canEditSensitive = hasPermission(
-    currentUser,
-    ADMIN_PERMISSION_RESOURCES.CHANNEL,
-    ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
-  )
+  const canEditSensitive =
+    owned ||
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+    )
 
   // Data state
   const [isLoading, setIsLoading] = useState(false)

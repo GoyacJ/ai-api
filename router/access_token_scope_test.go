@@ -23,6 +23,7 @@ import (
 var accessTokenExemptRoutes = []string{
 	"GET /api/marketplace/listings",
 	"GET /api/marketplace/listings/:id",
+	"GET /api/marketplace/plans/:id/cover",
 	// Anonymous pages and setup.
 	"GET /api/setup",
 	"POST /api/setup",

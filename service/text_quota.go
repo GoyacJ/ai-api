@@ -197,6 +197,10 @@ func mergeToolSurchargeItems(items []ToolSurchargeItem) []ToolSurchargeItem {
 }
 
 func calculateTextToolCallSurcharge(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, summary *textQuotaSummary) decimal.Decimal {
+	if relayInfo.MarketplaceSnapshotVersion > 0 {
+		// Personal snapshots contain no platform tool-price contract.
+		return decimal.Zero
+	}
 	dGroupRatio := decimal.NewFromFloat(summary.GroupRatio)
 	dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
 
@@ -330,15 +334,38 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 			// 工具调用附加费是平台定价项，不适用于按快照单价计费的市场订单。
 			summary.ToolSurchargeItems = nil
 			summary.ToolCallSurchargeQuota = decimal.Zero
+		} else if relayInfo.MarketplaceMode == constant.MarketplacePackageModeTokens && relayInfo.MarketplaceSnapshotVersion == 0 {
+			// tokens 套餐按「归一化输入 + 输出 token 总数」出货，因此输入必须
+			// 覆盖全部真实输入，而不只是未缓存的那一段。
+			//
+			// Anthropic 的 canonical usage 里 PromptTokens 只有 InputTokens
+			// （未缓存输入），缓存读取与缓存写入分别记在 CachedTokens 与
+			// CachedCreationTokens 上，完整输入在 InputTokens 字段。若这里直接
+			// 用 PromptTokens，一次缓存命中的请求会被少扣掉整个缓存段，买家以
+			// 极低的成本使用卖家的上游额度。
+			//
+			// 取值顺序是「完整输入字段优先，缺失时用未缓存输入加缓存两项补全」：
+			// 两个分支互斥，因此缓存 token 不会被重复计数。
+			inputTokens := marketplaceNormalizedInputTokens(usage, &summary)
+			summary.PromptTokens = inputTokens
+			summary.TotalTokens = inputTokens + summary.CompletionTokens
 		}
-		summary.Quota = marketplaceTextQuota(relayInfo, &summary)
-		return summary
+		if relayInfo.MarketplaceSnapshotVersion == 0 || relayInfo.MarketplaceSnapshotVersion >= 2 {
+			summary.Quota = marketplaceTextQuota(relayInfo, &summary)
+			return summary
+		}
+		if relayInfo.MarketplacePricingValues == nil {
+			return summary // Optional monetary pricing on token/time packages.
+		}
+		// The common legacy engine below consumes only request-scoped PriceData.
+		// Expressions settle separately from their frozen BillingSnapshot.
+		summary.FixedPriceBilling = relayInfo.PriceData.UsePrice
 	}
 
 	legacyClaudeDerived := isLegacyClaudeDerivedOpenAIUsage(relayInfo, usage)
 	isOpenRouterClaudeBilling := relayInfo.ChannelMeta != nil &&
 		relayInfo.ChannelType == constant.ChannelTypeOpenRouter &&
-		summary.IsClaudeUsageSemantic
+		summary.IsClaudeUsageSemantic && relayInfo.MarketplaceSnapshotVersion == 0
 
 	if isOpenRouterClaudeBilling {
 		summary.PromptTokens -= summary.CacheTokens
@@ -367,7 +394,7 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 	dCacheCreationRatio := decimal.NewFromFloat(summary.CacheCreationRatio)
 	dCacheCreationRatio5m := decimal.NewFromFloat(summary.CacheCreationRatio5m)
 	dCacheCreationRatio1h := decimal.NewFromFloat(summary.CacheCreationRatio1h)
-	dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
+	dQuotaPerUnit := decimal.NewFromFloat(PackageQuotaPerUnit(relayInfo))
 
 	ratio := dModelRatio.Mul(dGroupRatio)
 	summary.ToolCallSurchargeQuota = calculateTextToolCallSurcharge(ctx, relayInfo, &summary)
@@ -405,7 +432,13 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 		}
 
 		if !dAudioTokens.IsZero() {
-			summary.AudioInputPrice = operation_setting.GetGeminiInputAudioPricePerMillionTokens(summary.ModelName)
+			if relayInfo.MarketplaceSnapshotVersion > 0 {
+				if relayInfo.MarketplaceAudioInputPrice != nil {
+					summary.AudioInputPrice = *relayInfo.MarketplaceAudioInputPrice
+				}
+			} else {
+				summary.AudioInputPrice = operation_setting.GetGeminiInputAudioPricePerMillionTokens(summary.ModelName)
+			}
 			if summary.AudioInputPrice > 0 {
 				baseTokens = baseTokens.Sub(dAudioTokens)
 				audioInputQuota = decimal.NewFromFloat(summary.AudioInputPrice).
@@ -428,7 +461,7 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 		quotaCalculateDecimal = relayInfo.PriceData.ApplyOtherRatiosToDecimal(quotaCalculateDecimal)
 		quotaCalculateDecimal = quotaCalculateDecimal.Add(summary.ToolCallSurchargeQuota)
 
-		if !ratio.IsZero() && quotaCalculateDecimal.LessThanOrEqual(decimal.Zero) {
+		if relayInfo.MarketplaceSnapshotVersion == 0 && !ratio.IsZero() && quotaCalculateDecimal.LessThanOrEqual(decimal.Zero) {
 			quotaCalculateDecimal = decimal.NewFromInt(1)
 		}
 		quota, clamp := common.QuotaFromDecimalChecked(quotaCalculateDecimal)
@@ -446,7 +479,7 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 
 	if !summary.hasBillableUsage() {
 		summary.Quota = 0
-	} else if !ratio.IsZero() && summary.Quota == 0 {
+	} else if relayInfo.MarketplaceSnapshotVersion == 0 && !ratio.IsZero() && summary.Quota == 0 {
 		summary.Quota = 1
 	}
 
@@ -487,6 +520,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		billingUsage = &dto.Usage{PromptTokens: summary.PromptTokens, CompletionTokens: summary.CompletionTokens, TotalTokens: summary.TotalTokens}
 	}
 	if billingUsage != nil {
+		if relayInfo.MarketplaceSnapshotVersion > 0 && relayInfo.ChannelMeta != nil && relayInfo.ChannelTrustLevel == constant.ChannelTrustLevelCustom {
+			billingUsage = &dto.Usage{PromptTokens: summary.PromptTokens, CompletionTokens: summary.CompletionTokens, TotalTokens: summary.TotalTokens}
+		}
 		var tieredUsedVars map[string]bool
 		if snap := relayInfo.TieredBillingSnapshot; snap != nil {
 			tieredUsedVars = billingexpr.UsedVarsByHash(snap.ExprString, snap.ExprHash)
@@ -496,7 +532,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		// 不生效（D5）。ModelPriceHelper 不再为市场订单建立 tiered 快照，这里
 		// 再做一次显式短路，避免以后有人误把快照带进来。
 		tieredOk, tieredQuota, tieredRes := false, 0, (*billingexpr.TieredResult)(nil)
-		if relayInfo.MarketplaceOrderId == 0 {
+		if relayInfo.MarketplaceOrderId == 0 || relayInfo.MarketplaceSnapshotVersion > 0 {
 			tieredOk, tieredQuota, tieredRes = TryTieredSettle(relayInfo, tieredTokens)
 		}
 		if tieredOk {
@@ -535,13 +571,31 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		model.UpdateChannelUsedQuota(relayInfo.ChannelId, summary.Quota)
 	}
 
+	// token 套餐的出货量必须在结算之前写回 relayInfo：SettleBilling 会调用
+	// TokensFunding 按 token 数量结算订单余额，晚于它赋值会让本次用量按 0 结算，
+	// 订单的 token 余额永远扣不掉。summary 已是归一化后的输入 + 输出 token
+	// （custom 上游按本地计数），与账单口径一致。
+	if relayInfo.MarketplaceOrderId != 0 &&
+		relayInfo.MarketplaceMode == constant.MarketplacePackageModeTokens {
+		inputTokens := summary.PromptTokens
+		if relayInfo.MarketplaceSnapshotVersion > 0 && !(relayInfo.ChannelMeta != nil && relayInfo.ChannelTrustLevel == constant.ChannelTrustLevelCustom) {
+			if billingUsage != nil && billingUsage.InputTokens > 0 {
+				inputTokens = billingUsage.InputTokens
+			} else if summary.IsClaudeUsageSemantic {
+				inputTokens, _ = common.QuotaFromDecimalChecked(decimal.NewFromInt(int64(max(summary.PromptTokens, 0))).Add(decimal.NewFromInt(int64(max(summary.CacheTokens, 0)))).Add(decimal.NewFromInt(int64(max(cacheWriteTokensTotal(summary), 0)))))
+			}
+		}
+		relayInfo.MarketplaceActualTokens, _ = common.QuotaFromDecimalChecked(decimal.NewFromInt(int64(max(inputTokens, 0))).Add(decimal.NewFromInt(int64(max(summary.CompletionTokens, 0)))))
+	}
+
 	if err := SettleBilling(ctx, relayInfo, summary.Quota); err != nil {
 		logger.LogError(ctx, common.LogText("error settling billing: %s", err.Error()))
 	}
 
-	// 市场订单结算完成后按实际消耗释放卖家收入（7.3）。
+	// 市场订单结算完成后释放卖家收入。收入按订单自身的累计计数器与套餐模式
+	// 确认；token 计数器已由上面的 TokensFunding 结算写入，这里不再重复扣减。
 	if relayInfo.MarketplaceOrderId != 0 {
-		if err := SettleMarketplaceSeller(relayInfo.MarketplaceOrderId, summary.Quota); err != nil {
+		if err := SettleMarketplaceOrderUsage(relayInfo.MarketplaceOrderId, summary.Quota); err != nil {
 			logger.LogError(ctx, "error settling marketplace seller income: "+err.Error())
 		}
 	}
@@ -645,4 +699,34 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		MarketplaceOrderId: relayInfo.MarketplaceOrderId,
 	})
 	relayInfo.PerformanceOutputTokens = int64(summary.CompletionTokens)
+}
+
+// marketplaceNormalizedInputTokens 返回 tokens 套餐应当计费的全部输入 token。
+//
+// Anthropic 系的 canonical usage 把「未缓存输入」放在 PromptTokens，把缓存读取与
+// 缓存写入放在 PromptTokensDetails 上，完整输入在 InputTokens 字段。两种表示不会
+// 同时有值，因此这里的顺序是安全的：优先使用已经包含全部的完整输入字段，缺失时
+// 用未缓存输入补上缓存两项，缓存 token 不会被重复计数。
+//
+// 其他语义（OpenAI / Gemini）的 canonical usage 已经把缓存并入 PromptTokens，
+// 此时补加项为 0，结果与原值一致。
+func marketplaceNormalizedInputTokens(usage *dto.Usage, summary *textQuotaSummary) int {
+	if usage == nil {
+		return summary.PromptTokens
+	}
+	if usage.InputTokens > 0 {
+		return usage.InputTokens
+	}
+	uncached := max(summary.PromptTokens, 0)
+	cachedRead := max(summary.CacheTokens, 0)
+	cachedWrite := max(summary.CacheCreationTokens, 0)
+	if cachedRead == 0 && cachedWrite == 0 {
+		return uncached
+	}
+	// 未缓存输入与缓存项之和才是完整输入。防止上游把缓存项也计入 PromptTokens
+	// 时重复相加：只有当 PromptTokens 小于等于缓存读取量时才认定为「已包含」。
+	if cachedRead > 0 && uncached <= cachedRead {
+		return uncached + cachedWrite
+	}
+	return uncached + cachedRead + cachedWrite
 }

@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ProviderBadge } from '@/components/provider-badge'
 import { StatusBadge } from '@/components/status-badge'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import type { PluginIconInput } from '@/features/task-plugins/lib/plugin-icon'
 import {
@@ -34,7 +35,6 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { getTaskPluginOptions } from '../api'
 import { CHANNEL_TYPE_OPTIONS, CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
 import { getChannelTypeIcon } from '../lib/channel-utils'
 
@@ -69,15 +69,23 @@ export function ChannelTypeLogo(props: {
 }
 
 export function TaskPluginChannelBadge(props: { pluginKey?: string }) {
+  const {
+    api: { getTaskPluginOptions },
+    owned,
+    queryKeys: channelsQueryKeys,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.auth.user)
-  const canBind = hasPermission(
-    user,
-    ADMIN_PERMISSION_RESOURCES.TASK_PLUGIN,
-    ADMIN_PERMISSION_ACTIONS.BIND
-  )
+  const canBind =
+    owned ||
+    hasPermission(
+      user,
+      ADMIN_PERMISSION_RESOURCES.TASK_PLUGIN,
+      ADMIN_PERMISSION_ACTIONS.BIND
+    )
   const query = useQuery({
-    queryKey: ['task-plugin-options'],
+    queryKey: [...channelsQueryKeys.all, 'task-plugin-options'],
     queryFn: async () => requireServerSuccess(await getTaskPluginOptions()),
     enabled: Boolean(props.pluginKey) && canBind,
     staleTime: 60 * 1000,

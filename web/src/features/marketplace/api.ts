@@ -21,6 +21,7 @@ import { api } from '@/lib/api'
 import {
   ledgerEntrySchema,
   ledgerSummarySchema,
+  marketplaceEndpointEligibilitySchema,
   marketplaceOrderSchema,
   marketplaceSettingsSchema,
   publicListingSchema,
@@ -36,6 +37,7 @@ import {
   type MarketplaceOrder,
   type MarketplacePage,
   type MarketplaceDispute,
+  type MarketplaceEndpointEligibility,
   type MarketplaceSettings,
   type PublicListing,
   type PurchaseOrderRequest,
@@ -148,6 +150,29 @@ export async function getSellerChannels(): Promise<
   }
 }
 
+/**
+ * Fetch the server-published sellable endpoint list. The rules live on the
+ * server, so the UI mirrors them rather than restating them.
+ */
+/**
+ * Read the server-published endpoint eligibility list.
+ *
+ * The wire shape is a wrapper object (`{ endpoints: [...] }`), not the array
+ * itself; the function unwraps it so callers receive the list directly.
+ */
+export async function getSellableEndpoints(): Promise<
+  MarketplaceApiResponse<MarketplaceEndpointEligibility[]>
+> {
+  const res = await api.get('/api/user/marketplace/endpoints')
+  const body = res.data as MarketplaceApiResponse<{ endpoints?: unknown[] }>
+  return {
+    ...body,
+    data: (body.data?.endpoints ?? []).map((item) =>
+      marketplaceEndpointEligibilitySchema.parse(item)
+    ),
+  }
+}
+
 export async function createSellerChannel(
   data: SellerChannelCreateRequest
 ): Promise<MarketplaceApiResponse<SellerChannel>> {
@@ -179,9 +204,14 @@ export async function deleteSellerChannel(
 }
 
 export async function testSellerChannel(
-  id: number
+  id: number,
+  model?: string
 ): Promise<MarketplaceApiResponse<ChannelTestResult>> {
-  const res = await api.post(`/api/user/marketplace/channels/${id}/test`)
+  const res = await api.post(
+    `/api/user/marketplace/channels/${id}/test`,
+    undefined,
+    model ? { params: { model } } : undefined
+  )
   return res.data
 }
 
@@ -195,7 +225,22 @@ export async function testSellerChannel(
 export async function fetchSellerChannelModels(
   id: number
 ): Promise<MarketplaceApiResponse<string[]>> {
-  const res = await api.post(`/api/user/marketplace/channels/${id}/fetch_models`)
+  const res = await api.post(
+    `/api/user/marketplace/channels/${id}/fetch_models`
+  )
+  return res.data
+}
+
+export async function fetchSellerChannelDraftModels(data: {
+  type: number
+  key: string
+  upstream_mode: string
+  base_url?: string
+}): Promise<MarketplaceApiResponse<string[]>> {
+  const res = await api.post(
+    '/api/user/marketplace/channels/fetch_models',
+    data
+  )
   return res.data
 }
 
@@ -310,7 +355,9 @@ export async function disputeBuyerOrder(
   id: number,
   reason: string
 ): Promise<MarketplaceApiResponse<MarketplaceDispute>> {
-  const res = await api.post(`/api/user/marketplace/orders/${id}/dispute`, { reason })
+  const res = await api.post(`/api/user/marketplace/orders/${id}/dispute`, {
+    reason,
+  })
   const body = res.data as MarketplaceApiResponse<unknown>
   return {
     ...body,
@@ -418,8 +465,17 @@ export async function getAdminDisputes(
 export async function resolveAdminDispute(
   id: number,
   data: { refund_rate: number; reject: boolean; resolution: string }
-): Promise<MarketplaceApiResponse<{ dispute: MarketplaceDispute; refund_quota: number; seller_debt: number }>> {
-  const res = await api.post(`/api/marketplace/admin/disputes/${id}/resolve`, data)
+): Promise<
+  MarketplaceApiResponse<{
+    dispute: MarketplaceDispute
+    refund_quota: number
+    seller_debt: number
+  }>
+> {
+  const res = await api.post(
+    `/api/marketplace/admin/disputes/${id}/resolve`,
+    data
+  )
   return res.data
 }
 

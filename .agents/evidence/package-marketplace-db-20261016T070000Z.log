@@ -1,0 +1,171 @@
+UTC 20261016T070000Z
+COMMAND bash scripts/package-marketplace-db-gate.sh
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso
+COMMAND go version
+go version go1.26.5 darwin/arm64
+SQLite Python runtime 3.53.4
+CONTAINER mkt-mysql image=mysql:8.4 image_id=sha256:0744ee5ef89ce6ccfa13de3e579fe6b9e27f93dd70da9c06d2c908b1b193fb8d
+CONTAINER mkt-pg image=postgres:16 image_id=sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=SELECT VERSION();
+MySQL server 8.4.11
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=SHOW server_version;
+PostgreSQL server 16.15 (Debian 16.15-1.pgdg13+2)
+COMMAND GET https://api.github.com/repos/QuantumNous/new-api/releases/latest
+BASELINE version=v1.0.0-rc.44 SHA256=f5227b4516434e2b38f7677b172f8cfe7e2ca9f8c60c348ad33799813411a889 source=https://github.com/QuantumNous/new-api/releases/download/v1.0.0-rc.44/new-api-macos-v1.0.0-rc.44
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_matrix CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_matrix;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_fresh CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_fresh;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_upgrade CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_upgrade;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_logs CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t070000z_75936_logs;
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./model -run ^(TestPackagePlan|TestUserModelPricing|TestMarketplaceOrderIdempotencyKeyIndex) -count=1 -v
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/sqlite
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/mysql
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/postgres
+--- PASS: TestMarketplaceOrderIdempotencyKeyIndex (0.55s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/sqlite (0.02s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/mysql (0.34s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/postgres (0.19s)
+=== RUN   TestPackagePlanLegacyChannelGroupDefault
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/sqlite
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/mysql
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/postgres
+--- PASS: TestPackagePlanLegacyChannelGroupDefault (0.38s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/sqlite (0.01s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/mysql (0.19s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/postgres (0.18s)
+=== RUN   TestPackagePlanLegacyMigration
+=== RUN   TestPackagePlanLegacyMigration/sqlite
+    marketplace_test.go:878: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigration/mysql
+=== RUN   TestPackagePlanLegacyMigration/postgres
+--- PASS: TestPackagePlanLegacyMigration (0.42s)
+    --- PASS: TestPackagePlanLegacyMigration/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyMigration/mysql (0.25s)
+    --- PASS: TestPackagePlanLegacyMigration/postgres (0.15s)
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite
+    marketplace_test.go:963: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres
+--- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed (0.41s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql (0.25s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres (0.13s)
+PASS
+ok  	github.com/QuantumNous/new-api/model	3.544s
+COMMAND GOWORK=off go build -o [isolated-work]/new-api .
+
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS sqlite-fresh-1 ready; ALTER TABLE=21; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/sqlite-fresh-1.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS sqlite-fresh-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/sqlite-fresh-2.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/tmp/marketplace-db-baseline-20261016/new-api-macos-v1.0.0-rc.44 --port 63521
+PASS sqlite-baseline ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/sqlite-baseline.log
+COMMAND sqlite3 [upgrade] SQL=INSERT INTO users (username,password,display_name,role,status,quota,used_quota) VALUES ('package-gate-user','not-a-real-password','Gate',1,1,123456,789);INSERT INTO channels (id,type,"key",name,status,models) VALUES (880001,1,'not-a-real-upstream-key','package-gate-channel',1,'gate-model');INSERT INTO tokens (id,user_id,"key",name,status,remain_quota,used_quota) VALUES (880001,1,'not-a-real-api-token','package-gate-token',1,4321,123);INSERT INTO subscription_plans (id,title,total_amount,price_amount) VALUES (880001,'package-gate-platform-plan',2222,1.25);
+COMMAND sqlite3 [upgrade] SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND sqlite3 [upgrade] SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT tbl_name||':'||name FROM sqlite_master WHERE type='index' ORDER BY 1;
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS sqlite-upgrade-1 ready; ALTER TABLE=30; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/sqlite-upgrade-1.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS sqlite-upgrade-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/sqlite-upgrade-2.log
+COMMAND sqlite3 [upgrade] SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND sqlite3 [upgrade] SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT tbl_name||':'||name FROM sqlite_master WHERE type='index' ORDER BY 1;
+PASS sqlite released data values and all original indexes preserved
+COMMAND sqlite3 [upgrade] SQL=UPDATE channels SET owner_user_id=880002,resource_scope='personal' WHERE id=880001;INSERT INTO marketplace_listings (id,seller_id,channel_id,title,upstream_mode,models,packages,status,paused_time) VALUES (880001,880002,880001,'legacy gate','official','[{"model":"gate-model","input_price":1,"output_price":2}]','[{"id":"quota","quota":5000000,"duration_seconds":3600,"price":1250000},{"id":"tokens","mode":"tokens","total_tokens":1000,"price":500000}]','paused',1700000000);INSERT INTO marketplace_orders (id,listing_id,seller_id,buyer_id,token_id,package_snapshot,models_snapshot,mode,total_tokens,remaining_tokens,reserved_tokens,used_tokens,paid_quota,seller_pending,status) VALUES (880001,880001,880002,1,880001,'{"id":"tokens","mode":"tokens","total_tokens":999,"price":500000}','[{"model":"gate-model","input_price":3,"output_price":4}]','tokens',999,700,19,280,500000,333333,'active');
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS sqlite-legacy-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/sqlite-legacy-1.log
+COMMAND SQL_DSN=[sqlite:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS sqlite-legacy-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/sqlite-legacy-2.log
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001;
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND publication_status='unpublished' AND fulfillment_status='suspended';
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND legacy_package_id='quota' AND legacy_price_quota=1250000 AND price_amount=2.5;
+COMMAND sqlite3 [upgrade] SQL=SELECT COUNT(*) FROM marketplace_orders WHERE id=880001 AND subscription_plan_id>0 AND channel_id=880001 AND listing_id=880001 AND snapshot_version=0 AND total_tokens=999 AND remaining_tokens=700 AND reserved_tokens=19 AND used_tokens=280 AND paid_quota=500000 AND seller_pending=333333;
+PASS sqlite current legacy data migrated twice; opaque mapping, paused state, quota-money unit and reserved balances preserved
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-fresh-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-fresh-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-fresh-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-fresh-2.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/tmp/marketplace-db-baseline-20261016/new-api-macos-v1.0.0-rc.44 --port 63521
+PASS mysql-baseline ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-baseline.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=INSERT INTO users (username,password,display_name,role,status,quota,used_quota) VALUES ('package-gate-user','not-a-real-password','Gate',1,1,123456,789);INSERT INTO channels (id,type,`key`,name,status,models) VALUES (880001,1,'not-a-real-upstream-key','package-gate-channel',1,'gate-model');INSERT INTO tokens (id,user_id,`key`,name,status,remain_quota,used_quota) VALUES (880001,1,'not-a-real-api-token','package-gate-token',1,4321,123);INSERT INTO subscription_plans (id,title,total_amount,price_amount) VALUES (880001,'package-gate-platform-plan',2222,1.25);
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT DISTINCT CONCAT(table_name,':',index_name) FROM information_schema.statistics WHERE table_schema='package_migration_gate_20261016t070000z_75936_upgrade' ORDER BY 1;
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-upgrade-1 ready; ALTER TABLE=30; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-upgrade-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-upgrade-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-upgrade-2.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT DISTINCT CONCAT(table_name,':',index_name) FROM information_schema.statistics WHERE table_schema='package_migration_gate_20261016t070000z_75936_upgrade' ORDER BY 1;
+PASS mysql released data values and all original indexes preserved
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=UPDATE channels SET owner_user_id=880002,resource_scope='personal' WHERE id=880001;INSERT INTO marketplace_listings (id,seller_id,channel_id,title,upstream_mode,models,packages,status,paused_time) VALUES (880001,880002,880001,'legacy gate','official','[{"model":"gate-model","input_price":1,"output_price":2}]','[{"id":"quota","quota":5000000,"duration_seconds":3600,"price":1250000},{"id":"tokens","mode":"tokens","total_tokens":1000,"price":500000}]','paused',1700000000);INSERT INTO marketplace_orders (id,listing_id,seller_id,buyer_id,token_id,package_snapshot,models_snapshot,mode,total_tokens,remaining_tokens,reserved_tokens,used_tokens,paid_quota,seller_pending,status) VALUES (880001,880001,880002,1,880001,'{"id":"tokens","mode":"tokens","total_tokens":999,"price":500000}','[{"model":"gate-model","input_price":3,"output_price":4}]','tokens',999,700,19,280,500000,333333,'active');
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-legacy-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-legacy-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-legacy-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-legacy-2.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND publication_status='unpublished' AND fulfillment_status='suspended';
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND legacy_package_id='quota' AND legacy_price_quota=1250000 AND price_amount=2.5;
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM marketplace_orders WHERE id=880001 AND subscription_plan_id>0 AND channel_id=880001 AND listing_id=880001 AND snapshot_version=0 AND total_tokens=999 AND remaining_tokens=700 AND reserved_tokens=19 AND used_tokens=280 AND paid_quota=500000 AND seller_pending=333333;
+PASS mysql current legacy data migrated twice; opaque mapping, paused state, quota-money unit and reserved balances preserved
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-fresh-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-fresh-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-fresh-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-fresh-2.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/tmp/marketplace-db-baseline-20261016/new-api-macos-v1.0.0-rc.44 --port 63521
+PASS postgres-baseline ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-baseline.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=INSERT INTO users (username,password,display_name,role,status,quota,used_quota) VALUES ('package-gate-user','not-a-real-password','Gate',1,1,123456,789);INSERT INTO channels (id,type,"key",name,status,models) VALUES (880001,1,'not-a-real-upstream-key','package-gate-channel',1,'gate-model');INSERT INTO tokens (id,user_id,"key",name,status,remain_quota,used_quota) VALUES (880001,1,'not-a-real-api-token','package-gate-token',1,4321,123);INSERT INTO subscription_plans (id,title,total_amount,price_amount) VALUES (880001,'package-gate-platform-plan',2222,1.25);
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT tablename||':'||indexname FROM pg_indexes WHERE schemaname='public' ORDER BY 1;
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-upgrade-1 ready; ALTER TABLE=30; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-upgrade-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-upgrade-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-upgrade-2.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT username,quota,used_quota FROM users WHERE username='package-gate-user';
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,models,status FROM channels WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT name,remain_quota,used_quota FROM tokens WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT title,total_amount,price_amount FROM subscription_plans WHERE id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT tablename||':'||indexname FROM pg_indexes WHERE schemaname='public' ORDER BY 1;
+PASS postgres released data values and all original indexes preserved
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=UPDATE channels SET owner_user_id=880002,resource_scope='personal' WHERE id=880001;INSERT INTO marketplace_listings (id,seller_id,channel_id,title,upstream_mode,models,packages,status,paused_time) VALUES (880001,880002,880001,'legacy gate','official','[{"model":"gate-model","input_price":1,"output_price":2}]','[{"id":"quota","quota":5000000,"duration_seconds":3600,"price":1250000},{"id":"tokens","mode":"tokens","total_tokens":1000,"price":500000}]','paused',1700000000);INSERT INTO marketplace_orders (id,listing_id,seller_id,buyer_id,token_id,package_snapshot,models_snapshot,mode,total_tokens,remaining_tokens,reserved_tokens,used_tokens,paid_quota,seller_pending,status) VALUES (880001,880001,880002,1,880001,'{"id":"tokens","mode":"tokens","total_tokens":999,"price":500000}','[{"model":"gate-model","input_price":3,"output_price":4}]','tokens',999,700,19,280,500000,333333,'active');
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-legacy-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-legacy-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_upgrade] LOG_SQL_DSN=[shared] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-legacy-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-legacy-2.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND publication_status='unpublished' AND fulfillment_status='suspended';
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM subscription_plans WHERE legacy_listing_id=880001 AND legacy_package_id='quota' AND legacy_price_quota=1250000 AND price_amount=2.5;
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_upgrade SQL=SELECT COUNT(*) FROM marketplace_orders WHERE id=880001 AND subscription_plan_id>0 AND channel_id=880001 AND listing_id=880001 AND snapshot_version=0 AND total_tokens=999 AND remaining_tokens=700 AND reserved_tokens=19 AND used_tokens=280 AND paid_quota=500000 AND seller_pending=333333;
+PASS postgres current legacy data migrated twice; opaque mapping, paused state, quota-money unit and reserved balances preserved
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-separate-log-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-separate-log-1.log
+COMMAND SQL_DSN=[mysql:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS mysql-separate-log-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/mysql-separate-log-2.log
+COMMAND docker exec mkt-mysql mysql [credential via environment] package_migration_gate_20261016t070000z_75936_logs SQL=SELECT COUNT(marketplace_order_id) FROM logs;
+PASS mysql independent log database columns and repeated startup
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-separate-log-1 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-separate-log-1.log
+COMMAND SQL_DSN=[postgres:package_migration_gate_20261016t070000z_75936_fresh] LOG_SQL_DSN=[isolated logs] DEBUG=true /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/new-api --port 63521
+PASS postgres-separate-log-2 ready; ALTER TABLE=0; log=/private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate__jwjtqso/postgres-separate-log-2.log
+COMMAND docker exec mkt-pg psql [credential via environment] package_migration_gate_20261016t070000z_75936_logs SQL=SELECT COUNT(marketplace_order_id) FROM logs;
+PASS postgres independent log database columns and repeated startup
+RESULT PASS all required SQLite/MySQL/PostgreSQL focused tests, fresh/repeated startup, official release upgrade and current legacy migration; isolated databases retained
+Evidence /Users/goya/Repo/Git/ai-api/.agents/evidence/package-marketplace-db-20261016T070000Z.log

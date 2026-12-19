@@ -1,0 +1,36 @@
+$ vitest run --config "/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package-audit-hmco_fsh/audit.vitest.config.mts" "--pool=forks" "--maxWorkers=1" --no-file-parallelism src/features/package-marketplace/__tests__/purchase.test.tsx
+
+ RUN  v4.1.10 /Users/goya/Repo/Git/ai-api/web
+
+(node:8710) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ src/features/package-marketplace/__tests__/purchase.test.tsx (4 tests | 1 failed) 252ms
+   × audit: confirmation shows the current quoted price rather than the stale list price 17ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/package-marketplace/__tests__/purchase.test.tsx > audit: confirmation shows the current quoted price rather than the stale list price
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  9
+Received:
+  Price: $2
+ ❯ src/features/package-marketplace/__tests__/purchase.test.tsx:184:39
+    169|   ).toHaveLength(2)
+    170|   expect(screen.getByRole('checkbox')).not.toBeChecked()
+    171| })
+       |   ^
+    172|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  16:29:27
+   Duration  2.45s (transform 149ms, setup 142ms, import 1.51s, tests 252ms, environment 463ms)
+
+error: script "test" exited with code 1
+
+EXIT 1

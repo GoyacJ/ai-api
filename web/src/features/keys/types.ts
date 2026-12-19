@@ -22,6 +22,25 @@ import { z } from 'zod'
 // API Key Schema & Types
 // ============================================================================
 
+// The unit a marketplace order is metered in. Rendering an amount for a token or
+// time order would show "unlimited" and hide what the buyer actually bought.
+export const marketplaceOrderSnapshotSchema = z.object({
+  order_id: z.number(),
+  mode: z.string(),
+  total_tokens: z.number(),
+  remaining_tokens: z.number(),
+  used_tokens: z.number(),
+  duration_seconds: z.number(),
+  served_seconds: z.number(),
+  remaining_seconds: z.number(),
+  status: z.string(),
+  expired_time: z.number(),
+})
+
+export type MarketplaceOrderSnapshot = z.infer<
+  typeof marketplaceOrderSnapshotSchema
+>
+
 export const apiKeySchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -52,6 +71,18 @@ export const apiKeySchema = z.object({
   marketplace_token: z.boolean().optional(),
   // Order that minted the token, used to link the read-only row to its order.
   marketplace_order_id: z.number().optional(),
+  // Route source of an ordinary token: '' / 'platform' serves platform channels,
+  // 'owned' serves only the caller's own channels. Optional so existing fixtures
+  // and older API responses stay valid.
+  route_scope: z.string().nullish().optional(),
+  // New owned tokens pin one personal channel; legacy responses can omit it.
+  owned_channel_id: z.number().int().nonnegative().nullish().optional(),
+  // Retained only for existing group-routed owned tokens.
+  owned_group: z.string().nullish().optional(),
+  // Marketplace metering snapshot for the order that minted this token. The
+  // token's own quota fields carry no meaning for tokens/time orders, so the
+  // list must render this instead of an amount.
+  marketplace_order: marketplaceOrderSnapshotSchema.optional(),
 })
 
 export type ApiKey = z.infer<typeof apiKeySchema>
@@ -100,11 +131,31 @@ export interface ApiKeyFormData {
   group: string
   auto_groups: string[]
   cross_group_retry: boolean
+  // Owned routing pins one personal channel; owned_group is legacy-only.
+  route_scope: string
+  owned_channel_id: number
+  owned_group: string
 }
 
 export interface TokenAutoGroupsConfig {
   groups: string[]
   max_count: number
+}
+
+export interface TokenOwnedChannel {
+  id: number
+  name: string
+}
+
+export interface TokenOwnedChannelsPage {
+  items: Array<
+    TokenOwnedChannel & {
+      owner_user_id: number
+      resource_scope?: string | null
+    }
+  >
+  total: number
+  page_size: number
 }
 
 // ============================================================================

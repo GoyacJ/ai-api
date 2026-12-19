@@ -14,7 +14,11 @@ import (
 
 // SecureVerificationRequired protects channel key disclosure. Other sensitive
 // operations validate their narrower proof scopes in their controller.
-func SecureVerificationRequired() gin.HandlerFunc {
+func SecureVerificationRequired(scopes ...string) gin.HandlerFunc {
+	scope := service.VerificationScopeChannelKeyRead
+	if len(scopes) > 0 {
+		scope = scopes[0]
+	}
 	return func(c *gin.Context) {
 		channelID, err := strconv.Atoi(c.Param("id"))
 		if err != nil || channelID <= 0 {
@@ -26,7 +30,7 @@ func SecureVerificationRequired() gin.HandlerFunc {
 			c.AbortWithStatus(http.StatusInternalServerError)
 			return
 		}
-		if RequireSecurityProof(c, service.VerificationOperation{Scope: service.VerificationScopeChannelKeyRead, Context: context}) == nil {
+		if RequireSecurityProof(c, service.VerificationOperation{Scope: scope, Context: context}) == nil {
 			return
 		}
 		c.Set("secure_verified", true)

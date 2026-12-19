@@ -27,6 +27,7 @@ import {
   getServerErrorMessage,
 } from '@/lib/server-error-message'
 
+import { useChannelManagement } from '../channel-management-context'
 import { normalizeModelList } from '../lib/upstream-update-utils'
 
 const upstreamUpdateRequestConfig = {
@@ -50,6 +51,7 @@ type UpstreamUpdateResponse<T> = {
 }
 
 export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
+  const { path, owned } = useChannelManagement()
   const { t } = useTranslation()
 
   const [showModal, setShowModal] = useState(false)
@@ -147,7 +149,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
             remaining_remove_models: string[] | null
           }>
         >(
-          '/api/channel/upstream_updates/apply',
+          path('/api/channel/upstream_updates/apply'),
           {
             id: channel.id,
             add_models: normSelectedAdd,
@@ -188,6 +190,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
       result,
       refresh,
       t,
+      path,
     ]
   )
 
@@ -197,7 +200,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
     setApplyAllLoading(true)
     try {
       const res = await api.post(
-        '/api/channel/upstream_updates/apply_all',
+        path('/api/channel/upstream_updates/apply_all'),
         {},
         upstreamUpdateRequestConfig
       )
@@ -225,7 +228,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
       applyAllRef.current = false
       setApplyAllLoading(false)
     }
-  }, [refresh, t])
+  }, [refresh, t, path])
 
   const detectChannelUpdates = useCallback(
     async (ch: UpstreamUpdateChannel | null) => {
@@ -246,7 +249,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
             remove_models: string[] | null
           }>
         >(
-          '/api/channel/upstream_updates/detect',
+          path('/api/channel/upstream_updates/detect'),
           { id: ch.id },
           upstreamUpdateRequestConfig
         )
@@ -267,7 +270,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
         if (requestId === previewRequestRef.current) setDetectLoading(false)
       }
     },
-    [t]
+    [t, path]
   )
 
   const detectAllUpdates = useCallback(async () => {
@@ -276,7 +279,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
     setDetectAllLoading(true)
     try {
       const res = await api.post(
-        '/api/channel/upstream_updates/detect_all',
+        path('/api/channel/upstream_updates/detect_all'),
         {},
         upstreamUpdateRequestConfig
       )
@@ -288,7 +291,9 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
 
       toast.success(
         t(
-          'Upstream model detection task started. Track progress in System Info, then refresh to review staged updates.'
+          owned
+            ? 'Upstream model detection completed'
+            : 'Upstream model detection task started. Track progress in System Info, then refresh to review staged updates.'
         )
       )
       await refresh()
@@ -298,7 +303,7 @@ export function useChannelUpstreamUpdates(refresh: () => Promise<void>) {
       detectAllRef.current = false
       setDetectAllLoading(false)
     }
-  }, [refresh, t])
+  }, [refresh, t, path, owned])
 
   // Memoized so consumers (and the channels context value built from this) get
   // a stable reference unless an actual field changes. Callbacks above are all

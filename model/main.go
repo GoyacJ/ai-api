@@ -349,6 +349,9 @@ func migrateDB() error {
 		common.SysError(common.LogText("failed to migrate options primary key: %s", err.Error()))
 	}
 
+	if err := MigrateLegacyChannelGroupDefault(DB); err != nil {
+		return err
+	}
 	err := DB.AutoMigrate(
 		&Channel{},
 		&Token{},
@@ -387,10 +390,12 @@ func migrateDB() error {
 		&AuthzRole{},
 		&MarketplaceListing{},
 		&MarketplaceOrder{},
+		&MarketplaceTokenReservation{},
 		&MarketplaceLedger{},
 		&MarketplaceSellerBalance{},
 		&MarketplaceDispute{},
 		&UserAccessToken{},
+		&UserModelPricing{},
 	)
 	if err != nil {
 		return err
@@ -404,6 +409,31 @@ func migrateDB() error {
 	if err := InitializeExternalIdentityClaims(); err != nil {
 		return err
 	}
+	// Runs after AutoMigrate: it reads the listings and abilities tables.
+	if err := MigrateLegacyMarketplaceChannelGroups(); err != nil {
+		return err
+	}
+	// A database that was served by a rolled-back process can hold orders that were
+	// paid for but grant nothing. Report them loudly at startup so the operator can
+	// stop new purchases and refund, rather than letting buyers hit a dead order.
+	if damaged, err := DetectMarketplaceRollbackDamage(0); err != nil {
+		common.SysError(common.LogText("failed to check for marketplace orders damaged by a rollback: %v", err))
+	} else if len(damaged) > 0 {
+		common.SysError(common.LogText(
+			"MARKETPLACE ROLLBACK DAMAGE: %d paid order(s) grant no quota, tokens or validity; stop new purchases and refund them. First affected order id: %d",
+			len(damaged), damaged[0].OrderId))
+	}
+	// Warn before a rollback rather than only after one. Handing this database back
+	// to a process that does not understand package modes lets it charge buyers for
+	// packages it reads as empty, so an operator planning a rollback needs to know
+	// that new-format data exists and that new purchases must stop first.
+	if risk, err := DetectMarketplaceRollbackRisk(); err != nil {
+		common.SysError(common.LogText("failed to assess marketplace rollback risk: %v", err))
+	} else if risk.NewFormatListings > 0 {
+		common.SysLog(common.LogText(
+			"marketplace rollback notice: %d active listing(s) sell a token or time package and %d order(s) use those modes; a rollback to a build that predates package modes would read them as granting nothing, so stop new purchases before rolling back. Example listing id: %d",
+			risk.NewFormatListings, risk.NewFormatOrders, risk.ExampleListingId))
+	}
 	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
 		if err := ensureSubscriptionPlanTableSQLite(); err != nil {
 			return err
@@ -412,6 +442,15 @@ func migrateDB() error {
 		if err := DB.AutoMigrate(&SubscriptionPlan{}); err != nil {
 			return err
 		}
+	}
+	if err := MigratePackagePlanColumns(DB); err != nil {
+		return err
+	}
+	if err := MigrateChannelResourceScopes(); err != nil {
+		return err
+	}
+	if err := MigrateLegacyPackagePlans(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -589,6 +628,11 @@ PRIMARY KEY (` + "`id`" + `)
 		{Name: "upgrade_group", DDL: "`upgrade_group` varchar(64) DEFAULT ''"},
 		{Name: "downgrade_group", DDL: "`downgrade_group` varchar(64) DEFAULT ''"},
 		{Name: "total_amount", DDL: "`total_amount` bigint NOT NULL DEFAULT 0"},
+		{Name: "model_prices", DDL: "`model_prices` text"},
+		{Name: "service_start_time", DDL: "`service_start_time` bigint NOT NULL DEFAULT 0"},
+		{Name: "service_end_time", DDL: "`service_end_time` bigint NOT NULL DEFAULT 0"},
+		{Name: "quantity", DDL: "`quantity` integer NOT NULL DEFAULT 0"},
+		{Name: "cover_image", DDL: "`cover_image` text"},
 		{Name: "quota_reset_period", DDL: "`quota_reset_period` varchar(16) DEFAULT 'never'"},
 		{Name: "quota_reset_custom_seconds", DDL: "`quota_reset_custom_seconds` bigint DEFAULT 0"},
 		{Name: "created_at", DDL: "`created_at` bigint"},

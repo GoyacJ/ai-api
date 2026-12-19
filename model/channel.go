@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 	"strings"
 	"sync"
 
@@ -37,7 +38,7 @@ type Channel struct {
 	Balance            float64 `json:"balance"` // in USD
 	BalanceUpdatedTime int64   `json:"balance_updated_time" gorm:"bigint"`
 	Models             string  `json:"models"`
-	Group              string  `json:"group" gorm:"type:varchar(64);default:'default'"`
+	Group              string  `json:"group" gorm:"type:varchar(64)"`
 	UsedQuota          int64   `json:"used_quota" gorm:"bigint;default:0"`
 	ModelMapping       *string `json:"model_mapping" gorm:"type:text"`
 	//MaxInputTokens     *int    `json:"max_input_tokens" gorm:"default:0"`
@@ -55,12 +56,56 @@ type Channel struct {
 
 	OtherSettings string `json:"settings" gorm:"column:settings"` // 其他设置，存储azure版本等不需要检索的信息，详见dto.ChannelOtherSettings
 
-	// 市场字段：OwnerUserId 为 0 表示平台渠道
-	OwnerUserId int `json:"owner_user_id" gorm:"index;default:0"`
-	TrustLevel  int `json:"trust_level" gorm:"default:0"`
+	// OwnerUserId is ownership only; ResourceScope independently controls routing.
+	ResourceScope string `json:"resource_scope" gorm:"type:varchar(16);index"`
+	OwnerUserId   int    `json:"owner_user_id" gorm:"index;default=0"`
+	TrustLevel    int    `json:"trust_level" gorm:"default:0"`
+
+	// MarketplaceListingId 是当前把这条渠道发布到市场的有效挂单 ID，0 表示未发布。
+	// 它是从 marketplace_listings 关系派生出来的运行时状态，不落库：市场能力
+	// 由挂单关系决定，而不是把渠道配置里的 Group 改写成市场组。
+	MarketplaceListingId int `json:"marketplace_listing_id" gorm:"-"`
 
 	// cache info
 	Keys []string `json:"-" gorm:"-"`
+}
+
+const (
+	ChannelResourceScopePlatform = "platform"
+	ChannelResourceScopePersonal = "personal"
+)
+
+// EffectiveResourceScope preserves legacy rows until the explicit scope is backfilled.
+// Unknown non-empty scopes remain unknown and therefore cannot gain routing access.
+func (channel *Channel) EffectiveResourceScope() string {
+	if channel.ResourceScope != "" {
+		return channel.ResourceScope
+	}
+	if channel.OwnerUserId > 0 {
+		return ChannelResourceScopePersonal
+	}
+	return ChannelResourceScopePlatform
+}
+
+func (channel *Channel) IsPersonal() bool {
+	return channel != nil && channel.EffectiveResourceScope() == ChannelResourceScopePersonal
+}
+
+func ApplyChannelResourceScopeFilter(query *gorm.DB, scope string) *gorm.DB {
+	legacyOwner := "owner_user_id = 0"
+	if scope == ChannelResourceScopePersonal {
+		legacyOwner = "owner_user_id > 0"
+	} else if scope != ChannelResourceScopePlatform {
+		return query.Where("1 = 0")
+	}
+	return query.Where("(resource_scope = ? OR ((resource_scope = '' OR resource_scope IS NULL) AND "+legacyOwner+"))", scope)
+}
+
+func (channel *Channel) BeforeCreate(tx *gorm.DB) error {
+	if channel.EffectiveResourceScope() == ChannelResourceScopePlatform && channel.Group == "" {
+		channel.Group = "default"
+	}
+	return nil
 }
 
 const ChannelStatusReasonAllKeysDisabled = "All keys are disabled"
@@ -165,6 +210,62 @@ func ApplyChannelGroupFilter(query *gorm.DB, group string) *gorm.DB {
 		return query
 	}
 	return query.Where(channelGroupFilterCondition(), channelGroupFilterPattern(group))
+}
+
+// ListUserChannelGroups returns every configured group name across the user's
+// own channels.
+//
+// Channel.Group is a comma-separated list the owner typed in the channel editor,
+// so membership is an exact per-element comparison rather than a SQL LIKE: a
+// prefix such as "def" must not match "default", and a group must not be
+// reachable because somebody else owns a similarly named one. Reading only the
+// group column keeps the check independent of raw-SQL quoting differences
+// between SQLite, MySQL and PostgreSQL.
+func ListUserChannelGroups(userId int) ([]string, error) {
+	if userId <= 0 {
+		return nil, nil
+	}
+	var rows []string
+	// Select the column through GORM's typed query builder rather than raw SQL:
+	// `group` is a reserved word whose quoting differs per dialect, and the
+	// shared quoting variables are only populated once the database type is
+	// configured. Pluck on the model field emits the correctly quoted column for
+	// whichever driver is active.
+	err := ApplyChannelResourceScopeFilter(DB.Model(&Channel{}), ChannelResourceScopePersonal).
+		Where("owner_user_id = ?", userId).
+		Pluck("group", &rows).Error
+	if err != nil {
+		return nil, err
+	}
+	groups := make([]string, 0, len(rows))
+	for _, raw := range rows {
+		for group := range strings.SplitSeq(raw, ",") {
+			group = strings.TrimSpace(group)
+			if group == "" {
+				continue
+			}
+			groups = append(groups, group)
+		}
+	}
+	return groups, nil
+}
+
+// UserOwnsChannelGroup reports whether the user has any channel of their own
+// configured with the exact group name.
+//
+// Disabled and paused channels still count: an owner keeps the ability to
+// address their own group, and each channel's own status decides whether it can
+// actually serve a request.
+func UserOwnsChannelGroup(userId int, group string) (bool, error) {
+	group = strings.TrimSpace(group)
+	if userId <= 0 || group == "" {
+		return false, nil
+	}
+	groups, err := ListUserChannelGroups(userId)
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(groups, group), nil
 }
 
 // Value implements driver.Valuer interface
@@ -315,6 +416,60 @@ func (channel *Channel) GetGroups() []string {
 	return groups
 }
 
+// GetRoutingGroups returns every routing group this channel currently serves.
+//
+// A personal channel preserves two independent sets of legacy routing groups.
+// New personal tokens instead bind a channel ID and need no configured group:
+//
+//   - owner_<uid>:<digest>, one per group name the owner configured, so the
+//     owner's own tokens can always reach their channel;
+//   - mkt_<listing_id>, only while an active listing publishes this channel.
+//
+// They are additive. Publishing adds the marketplace group without removing the
+// owner's private groups, and pausing or banning removes only the marketplace
+// group, so a seller never loses self-use by listing or delisting a channel.
+// The channel's own Status remains the single gate for both.
+//
+// Channel.Group itself is never rewritten: it keeps the group names the owner
+// configured, which is what the channel editor and the ownership checks read.
+func (channel *Channel) GetRoutingGroups() []string {
+	if channel.EffectiveResourceScope() != ChannelResourceScopePlatform && !channel.IsPersonal() {
+		return nil
+	}
+	if channel.IsPersonal() && channel.OwnerUserId <= 0 {
+		return nil
+	}
+	configured := channel.GetGroups()
+
+	var groups []string
+	seen := make(map[string]struct{}, len(configured)+1)
+	for _, group := range configured {
+		// Two kinds of value are not groups the owner configured and must not
+		// become routing groups: a marketplace group (derived from the listing
+		// relation below) and the pending marker left by the legacy-group
+		// migration, which stands for "the seller has not chosen a group yet".
+		if group == "" || constant.IsMarketplaceGroup(group) || IsLegacyPendingOwnedGroup(group) {
+			continue
+		}
+		routingGroup := group
+		if channel.IsPersonal() {
+			routingGroup = constant.OwnedGroup(channel.OwnerUserId, group)
+		}
+		if _, ok := seen[routingGroup]; ok {
+			continue
+		}
+		seen[routingGroup] = struct{}{}
+		groups = append(groups, routingGroup)
+	}
+	if channel.IsPersonal() && channel.MarketplaceListingId > 0 {
+		marketplaceGroup := constant.MarketplaceGroup(channel.MarketplaceListingId)
+		if _, ok := seen[marketplaceGroup]; !ok {
+			groups = append(groups, marketplaceGroup)
+		}
+	}
+	return groups
+}
+
 func (channel *Channel) GetOtherInfo() map[string]any {
 	otherInfo := make(map[string]any)
 	if channel.OtherInfo != "" {
@@ -327,7 +482,7 @@ func (channel *Channel) GetOtherInfo() map[string]any {
 }
 
 func (channel *Channel) SetOtherInfo(otherInfo map[string]any) {
-	otherInfoBytes, err := json.Marshal(otherInfo)
+	otherInfoBytes, err := common.Marshal(otherInfo)
 	if err != nil {
 		common.SysLog(common.LogText("failed to marshal other info: channel_id=%d, tag=%s, name=%s, error=%v", channel.Id, channel.GetTag(), channel.Name, err))
 		return
@@ -492,6 +647,27 @@ func BatchDeleteChannels(ids []int) (int64, error) {
 		return 0, tx.Error
 	}
 	var deletedCount int64
+	// Lock in deterministic order before checking any entitlement; a buyer must
+	// acquire the same channel lock before creating a new sold promise.
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	for _, id := range ids {
+		var channel Channel
+		if err := lockForUpdate(tx).First(&channel, "id = ?", id).Error; err != nil {
+			tx.Rollback()
+			return 0, err
+		}
+		unfinished, err := ChannelHasUnfinishedEntitlements(tx, id)
+		if err != nil {
+			tx.Rollback()
+			return 0, err
+		}
+		if unfinished {
+			tx.Rollback()
+			return 0, common.NewMessage("Channel is associated with a marketplace listing")
+		}
+	}
 	for _, chunk := range lo.Chunk(ids, 200) {
 		result := tx.Where("id in (?)", chunk).Delete(&Channel{})
 		if result.Error != nil {
@@ -559,7 +735,13 @@ func (channel *Channel) Insert() error {
 	return err
 }
 
-func (channel *Channel) Update() error {
+func (channel *Channel) Update(transactions ...*gorm.DB) error {
+	useDB := DB
+	var tx *gorm.DB
+	if len(transactions) > 0 && transactions[0] != nil {
+		tx = transactions[0]
+		useDB = tx
+	}
 	// If this is a multi-key channel, recalculate MultiKeySize based on the current key list to avoid inconsistency after editing keys
 	if channel.ChannelInfo.IsMultiKey {
 		var keyStr string
@@ -567,7 +749,8 @@ func (channel *Channel) Update() error {
 			keyStr = channel.Key
 		} else {
 			// If key is not provided, read the existing key from the database
-			if existing, err := GetChannelById(channel.Id, true); err == nil {
+			var existing Channel
+			if err := useDB.First(&existing, channel.Id).Error; err == nil {
 				keyStr = existing.Key
 			}
 		}
@@ -599,12 +782,14 @@ func (channel *Channel) Update() error {
 		}
 	}
 	var err error
-	err = DB.Model(channel).Updates(channel).Error
+	err = useDB.Model(channel).Updates(channel).Error
 	if err != nil {
 		return err
 	}
-	DB.Model(channel).First(channel, "id = ?", channel.Id)
-	err = channel.UpdateAbilities(nil)
+	if err := useDB.Model(channel).First(channel, "id = ?", channel.Id).Error; err != nil {
+		return err
+	}
+	err = channel.UpdateAbilities(tx)
 	return err
 }
 
@@ -628,14 +813,48 @@ func (channel *Channel) UpdateBalance(balance float64) {
 	}
 }
 
-func (channel *Channel) Delete() error {
-	var err error
-	err = DB.Delete(channel).Error
-	if err != nil {
-		return err
+// ChannelHasUnfinishedEntitlements protects both active service and in-flight
+// settlement. Unknown non-terminal states fail closed rather than losing buyers.
+func ChannelHasUnfinishedEntitlements(tx *gorm.DB, channelID int) (bool, error) {
+	if tx == nil {
+		tx = DB
 	}
-	err = channel.DeleteAbilities()
-	return err
+	if !tx.Migrator().HasTable(&MarketplaceOrder{}) {
+		return false, nil
+	}
+	query := tx.Model(&MarketplaceOrder{}).Where("(status NOT IN ? OR reserved_tokens > 0)", []string{
+		constant.MarketplaceOrderStatusExhausted, constant.MarketplaceOrderStatusExpired,
+		constant.MarketplaceOrderStatusRefunded, constant.MarketplaceOrderStatusCancelled,
+	})
+	listingIDs := tx.Model(&MarketplaceListing{}).Select("id").Where("channel_id = ?", channelID)
+	if tx.Migrator().HasColumn(&MarketplaceOrder{}, "channel_id") {
+		query = query.Where("channel_id = ? OR listing_id IN (?)", channelID, listingIDs)
+	} else {
+		query = query.Where("listing_id IN (?)", listingIDs)
+	}
+	var count int64
+	err := query.Count(&count).Error
+	return count > 0, err
+}
+
+func (channel *Channel) Delete() error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var persisted Channel
+		if err := lockForUpdate(tx).First(&persisted, "id = ?", channel.Id).Error; err != nil {
+			return err
+		}
+		unfinished, err := ChannelHasUnfinishedEntitlements(tx, channel.Id)
+		if err != nil {
+			return err
+		}
+		if unfinished {
+			return common.NewMessage("Channel is associated with a marketplace listing")
+		}
+		if err := tx.Delete(&Channel{}, channel.Id).Error; err != nil {
+			return err
+		}
+		return tx.Where("channel_id = ?", channel.Id).Delete(&Ability{}).Error
+	})
 }
 
 var channelStatusLock sync.Mutex
@@ -752,29 +971,8 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 	pollingLock.Lock()
 	defer pollingLock.Unlock()
 
-	if common.MemoryCacheEnabled {
-		channelCache, _ := CacheGetChannel(channelId)
-		if channelCache == nil {
-			return false
-		}
-		if channelCache.ChannelInfo.IsMultiKey {
-			beforeStatus := channelCache.Status
-			// 如果是多Key模式，更新缓存中的状态
-			handlerMultiKeyUpdate(channelCache, usingKey, status, reason)
-			if beforeStatus != channelCache.Status {
-				CacheUpdateChannelStatus(channelId, channelCache.Status)
-			}
-			//CacheUpdateChannel(channelCache)
-			//return true
-		} else {
-			// 如果缓存渠道存在，且状态已是目标状态，直接返回
-			if channelCache.Status == status {
-				return false
-			}
-			CacheUpdateChannelStatus(channelId, status)
-		}
-	}
-
+	// Status changes use persisted state, never a missing or stale cache entry.
+	// Publish the cache only after persistence succeeds.
 	shouldUpdateAbilities := false
 	defer func() {
 		if shouldUpdateAbilities {
@@ -816,6 +1014,8 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 			common.SysLog(common.LogText("failed to update channel status: channel_id=%d, status=%d, error=%v", channel.Id, status, err))
 			return false
 		}
+		CacheUpdateChannel(channel)
+		CacheUpdateChannelStatus(channelId, channel.Status)
 	}
 	return true
 }

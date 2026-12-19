@@ -205,17 +205,27 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 	case <-clientClosed:
 	case <-targetClosed:
 	case err := <-errChan:
-		//return service.OpenAIErrorWrapper(err, "realtime_error", http.StatusInternalServerError), nil
 		logger.LogError(c, common.LogText("realtime error: %s", err.Error()))
+		_ = targetConn.Close()
+		_ = clientConn.Close()
+		return types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry()), sumUsage
 	case <-c.Done():
 	}
 
 	if usage.TotalTokens != 0 {
-		_ = preConsumeUsage(c, info, usage, sumUsage)
+		if err := preConsumeUsage(c, info, usage, sumUsage); err != nil {
+			_ = targetConn.Close()
+			_ = clientConn.Close()
+			return types.NewError(err, types.ErrorCodeInsufficientUserQuota, types.ErrOptionWithSkipRetry()), sumUsage
+		}
 	}
 
 	if localUsage.TotalTokens != 0 {
-		_ = preConsumeUsage(c, info, localUsage, sumUsage)
+		if err := preConsumeUsage(c, info, localUsage, sumUsage); err != nil {
+			_ = targetConn.Close()
+			_ = clientConn.Close()
+			return types.NewError(err, types.ErrorCodeInsufficientUserQuota, types.ErrOptionWithSkipRetry()), sumUsage
+		}
 	}
 
 	// check usage total tokens, if 0, use local usage

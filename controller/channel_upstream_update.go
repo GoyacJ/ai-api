@@ -42,6 +42,9 @@ const (
 )
 
 var channelUpstreamModelUpdateSelectFields = []string{
+	"owner_user_id",
+	"resource_scope",
+	"trust_level",
 	"id",
 	"name",
 	"type",
@@ -340,6 +343,9 @@ func sanitizeAdvancedCustomRequestError(err error, key string, requestURL string
 // SSRF 校验且不跟随重定向的客户端，否则卖家可以把网关指向内网或云元数据地址。
 // 其余渠道的上游地址由运营商配置，沿用渠道代理设置。
 func resolveModelFetchHTTPClient(channel *model.Channel) (*http.Client, error) {
+	if channel.IsPersonal() {
+		return service.GetOwnedChannelHTTPClient(channel.GetSetting())
+	}
 	if channel.TrustLevel == constant.ChannelTrustLevelCustom {
 		return service.GetMarketplaceCustomChannelHTTPClient(), nil
 	}
@@ -389,7 +395,11 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 
 	if channel.Type == constant.ChannelTypeOllama {
 		key := strings.TrimSpace(strings.Split(channel.Key, "\n")[0])
-		models, err := ollama.FetchOllamaModels(baseURL, key)
+		client, err := resolveModelFetchHTTPClient(channel)
+		if err != nil {
+			return nil, err
+		}
+		models, err := ollama.FetchOllamaModels(baseURL, key, client)
 		if err != nil {
 			return nil, err
 		}
@@ -523,6 +533,9 @@ func updateChannelUpstreamModelSettings(channel *model.Channel, settings dto.Cha
 	}
 	if updateModels {
 		updates["models"] = channel.Models
+	}
+	if channel.IsPersonal() && updateModels {
+		return updateMarketplaceChannel(&PatchChannel{Channel: *channel}, channel, map[string]any{"models": channel.Models})
 	}
 	return model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Updates(updates).Error
 }
@@ -1042,13 +1055,16 @@ func collectPendingApplyUpstreamModelChanges(settings dto.ChannelOtherSettings) 
 	return normalizeModelNames(settings.UpstreamModelUpdateLastDetectedModels), normalizeModelNames(settings.UpstreamModelUpdateLastRemovedModels)
 }
 
-func findEnabledChannelsAfterID(lastID int, batchSize int) ([]*model.Channel, error) {
+func findEnabledChannelsAfterID(lastID int, batchSize int, ownerIDs ...int) ([]*model.Channel, error) {
 	var channels []*model.Channel
 	query := model.DB.
 		Select(channelUpstreamModelUpdateSelectFields).
 		Where("status = ?", common.ChannelStatusEnabled).
 		Order("id asc").
 		Limit(batchSize)
+	if len(ownerIDs) > 0 && ownerIDs[0] > 0 {
+		query = query.Where("owner_user_id = ?", ownerIDs[0])
+	}
 	if lastID > 0 {
 		query = query.Where("id > ?", lastID)
 	}
@@ -1064,7 +1080,7 @@ func ApplyAllChannelUpstreamModelUpdates(c *gin.Context) {
 
 	lastID := 0
 	for {
-		channels, err := findEnabledChannelsAfterID(lastID, channelUpstreamModelUpdateTaskBatchSize)
+		channels, err := findEnabledChannelsAfterID(lastID, channelUpstreamModelUpdateTaskBatchSize, channelOwnerID(c))
 		if err != nil {
 			common.ApiError(c, err)
 			return

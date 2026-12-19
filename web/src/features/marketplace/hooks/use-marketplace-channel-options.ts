@@ -19,17 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
+import { CHANNEL_TYPE_OPTIONS } from '@/features/channels/constants'
 import { getUserModels } from '@/lib/api'
-import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { useAuthStore } from '@/stores/auth-store'
 
-import { getAdminSettings } from '../api'
-import {
-  DEFAULT_MARKETPLACE_CHANNEL_TYPES,
-  type MarketplaceChannelTypeOption,
-} from '../constants'
-import { marketplaceQueryKeys } from '../query-keys'
+import type { MarketplaceChannelTypeOption } from '../constants'
 import { useMarketplaceAvailability } from './use-marketplace-availability'
 
 /**
@@ -40,18 +34,6 @@ export function useMarketplaceChannelOptions(
   labelForType: (type: number) => string
 ) {
   const enabled = useMarketplaceAvailability().enabled
-  const role = useAuthStore((state) => state.auth.user?.role ?? ROLE.GUEST)
-  const isAdmin = role >= ROLE.ADMIN
-
-  const settingsQuery = useQuery({
-    queryKey: marketplaceQueryKeys.adminSettings(),
-    queryFn: async () => requireServerSuccess(await getAdminSettings()),
-    // Administrators can read the settings endpoint; sellers cannot, and a 403
-    // must not surface as an error toast on the seller page.
-    enabled: enabled && isAdmin,
-    meta: { errorToast: false },
-    retry: false,
-  })
 
   const modelsQuery = useQuery({
     queryKey: ['user-models'],
@@ -61,11 +43,12 @@ export function useMarketplaceChannelOptions(
     staleTime: 5 * 60 * 1000,
   })
 
-  const typeIds = useMemo(() => {
-    const configured = settingsQuery.data?.data?.allowed_channel_types
-    if (configured && configured.length > 0) return configured
-    return DEFAULT_MARKETPLACE_CHANNEL_TYPES
-  }, [settingsQuery.data])
+  // Every channel type is offered; the platform no longer restricts the
+  // marketplace to an operator-managed whitelist.
+  const typeIds = useMemo(
+    () => CHANNEL_TYPE_OPTIONS.map((option) => option.value),
+    []
+  )
 
   const channelTypeOptions = useMemo<MarketplaceChannelTypeOption[]>(
     () => typeIds.map((type) => ({ value: type, label: labelForType(type) })),
@@ -75,6 +58,6 @@ export function useMarketplaceChannelOptions(
   return {
     channelTypeOptions,
     modelOptions: modelsQuery.data?.data ?? [],
-    isLoading: settingsQuery.isLoading || modelsQuery.isLoading,
+    isLoading: modelsQuery.isLoading,
   }
 }

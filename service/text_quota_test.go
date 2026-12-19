@@ -1626,6 +1626,72 @@ func TestMarketplaceOfficialChannelKeepsUpstreamUsage(t *testing.T) {
 	assert.Equal(t, marketplaceTextQuota(info, &textQuotaSummary{PromptTokens: 1234, CompletionTokens: 567}), summary.Quota)
 }
 
+// TestMarketplaceCustomChannelLogsItsBillingBasis covers the C2 audit contract: a
+// custom marketplace channel is charged from LOCAL token counting, not from the
+// upstream's reported usage, so the log must say so and keep the upstream's own
+// numbers alongside it. That pair is what makes a reconciliation possible when the
+// two disagree; without it a disputed charge cannot be reconstructed from the log.
+// An official channel must NOT carry the marker, because its charge does come from
+// the upstream usage.
+func TestMarketplaceCustomChannelLogsItsBillingBasis(t *testing.T) {
+	truncate(t)
+	const userID, channelID = 71, 71
+	seedUser(t, userID, 10_000_000)
+	seedChannel(t, channelID)
+
+	custom := func(t *testing.T) (*gin.Context, *gin.Context, *relaycommon.RelayInfo) {
+		t.Helper()
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+		logCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		info := &relaycommon.RelayInfo{
+			UserId:             userID,
+			OriginModelName:    "gpt-4o",
+			UsingGroup:         "default",
+			StartTime:          time.Now(),
+			MarketplaceOrderId: 5,
+			ChannelMeta: &relaycommon.ChannelMeta{
+				ChannelId: channelID, ChannelTrustLevel: constant.ChannelTrustLevelCustom,
+			},
+			PriceData: hosttypes.PriceData{ModelRatio: 1, CompletionRatio: 1, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+		}
+		return ctx, logCtx, info
+	}
+
+	t.Run("custom channel records the local basis and the upstream report", func(t *testing.T) {
+		ctx, _, info := custom(t)
+		// The upstream claims far more than the text it actually returned.
+		PostTextConsumeQuota(ctx, info, &dto.Usage{PromptTokens: 999_999, CompletionTokens: 999_999}, nil)
+
+		log := getLastLog(t)
+		require.NotNil(t, log)
+		var other map[string]any
+		require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+		adminInfo, ok := other["admin_info"].(map[string]any)
+		require.True(t, ok, "a custom marketplace charge must carry admin_info")
+		assert.Equal(t, usageBillingPathMarketplaceLocal, adminInfo["usage_billing_path"],
+			"the log must state that the charge came from local counting")
+		upstream, ok := adminInfo["upstream_usage"].(map[string]any)
+		require.True(t, ok, "the upstream's own numbers must be kept for reconciliation")
+		assert.EqualValues(t, 999_999, upstream["prompt_tokens"])
+	})
+
+	t.Run("official channel keeps the upstream basis", func(t *testing.T) {
+		ctx, _, info := custom(t)
+		info.ChannelMeta.ChannelTrustLevel = constant.ChannelTrustLevelOfficial
+		PostTextConsumeQuota(ctx, info, &dto.Usage{PromptTokens: 10, CompletionTokens: 5}, nil)
+
+		log := getLastLog(t)
+		require.NotNil(t, log)
+		var other map[string]any
+		require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+		if adminInfo, ok := other["admin_info"].(map[string]any); ok {
+			assert.NotEqual(t, usageBillingPathMarketplaceLocal, adminInfo["usage_billing_path"],
+				"an official channel is charged from upstream usage and must not claim local counting")
+		}
+	})
+}
+
 func TestAppendToolSurchargeLogInfoWritesOnlyStructuredFields(t *testing.T) {
 	items := []ToolSurchargeItem{
 		{Name: dto.BuildInToolWebSearch, Count: 2, Price: 10},
@@ -1676,4 +1742,109 @@ func TestPostTextConsumeQuotaLogsMissingUsageAsStructuredContent(t *testing.T) {
 	assert.Equal(t, []any{
 		map[string]any{"key": "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)"},
 	}, other["content_parts"])
+}
+
+// TestMarketplaceTokensModeCountsAnthropicCacheInput is the D6 guard for the token
+// package's metering basis. Anthropic's canonical usage keeps the uncached input in
+// PromptTokens and the cache read/write segments in PromptTokensDetails, with the
+// full input in InputTokens. Counting only PromptTokens + CompletionTokens drops the
+// entire cached segment, so a cache-heavy request is served for a fraction of its
+// real token cost.
+func TestMarketplaceTokensModeCountsAnthropicCacheInput(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(w)
+
+	relayInfo := &relaycommon.RelayInfo{
+		RelayFormat:            types.RelayFormatClaude,
+		OriginModelName:        "claude-3-7-sonnet",
+		MarketplaceOrderId:     77,
+		MarketplaceMode:        constant.MarketplacePackageModeTokens,
+		MarketplaceInputPrice:  0,
+		MarketplaceOutputPrice: 0,
+		StartTime:              time.Now(),
+	}
+
+	// 10 uncached input, 100 cache reads, 20 cache writes, 5 output: the full
+	// normalized total is 135 tokens.
+	usage := &dto.Usage{
+		PromptTokens:     10,
+		CompletionTokens: 5,
+		InputTokens:      130,
+		PromptTokensDetails: dto.InputTokenDetails{
+			CachedTokens:         100,
+			CachedCreationTokens: 20,
+		},
+	}
+
+	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
+	assert.Equal(t, 130, summary.PromptTokens,
+		"the whole input, including cache reads and writes, is the metered basis")
+	assert.Equal(t, 5, summary.CompletionTokens)
+	assert.Equal(t, 135, summary.TotalTokens,
+		"normalized input plus output is what the token package is charged for")
+	assert.Equal(t, 135, summary.PromptTokens+summary.CompletionTokens,
+		"the delivery quantity written back to the order must match the summary")
+}
+
+// TestMarketplaceTokensModeDoesNotDoubleCountCacheTokens covers the other half of
+// the same rule: a provider whose canonical usage already folds cache tokens into
+// PromptTokens must not have them added a second time.
+func TestMarketplaceTokensModeDoesNotDoubleCountCacheTokens(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(w)
+
+	relayInfo := &relaycommon.RelayInfo{
+		RelayFormat:            types.RelayFormatOpenAI,
+		OriginModelName:        "gpt-4o",
+		MarketplaceOrderId:     78,
+		MarketplaceMode:        constant.MarketplacePackageModeTokens,
+		MarketplaceInputPrice:  0,
+		MarketplaceOutputPrice: 0,
+		StartTime:              time.Now(),
+	}
+
+	// OpenAI-style usage: PromptTokens is already the full input, and the cached
+	// subset is reported alongside it for discounting.
+	usage := &dto.Usage{
+		PromptTokens:     1000,
+		CompletionTokens: 10,
+		InputTokens:      1000,
+		PromptTokensDetails: dto.InputTokenDetails{
+			CachedTokens: 800,
+		},
+	}
+
+	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
+	assert.Equal(t, 1000, summary.PromptTokens,
+		"an already-complete prompt count must not have its cached subset added again")
+	assert.Equal(t, 1010, summary.TotalTokens)
+}
+
+func TestPackageLegacySettlementUsesFrozenPersonalPrices(t *testing.T) {
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	for _, tc := range []struct {
+		name          string
+		fixed         bool
+		input, output int
+		want          int
+		ratio         float64
+	}{
+		{"cache discount and completion", false, 1000, 100, 4860, 2},
+		{"fixed request with no tokens", true, 0, 0, 10000, 2},
+		{"explicit zero fixed price", true, 1000, 100, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := &relaycommon.RelayInfo{OriginModelName: "personal", MarketplaceOrderId: 1, MarketplaceSnapshotVersion: 1, MarketplaceQuotaPerUnit: 500000, MarketplacePriceRatio: tc.ratio, MarketplacePricingValues: map[string]any{"ModelRatio": 1.0}, PriceData: hosttypes.PriceData{UsePrice: tc.fixed, ModelPrice: 0.01, ModelRatio: 2, CompletionRatio: 3, CacheRatio: 0.1, CacheCreationRatio: 1.25, CacheCreation5mRatio: 1.25, CacheCreation1hRatio: 2, ImageRatio: 1, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: tc.ratio}}}
+			info.ResponsesUsageInfo = &relaycommon.ResponsesUsageInfo{BuiltInTools: map[string]*relaycommon.BuildInToolInfo{dto.BuildInToolWebSearchPreview: {CallCount: 100}}}
+			usage := &dto.Usage{PromptTokens: tc.input, CompletionTokens: tc.output, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: min(100, tc.input), CachedCreationTokens: min(20, tc.input)}}
+			summary := calculateTextQuotaSummary(ctx, info, usage)
+			assert.Equal(t, tc.want, summary.Quota)
+			assert.Empty(t, summary.ToolSurchargeItems, "no platform tool surcharge may leak into a purchased contract")
+			if tc.fixed {
+				assert.True(t, summary.hasBillableUsage(), "successful fixed requests bill without token usage")
+			}
+		})
+	}
 }

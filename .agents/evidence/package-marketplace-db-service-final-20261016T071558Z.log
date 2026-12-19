@@ -1,0 +1,8 @@
+COMMAND TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] GOWORK=off go test -p 1 ./service -run ^TestPackageMarketplaceDatabaseMatrix$ -count=1 -v
+# github.com/QuantumNous/new-api/model
+model/user_model_pricing.go:19:2: "github.com/glebarez/go-sqlite" imported as sqlitedriver and not used
+model/user_model_pricing.go:20:2: "modernc.org/sqlite/lib" imported as sqlite3 and not used
+FAIL	github.com/QuantumNous/new-api/service [build failed]
+FAIL
+
+RESULT exit=1

@@ -16,13 +16,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Activity, Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import {
+  Activity,
+  ArrowUpRight,
+  Check,
+  Circle,
+  LoaderCircle,
+  Pencil,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
-import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import {
   Tooltip,
   TooltipContent,
@@ -34,7 +46,9 @@ import { testSellerChannel } from '../../api'
 import type { SellerChannel } from '../../types'
 import { useSellerChannels } from './seller-channels-provider'
 
-export function SellerChannelsRowActions(props: { row: { original: SellerChannel } }) {
+export function SellerChannelsRowActions(props: {
+  row: { original: SellerChannel }
+}) {
   const { t } = useTranslation()
   const { setOpen, setCurrentRow } = useSellerChannels()
   const channel = props.row.original
@@ -42,6 +56,23 @@ export function SellerChannelsRowActions(props: { row: { original: SellerChannel
   return (
     <div className='-ml-1.5 flex items-center gap-1'>
       <SellerChannelTestDialog channel={channel} />
+      {channel.listing_id > 0 && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                render={<Link to='/wallet' search={{ tab: 'listings' }} />}
+                aria-label={t('Manage listing')}
+              />
+            }
+          >
+            <ArrowUpRight />
+          </TooltipTrigger>
+          <TooltipContent>{t('Manage listing')}</TooltipContent>
+        </Tooltip>
+      )}
       <Tooltip>
         <TooltipTrigger
           render={
@@ -83,37 +114,95 @@ export function SellerChannelsRowActions(props: { row: { original: SellerChannel
   )
 }
 
-/**
- * Test entry point.
- *
- * The endpoint probes every model on the channel and returns a per-model
- * message, so the result is shown as a list instead of a toast.
- */
+/** Test entry point with independently retryable model probes. */
 function SellerChannelTestDialog(props: { channel: SellerChannel }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
-  const [results, setResults] = useState<Record<string, string> | null>(null)
-  const [allOk, setAllOk] = useState(false)
+  const [results, setResults] = useState<
+    Record<
+      string,
+      { status: 'pending' | 'testing' | 'success' | 'failed'; message?: string }
+    >
+  >({})
+  const models = useMemo(
+    () =>
+      [
+        ...new Set(
+          props.channel.models.split(',').map((model) => model.trim())
+        ),
+      ].filter(Boolean),
+    [props.channel.models]
+  )
+  const completedCount = Object.values(results).filter(
+    (result) => result.status === 'success' || result.status === 'failed'
+  ).length
+  const hasResults = completedCount > 0
+  const progress = models.length ? (completedCount / models.length) * 100 : 0
 
-  const handleTest = async () => {
-    setIsTesting(true)
-    setResults(null)
+  const testModel = async (model: string) => {
+    setResults((previous) => ({
+      ...previous,
+      [model]: { status: 'testing' },
+    }))
     try {
-      const res = await testSellerChannel(props.channel.id)
-      if (res.success && res.data) {
-        setResults(res.data.results)
-        setAllOk(res.data.success_all)
-        if (res.data.success_all) {
-          toast.success(t('All models passed the connectivity test'))
-        } else {
-          toast.error(t('Some models failed the connectivity test'))
-        }
-      } else {
-        handleServerError(res, t('Channel test failed'))
+      const response = await testSellerChannel(props.channel.id, model)
+      if (!response.success || !response.data) {
+        handleServerError(response, t('Channel test failed'))
+        setResults((previous) => ({
+          ...previous,
+          [model]: { status: 'failed', message: t('Channel test failed') },
+        }))
+        return false
       }
+
+      const message = response.data.results[model] ?? ''
+      const passed = response.data.success_all && message === 'ok'
+      setResults((previous) => ({
+        ...previous,
+        [model]: {
+          status: passed ? 'success' : 'failed',
+          message: passed ? undefined : message || t('Channel test failed'),
+        },
+      }))
+      return passed
     } catch (error) {
       handleServerError(error, t('Channel test failed'))
+      setResults((previous) => ({
+        ...previous,
+        [model]: { status: 'failed', message: t('Channel test failed') },
+      }))
+      return false
+    }
+  }
+
+  const testModels = async (modelsToTest: string[]) => {
+    setIsTesting(true)
+    try {
+      for (const model of modelsToTest) await testModel(model)
+    } finally {
+      setIsTesting(false)
+    }
+  }
+
+  const handleTest = async () => {
+    setResults(
+      Object.fromEntries(models.map((model) => [model, { status: 'pending' }]))
+    )
+    await testModels(models)
+  }
+
+  const handleRetryFailed = async () => {
+    const failedModels = Object.entries(results)
+      .filter(([, result]) => result.status === 'failed')
+      .map(([model]) => model)
+    await testModels(failedModels)
+  }
+
+  const handleTestOne = async (model: string) => {
+    setIsTesting(true)
+    try {
+      await testModel(model)
     } finally {
       setIsTesting(false)
     }
@@ -146,39 +235,135 @@ function SellerChannelTestDialog(props: { channel: SellerChannel }) {
         )}
         footer={
           <>
+            {hasResults &&
+              Object.values(results).some(
+                (result) => result.status === 'failed'
+              ) && (
+                <Button
+                  variant='outline'
+                  onClick={handleRetryFailed}
+                  disabled={isTesting}
+                >
+                  <RotateCcw data-icon='inline-start' />
+                  {t('Retry failed models')}
+                </Button>
+              )}
             <Button variant='outline' onClick={() => setOpen(false)}>
               {t('Close')}
             </Button>
-            <Button onClick={handleTest} disabled={isTesting}>
+            <Button
+              onClick={handleTest}
+              disabled={isTesting || models.length === 0}
+            >
+              {isTesting ? <LoaderCircle className='animate-spin' /> : null}
               {t('Run test')}
             </Button>
           </>
         }
       >
-        {results ? (
-          <ul className='space-y-1 text-sm'>
-            {Object.entries(results).map(([model, message]) => (
-              <li key={model} className='flex items-start justify-between gap-3'>
-                <span className='min-w-0 truncate font-mono text-xs'>
-                  {model}
-                </span>
-                <span
-                  className={
-                    allOk
-                      ? 'text-success shrink-0 text-xs'
-                      : 'text-destructive shrink-0 text-xs'
-                  }
-                >
-                  {message}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className='text-muted-foreground text-sm'>
-            {t('Run the test to see the result for each model.')}
+        <div className='space-y-4'>
+          <p className='text-sm font-medium'>
+            {t('Channel name')}:{' '}
+            <span className='font-normal'>{props.channel.name}</span>
           </p>
-        )}
+          {models.length === 0 ? (
+            <p className='text-muted-foreground text-sm'>
+              {t('No models configured for this channel.')}
+            </p>
+          ) : (
+            <>
+              {(hasResults || isTesting) && (
+                <div className='space-y-2'>
+                  <div className='flex items-center justify-between gap-2 text-sm'>
+                    <span>{t('Channel test progress')}</span>
+                    <span
+                      aria-live='polite'
+                      className='text-muted-foreground tabular-nums'
+                    >
+                      {t('Testing {{completed}} of {{total}} models', {
+                        completed: completedCount,
+                        total: models.length,
+                      })}
+                    </span>
+                  </div>
+                  <Progress
+                    value={progress}
+                    aria-label={t('Channel test progress')}
+                  />
+                </div>
+              )}
+              <ul className='space-y-2'>
+                {models.map((model) => {
+                  const result = results[model] ?? {
+                    status: 'pending' as const,
+                  }
+                  let statusLabel = t('Not tested')
+                  let StatusIcon = Circle
+                  let statusColor = 'text-muted-foreground'
+                  let badgeVariant: 'destructive' | 'secondary' | 'outline' =
+                    'outline'
+                  if (result.status === 'testing') {
+                    statusLabel = t('Pending')
+                    StatusIcon = LoaderCircle
+                  } else if (result.status === 'success') {
+                    statusLabel = t('Success')
+                    StatusIcon = Check
+                    statusColor = 'text-success'
+                    badgeVariant = 'secondary'
+                  } else if (result.status === 'failed') {
+                    statusLabel = t('Failed')
+                    StatusIcon = X
+                    statusColor = 'text-destructive'
+                    badgeVariant = 'destructive'
+                  }
+
+                  return (
+                    <li
+                      key={model}
+                      className='flex min-w-0 items-center justify-between gap-3 rounded-md border px-3 py-2'
+                    >
+                      <div className='min-w-0 space-y-1'>
+                        <div className='flex min-w-0 items-center gap-2'>
+                          <StatusIcon
+                            aria-hidden='true'
+                            className={`size-4 shrink-0 ${statusColor} ${
+                              result.status === 'testing' ? 'animate-spin' : ''
+                            }`}
+                          />
+                          <span className='truncate font-mono text-xs'>
+                            {model}
+                          </span>
+                          <Badge variant={badgeVariant}>{statusLabel}</Badge>
+                        </div>
+                        {result.message && result.status === 'failed' && (
+                          <p className='text-destructive pl-6 text-xs break-all'>
+                            {result.message}
+                          </p>
+                        )}
+                      </div>
+                      <Button
+                        size='sm'
+                        variant='ghost'
+                        onClick={() => void handleTestOne(model)}
+                        disabled={isTesting}
+                        aria-label={`${result.status === 'failed' ? t('Retry') : t('Test model')} ${model}`}
+                      >
+                        {result.status === 'failed' ? (
+                          <RotateCcw />
+                        ) : (
+                          <Activity />
+                        )}
+                        {result.status === 'failed'
+                          ? t('Retry')
+                          : t('Test model')}
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+        </div>
       </Dialog>
     </>
   )

@@ -1,0 +1,22 @@
+COMMAND bash scripts/package-marketplace-revocation.sh
+UTC 20261016T073611Z
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_t4ycaj1z
+CURRENT BINARY SHA256 c9e1693d2204f3d1fcdb0600553586ec13a725e67fcd85053fa09bd0da872c2c SQLite 3.53.4
+MODE PUBLIC HTTPS SYNTHETIC MOCK: actual API publish/probe/relay, NOT paid provider
+SYNTHETIC MOCK https://employed-translated-unless-imported.trycloudflare.com model=gpt-4o
+PASS dedicated Redis container package-revocation-dee2b58d83a9 port=60380
+PASS migration ready port=60392
+PASS gateway-a ready port=60409
+PASS gateway-b ready port=60418
+PASS API POST /api/user/marketplace/channels
+PASS API POST /api/user/marketplace/channel/1/status
+PASS gateway-b-fixture-cache-load ready port=60418
+PASS API PATCH /api/user/model_pricing
+PASS API POST /api/user/plans
+PASS API POST /api/user/plans/1/publish
+PASS actual publish probes against public synthetic HTTPS mock (not DB publication fixture)
+PASS API POST /api/marketplace/plans/1/quote
+PASS API POST /api/user/marketplace/purchases
+RESULT FAIL HTTP200 did not persist package token consumption
+CLEANUP dedicated Redis stopped rc=0
+CLEANUP owned gateway processes terminated; artifacts retained /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_t4ycaj1z

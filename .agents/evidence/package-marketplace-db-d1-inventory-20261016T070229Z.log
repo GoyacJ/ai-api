@@ -1,0 +1,19 @@
+UTC 20261016T070229Z
+COMMAND readonly SQLite inventory (mode=ro; query_only=ON); sqlite backup API; no deletes
+SQLite inventory engine 3.53.4
+channels total=0
+channels ownerless_historical_platform=0
+subscription_plans total=0
+user_subscriptions total=0
+subscription_orders total=0
+marketplace_listings total=0
+marketplace_orders total=0
+marketplace_token_reservations absent
+marketplace_ledger total=0
+marketplace_seller_balances total=0
+marketplace_disputes total=0
+tasks total=0
+tokens total=0
+BACKUP .agents/evidence/package-marketplace-db-d1-backup-20261016T070229Z.db
+BACKUP SHA256 f8df8fcd75b1f2d43af3cd4d9de1211e9df1cb744b0e377dbfaa0bf007b89823
+RESULT no destructive cleanup performed; inventory reports only table counts, no row data/secrets

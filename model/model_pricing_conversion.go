@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	hostreasoning "github.com/QuantumNous/new-api/setting/reasoning"
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
 )
 
 // ModelPricingConversion is a preview only. Saving still requires a versioned
@@ -208,6 +209,12 @@ func PreviewModelPricingConversion(name string, draft PricingValues) (*ModelPric
 	if err := ValidateModelPricing(name, effective); err != nil {
 		return nil, err
 	}
+	return previewResolvedModelPricingConversion(name, draft, effective, DB, ResolveTaskModelAlias)
+}
+
+// previewResolvedModelPricingConversion shares conversion semantics while allowing
+// personal callers to supply frozen prices and owner-scoped routing metadata.
+func previewResolvedModelPricingConversion(name string, draft, effective PricingValues, db *gorm.DB, resolveAlias func(*jsplugin.RoutingGeneration, string) (TaskAliasTarget, bool)) (*ModelPricingConversion, error) {
 	_, fixedPrice := effective["ModelPrice"]
 	preview := &ModelPricingConversion{ModelPricingDescription: ModelPricingDescription{Effective: effective, BillingDetails: ResolveLegacyBillingDetails(name, effective, draft)}}
 	if preview.BillingDetails.InvalidAudioPrice {
@@ -221,7 +228,7 @@ func PreviewModelPricingConversion(name string, draft PricingValues) (*ModelPric
 	if _, task := generation.GetByModel(name); task {
 		return &ModelPricingConversion{UnsupportedReason: "Task pricing must be converted manually using the task usage schema."}, nil
 	}
-	if _, task := ResolveTaskModelAlias(generation, name); task {
+	if _, task := resolveAlias(generation, name); task {
 		return &ModelPricingConversion{UnsupportedReason: "Task pricing must be converted manually using the task usage schema."}, nil
 	}
 
@@ -229,7 +236,7 @@ func PreviewModelPricingConversion(name string, draft PricingValues) (*ModelPric
 	// settlement path as an ordinary text model.
 	var channels []Channel
 	candidates := DB.Model(&Ability{}).Select("channel_id").Where("model = ?", name)
-	if err := DB.Select("type", "status", "models", "model_mapping").Where("id IN (?)", candidates).Find(&channels).Error; err != nil {
+	if err := db.Select("type", "status", "models", "model_mapping").Where("id IN (?)", candidates).Find(&channels).Error; err != nil {
 		return nil, err
 	}
 	names := []string{name}

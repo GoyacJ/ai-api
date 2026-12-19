@@ -1,0 +1,48 @@
+COMMAND TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] GOWORK=off go test -p 1 ./controller -run ^TestPackagePurchaseResponsePreservesOwnedTokenMetadata$ -count=1 -v
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata/sqlite
+[SYS] 2026/10/16 - 15:51:50 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 15:51:50 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1msqlite error 1
+[0m[33m[0.180ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 15:51:50 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    channel_authz_test.go:573: database version: 3.50.4
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] POST   /purchase                 --> github.com/QuantumNous/new-api/controller.PurchasePackagePlan (2 handlers)
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata/mysql
+    channel_authz_test.go:573: isolated database: newapi_audit_1792137110875638000 (mysql)
+[SYS] 2026/10/16 - 15:51:50 | using MySQL as database 
+
+2026/10/16 15:51:50 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mmysql error 1146
+[0m[33m[1.322ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 15:51:50 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792137110875638000.options' doesn't exist 
+    channel_authz_test.go:573: database version: 8.4.11
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] POST   /purchase                 --> github.com/QuantumNous/new-api/controller.PurchasePackagePlan (2 handlers)
+=== RUN   TestPackagePurchaseResponsePreservesOwnedTokenMetadata/postgres
+    channel_authz_test.go:573: isolated database: newapi_audit_1792137111075164000 (postgres)
+[SYS] 2026/10/16 - 15:51:51 | using PostgreSQL as database 
+
+2026/10/16 15:51:51 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mpostgres error SQLSTATE 42P01
+[0m[33m[0.794ms] [34;1m[rows:0][0m INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 15:51:51 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    channel_authz_test.go:573: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] POST   /purchase                 --> github.com/QuantumNous/new-api/controller.PurchasePackagePlan (2 handlers)
+--- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata (0.39s)
+    --- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata/sqlite (0.03s)
+    --- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata/mysql (0.20s)
+    --- PASS: TestPackagePurchaseResponsePreservesOwnedTokenMetadata/postgres (0.16s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.342s
+
+RESULT exit=0

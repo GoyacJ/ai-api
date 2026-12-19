@@ -3,13 +3,14 @@ package vertex
 import (
 	"crypto/rsa"
 	"crypto/x509"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"net/url"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 
 	"github.com/bytedance/gopkg/cache/asynccache"
@@ -52,7 +53,7 @@ func getAccessToken(a *Adaptor, info *relaycommon.RelayInfo) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to create signed JWT: %w", err)
 	}
-	newToken, err := exchangeJwtForAccessToken(signedJWT, info.ChannelSetting.Proxy)
+	newToken, err := exchangeJwtForAccessToken(signedJWT, info.ChannelSetting.Proxy, info.IsPersonalChannel())
 	if err != nil {
 		return "", fmt.Errorf("failed to exchange JWT for access token: %w", err)
 	}
@@ -114,13 +115,16 @@ func AcquireAccessToken(creds Credentials, proxy string) (string, error) {
 // exchangeJwtForAccessToken trades a signed service-account JWT for an access
 // token at Google's OAuth endpoint. It goes through the channel proxy only and
 // always verifies the certificate; the channel's TLS setting does not apply.
-func exchangeJwtForAccessToken(signedJWT string, proxy string) (string, error) {
+func exchangeJwtForAccessToken(signedJWT string, proxy string, owned ...bool) (string, error) {
 	authURL := "https://www.googleapis.com/oauth2/v4/token"
 	data := url.Values{}
 	data.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
 	data.Set("assertion", signedJWT)
 
 	client, err := service.GetHttpClientWithProxy(proxy)
+	if len(owned) > 0 && owned[0] {
+		client, err = service.GetOwnedChannelHTTPClient(dto.ChannelSettings{Proxy: proxy})
+	}
 	if err != nil {
 		return "", fmt.Errorf("new proxy http client failed: %w", err)
 	}
@@ -132,7 +136,7 @@ func exchangeJwtForAccessToken(signedJWT string, proxy string) (string, error) {
 	defer resp.Body.Close()
 
 	var result map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := common.DecodeJson(resp.Body, &result); err != nil {
 		return "", err
 	}
 

@@ -100,3 +100,41 @@ func TestSaveStatusStateFromSingleKeySnapshotPreservesUnownedColumns(t *testing.
 	assert.Equal(t, "manual operation", otherInfo["status_reason"])
 	assert.Equal(t, float64(1234), otherInfo["status_time"])
 }
+
+func TestUpdateChannelStatusColdAndStaleCacheUsePersistedState(t *testing.T) {
+	setupChannelStatusTest(t)
+	common.MemoryCacheEnabled = true
+	for _, warm := range []bool{false, true} {
+		name := "cold"
+		if warm {
+			name = "stale-enabled-cache"
+		}
+		t.Run(name, func(t *testing.T) {
+			channel := Channel{Name: name, Key: "unused", Type: constant.ChannelTypeOpenAI, Models: "gpt-4o", Status: common.ChannelStatusManuallyDisabled}
+			require.NoError(t, DB.Create(&channel).Error)
+			if warm {
+				cached := channel
+				cached.Status = common.ChannelStatusEnabled
+				channelSyncLock.Lock()
+				if channelsIDM == nil {
+					channelsIDM = map[int]*Channel{}
+				}
+				channelsIDM[channel.Id] = &cached
+				channelSyncLock.Unlock()
+			} else {
+				channelSyncLock.Lock()
+				delete(channelsIDM, channel.Id)
+				channelSyncLock.Unlock()
+			}
+			t.Cleanup(func() { channelSyncLock.Lock(); delete(channelsIDM, channel.Id); channelSyncLock.Unlock() })
+			require.True(t, UpdateChannelStatus(channel.Id, "", common.ChannelStatusEnabled, "manual cold-cache enable"))
+			var stored Channel
+			require.NoError(t, DB.First(&stored, channel.Id).Error)
+			assert.Equal(t, common.ChannelStatusEnabled, stored.Status)
+			cached, err := CacheGetChannel(channel.Id)
+			require.NoError(t, err)
+			require.NotNil(t, cached)
+			assert.Equal(t, common.ChannelStatusEnabled, cached.Status)
+		})
+	}
+}

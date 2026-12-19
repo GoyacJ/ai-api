@@ -29,6 +29,8 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 	selfRoute.Use(middleware.MarketplaceEnabled(), middleware.UserAuth())
 	{
 		// 卖家渠道
+		// 可售端点清单：发布/购买页面据此展示每个套餐模式能卖什么、为什么不能卖。
+		selfRoute.GET("/endpoints", controller.GetMarketplaceSellableEndpoints)
 		selfRoute.GET("/channels", controller.GetMarketplaceSellerChannels)
 		selfRoute.POST("/channels", controller.AddMarketplaceSellerChannel)
 		selfRoute.PUT("/channels/:id", controller.UpdateMarketplaceSellerChannel)
@@ -41,19 +43,23 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 			middleware.UserCriticalRateLimit("marketplace-channel-fetch-models"),
 			controller.FetchMarketplaceSellerChannelModels,
 		)
+		selfRoute.POST("/channels/fetch_models",
+			middleware.UserCriticalRateLimit("marketplace-channel-fetch-models"),
+			controller.FetchMarketplaceSellerChannelDraftModels,
+		)
 
 		// 卖家挂单
 		selfRoute.GET("/listings", controller.GetMarketplaceSellerListings)
-		selfRoute.POST("/listings", controller.CreateMarketplaceSellerListing)
+		selfRoute.POST("/listings", retiredMarketplaceWrite)
 		selfRoute.GET("/listings/:id", controller.GetMarketplaceSellerListing)
-		selfRoute.PUT("/listings/:id", controller.UpdateMarketplaceSellerListing)
-		selfRoute.POST("/listings/:id/publish", controller.PublishMarketplaceSellerListing)
+		selfRoute.PUT("/listings/:id", retiredMarketplaceWrite)
+		selfRoute.POST("/listings/:id/publish", retiredMarketplaceWrite)
 		selfRoute.POST("/listings/:id/pause", controller.PauseMarketplaceSellerListing)
 		selfRoute.DELETE("/listings/:id", controller.DeleteMarketplaceSellerListing)
 
 		// 买家订单
 		selfRoute.GET("/orders", controller.GetMarketplaceBuyerOrders)
-		selfRoute.POST("/orders", controller.PurchaseMarketplaceOrder)
+		selfRoute.POST("/orders", retiredMarketplaceWrite)
 		selfRoute.GET("/orders/:id", controller.GetMarketplaceBuyerOrder)
 		selfRoute.POST("/orders/:id/refund", controller.RequestMarketplaceOrderRefund)
 		selfRoute.POST("/orders/:id/dispute", controller.CreateMarketplaceOrderDispute)
@@ -93,4 +99,10 @@ func registerMarketplaceRoutes(apiRouter *gin.RouterGroup) {
 		handlePermissionRoute(adminRoute, http.MethodGet, "/disputes", authz.MarketplaceRead, controller.GetAdminMarketplaceDisputes)
 		handlePermissionRoute(adminRoute, http.MethodPost, "/disputes/:id/resolve", authz.MarketplaceOperate, controller.ResolveMarketplaceDispute)
 	}
+}
+
+// Legacy reads, pause/refund/dispute and settlement stay available. New sales
+// cannot create another mutable listing/package representation.
+func retiredMarketplaceWrite(c *gin.Context) {
+	c.AbortWithStatusJSON(http.StatusGone, gin.H{"success": false, "code": "marketplace_write_retired", "message": "Use package plans for new marketplace purchases and listings"})
 }

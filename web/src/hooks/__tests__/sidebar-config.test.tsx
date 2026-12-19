@@ -26,6 +26,7 @@ import {
   parseSidebarModulesAdmin,
   serializeSidebarModulesAdmin,
 } from '@/features/system-settings/maintenance/config'
+import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { useSidebarConfig } from '../use-sidebar-config'
@@ -49,7 +50,8 @@ function sidebarFor(
   admin?: object,
   user?: object,
   canConfigure = true,
-  marketplaceEnabled = false
+  marketplaceEnabled = false,
+  role = 1
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -63,7 +65,7 @@ function sidebarFor(
   useAuthStore.getState().auth.setUser({
     id: 1,
     username: 'alice',
-    role: 1,
+    role,
     permissions: { sidebar_settings: canConfigure },
     sidebar_modules: user ? JSON.stringify(user) : '',
   })
@@ -91,7 +93,15 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.map((item) => item.title)
-    ).toEqual(['Wallet', 'Profile', 'Security & Access'])
+    ).toEqual([
+      'Wallet',
+      'My Channels',
+      'Model pricing',
+      'Personal plans',
+      'Purchased entitlements',
+      'Profile',
+      'Security & Access',
+    ])
     expect(
       result.current
         .flatMap((group) => group.items)
@@ -190,14 +200,14 @@ describe('audit log sidebar entry', () => {
 })
 
 describe('marketplace sidebar entries', () => {
-  it('stays hidden while the operator switch reports the marketplace disabled', () => {
+  it('keeps My Channels available while the operator switch hides the marketplace', () => {
     const { result } = sidebarFor(undefined, undefined, true, false)
     const titles = result.current
       .flatMap((group) => group.items)
       .map((item) => item.title)
-    expect(titles).not.toContain('Token Market')
+    expect(titles).not.toContain('Package marketplace')
     expect(titles).not.toContain('My Orders')
-    expect(titles).not.toContain('My Channels')
+    expect(titles).toContain('My Channels')
     expect(titles).not.toContain('My Listings')
     expect(titles).not.toContain('Earnings')
     expect(titles).not.toContain('Marketplace listings')
@@ -211,13 +221,16 @@ describe('marketplace sidebar entries', () => {
     expect(personal.map((item) => item.title)).toEqual([
       'Wallet',
       'My Channels',
+      'Model pricing',
+      'Personal plans',
+      'Purchased entitlements',
       'Profile',
       'Security & Access',
     ])
     expect(
       result.current
         .flatMap((group) => group.items)
-        .some((item) => item.title === 'Token Market')
+        .some((item) => item.title === 'Package marketplace')
     ).toBe(true)
   })
 
@@ -254,5 +267,28 @@ describe('marketplace sidebar entries', () => {
       group.items.map((item) => ('url' in item ? item.url : undefined))
     )
     expect(urls).not.toContain('/marketplace/admin/settings')
+  })
+
+  it('separates personal plans from admin platform plans', () => {
+    const { result } = sidebarFor(undefined, undefined, true, true, ROLE.ADMIN)
+    const personal = result.current.find((group) => group.id === 'personal')
+    const admin = result.current.find((group) => group.id === 'admin')
+
+    expect(personal?.items).toContainEqual(
+      expect.objectContaining({
+        title: 'Personal plans',
+        url: '/subscriptions',
+      })
+    )
+    expect(personal?.items).not.toContainEqual(
+      expect.objectContaining({ title: 'Platform plans' })
+    )
+    expect(admin?.items).toContainEqual(
+      expect.objectContaining({
+        title: 'Platform plans',
+        url: '/subscriptions/platform',
+        requiredRole: ROLE.ADMIN,
+      })
+    )
   })
 })

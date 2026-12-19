@@ -77,16 +77,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { updateChannel } from '../../api'
-import {
-  channelsQueryKeys,
-  formatResponseTime,
-  handleTestChannel,
-} from '../../lib'
+import { formatResponseTime } from '../../lib'
 import type {
   Channel,
   GetChannelsResponse,
@@ -315,6 +311,12 @@ function ChannelTestDialogContent({
   onOpenChange,
   currentRow,
 }: ChannelTestDialogContentProps) {
+  const {
+    api: { updateChannel },
+    actions: { handleTestChannel },
+    queryKeys: channelsQueryKeys,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const currentChannelId = currentRow.id
@@ -518,7 +520,7 @@ function ChannelTestDialogContent({
         }
       )
     },
-    [currentChannelId, queryClient]
+    [currentChannelId, queryClient, channelsQueryKeys]
   )
 
   const refreshChannelLists = useCallback(
@@ -529,7 +531,7 @@ function ChannelTestDialogContent({
         .then(() => updateChannelTestCache(patch))
         .catch(() => undefined)
     },
-    [queryClient, updateChannelTestCache]
+    [queryClient, updateChannelTestCache, channelsQueryKeys]
   )
 
   const testSingleModel = useCallback(
@@ -594,6 +596,7 @@ function ChannelTestDialogContent({
       refreshChannelLists,
       t,
       updateTestResult,
+      handleTestChannel,
     ]
   )
 
@@ -800,7 +803,14 @@ function ChannelTestDialogContent({
     } finally {
       setIsDeletingFailed(false)
     }
-  }, [currentRow.id, models, refreshChannelLists, t, testResults])
+  }, [
+    currentRow.id,
+    models,
+    refreshChannelLists,
+    t,
+    testResults,
+    updateChannel,
+  ])
 
   const handleClose = useCallback(() => {
     resetState()

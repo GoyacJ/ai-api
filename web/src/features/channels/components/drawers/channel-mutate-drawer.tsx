@@ -105,6 +105,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useHiddenClickUnlock } from '@/hooks/use-hidden-click-unlock'
@@ -127,15 +128,6 @@ import {
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-import {
-  getAllModels,
-  getChannel,
-  getChannelDefaultBaseURLs,
-  getGroups,
-  getPrefillGroups,
-  getTaskPluginOptions,
-  refreshCodexCredential,
-} from '../../api'
 import {
   ADD_MODE_OPTIONS,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
@@ -168,7 +160,6 @@ import {
   CHANNEL_FORM_DEFAULT_VALUES,
   CHANNEL_TYPE_ADVANCED_CUSTOM,
   channelFormSchema,
-  channelsQueryKeys,
   getAdvancedCustomStats,
   transformChannelToFormDefaults,
   type ChannelFormValues,
@@ -410,26 +401,46 @@ export function ChannelMutateDrawer({
   onOpenChange,
   currentRow,
 }: ChannelMutateDrawerProps) {
+  const {
+    api: {
+      getChannelDefaultBaseURLs,
+      getChannel,
+      getGroups,
+      getAllModels,
+      getPrefillGroups,
+      getTaskPluginOptions,
+      refreshCodexCredential,
+    },
+    queryKeys: channelsQueryKeys,
+    owned,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { setOpen } = useChannels()
   const currentUser = useAuthStore((s) => s.auth.user)
-  const canEditSensitive = hasPermission(
-    currentUser,
-    ADMIN_PERMISSION_RESOURCES.CHANNEL,
-    ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
-  )
-  const canOperateChannel = hasPermission(
-    currentUser,
-    ADMIN_PERMISSION_RESOURCES.CHANNEL,
-    ADMIN_PERMISSION_ACTIONS.OPERATE
-  )
-  const canBindTaskPlugin = hasPermission(
-    currentUser,
-    ADMIN_PERMISSION_RESOURCES.TASK_PLUGIN,
-    ADMIN_PERMISSION_ACTIONS.BIND
-  )
-  const canRevealChannelKey = currentUser?.role === ROLE.SUPER_ADMIN
+  const canEditSensitive =
+    owned ||
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+    )
+  const canOperateChannel =
+    owned ||
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.OPERATE
+    )
+  const canBindTaskPlugin =
+    owned ||
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.TASK_PLUGIN,
+      ADMIN_PERMISSION_ACTIONS.BIND
+    )
+  const canRevealChannelKey = owned || currentUser?.role === ROLE.SUPER_ADMIN
   const [isCodexCredentialRefreshing, setIsCodexCredentialRefreshing] =
     useState(false)
   const initialModelsRef = useRef<string[]>([])
@@ -545,21 +556,21 @@ export function ChannelMutateDrawer({
 
   // Fetch available groups
   const { data: groupsData, isLoading: isLoadingGroups } = useQuery({
-    queryKey: ['groups'],
+    queryKey: [...channelsQueryKeys.all, 'groups'],
     queryFn: async () => requireServerSuccess(await getGroups()),
     enabled: open && !showProviderPicker,
   })
 
   // Fetch all available models
   const { data: allModelsData } = useQuery({
-    queryKey: ['channel_models'],
+    queryKey: [...channelsQueryKeys.all, 'channel_models'],
     queryFn: async () => requireServerSuccess(await getAllModels()),
     enabled: open && !showProviderPicker,
   })
 
   // Fetch prefill model groups
   const { data: prefillGroupsData } = useQuery({
-    queryKey: ['prefill_groups', 'model'],
+    queryKey: [...channelsQueryKeys.all, 'prefill_groups', 'model'],
     queryFn: async () => requireServerSuccess(await getPrefillGroups('model')),
     enabled: open && !showProviderPicker,
   })
@@ -767,7 +778,7 @@ export function ChannelMutateDrawer({
     [currentType]
   )
   const taskPluginOptionsQuery = useQuery({
-    queryKey: ['task-plugin-options'],
+    queryKey: [...channelsQueryKeys.all, 'task-plugin-options'],
     queryFn: async () => requireServerSuccess(await getTaskPluginOptions()),
     enabled: open && canBindTaskPlugin,
     meta: { errorToast: false },
@@ -1184,7 +1195,7 @@ export function ChannelMutateDrawer({
     } finally {
       setIsCodexCredentialRefreshing(false)
     }
-  }, [channelId, queryClient, t])
+  }, [channelId, queryClient, t, refreshCodexCredential, channelsQueryKeys])
 
   // Unified function to update models
   const updateModels = useCallback(
@@ -1515,7 +1526,7 @@ export function ChannelMutateDrawer({
     }
     onOpenChange(false)
     setOpen(null)
-  }, [channelId, queryClient, onOpenChange, setOpen])
+  }, [channelId, queryClient, onOpenChange, setOpen, channelsQueryKeys])
 
   // Show missing models confirmation dialog
   const confirmMissingModelMappings = useCallback(

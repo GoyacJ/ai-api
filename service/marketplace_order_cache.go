@@ -15,8 +15,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// 订单状态缓存：鉴权分支每个请求都要判断订单是否可用，因此用短 TTL 缓存降低
-// 数据库压力。任何订单状态变更都必须调用 InvalidateMarketplaceOrder 立即失效。
+// Order state is cached for non-authoritative consumers only. Authorization
+// always reads the primary row so another gateway's L1 cannot delay revocation.
+// Mutations still invalidate the shared entry for compatible consumers.
 const (
 	marketplaceOrderCacheNamespace = "marketplace_order:v1"
 	// marketplaceOrderCacheTTL 与方案要求的 60s 一致。
@@ -30,12 +31,20 @@ var (
 
 // MarketplaceOrderState 是鉴权分支需要的订单最小状态。
 type MarketplaceOrderState struct {
-	Id          int
-	Status      string
-	ExpiredTime int64
-	ListingId   int
-	SellerId    int
-	BuyerId     int
+	Id                 int
+	Status             string
+	ExpiredTime        int64
+	ListingId          int
+	SellerId           int
+	TokenId            int
+	BuyerId            int
+	SubscriptionPlanId int
+	ChannelId          int
+	SnapshotVersion    int
+	// Mode 是订单的套餐模式。鉴权阶段就要拿到它，因为端点资格校验必须在进入
+	// 上游之前完成：task 与 WebSocket 路径不会执行文本定价，靠定价阶段填值会
+	// 让这些入口绕过 token 套餐的端点限制。
+	Mode string
 }
 
 func marketplaceOrderCacheKey(orderId int) string {
@@ -65,16 +74,16 @@ func getMarketplaceOrderCache() *cachex.HybridCache[MarketplaceOrderState] {
 	return marketplaceOrderCache
 }
 
-// GetMarketplaceOrderState 读取订单状态，未命中时回源数据库并回填缓存。
-// 订单不存在时返回 (nil, nil)。
+// GetMarketplaceOrderState reads authoritative order state and updates the cache.
+// A missing order returns (nil, nil); callers must deny it.
 func GetMarketplaceOrderState(orderId int) (*MarketplaceOrderState, error) {
 	if orderId <= 0 {
 		return nil, nil
 	}
 	cache := getMarketplaceOrderCache()
-	if state, found, err := cache.Get(marketplaceOrderCacheKey(orderId)); err == nil && found {
-		return &state, nil
-	}
+	// Authorization reads the authoritative row on every request. Redis deletion
+	// cannot invalidate another process's L1 cache, so a cached active state is
+	// not sufficient evidence after a cross-instance refund or suspension.
 	order, err := model.GetMarketplaceOrderById(orderId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -83,12 +92,17 @@ func GetMarketplaceOrderState(orderId int) (*MarketplaceOrderState, error) {
 		return nil, err
 	}
 	state := MarketplaceOrderState{
-		Id:          order.Id,
-		Status:      order.Status,
-		ExpiredTime: order.ExpiredTime,
-		ListingId:   order.ListingId,
-		SellerId:    order.SellerId,
-		BuyerId:     order.BuyerId,
+		Id:                 order.Id,
+		Status:             order.Status,
+		ExpiredTime:        order.ExpiredTime,
+		ListingId:          order.ListingId,
+		SellerId:           order.SellerId,
+		BuyerId:            order.BuyerId,
+		TokenId:            order.TokenId,
+		SubscriptionPlanId: order.SubscriptionPlanId,
+		ChannelId:          order.ChannelId,
+		SnapshotVersion:    order.SnapshotVersion,
+		Mode:               model.MarketplaceOrderMode(order),
 	}
 	if err := cache.SetWithTTL(marketplaceOrderCacheKey(orderId), state, marketplaceOrderCacheTTL); err != nil {
 		common.SysLog("failed to cache marketplace order state: " + err.Error())
@@ -107,9 +121,16 @@ func InvalidateMarketplaceOrder(orderId int) {
 }
 
 // MarketplaceOrderUsable 判断订单当前是否可用于鉴权放行。
+//
+// ExpiredTime == 0 表示这张订单没有时间到期（tokens 模式），而不是「已经过期」：
+// 到期任务同样把 0 当作永不到期（见 ExpireDueMarketplaceOrders）。tokens 订单的
+// 停止条件是 token 耗尽，由订单的 token 计数与 P3 的结算路径判定。
 func MarketplaceOrderUsable(state *MarketplaceOrderState, now int64) bool {
 	if state == nil {
 		return false
 	}
-	return state.Status == constant.MarketplaceOrderStatusActive && state.ExpiredTime > now
+	if state.Status != constant.MarketplaceOrderStatusActive {
+		return false
+	}
+	return state.ExpiredTime == 0 || state.ExpiredTime > now
 }

@@ -62,44 +62,44 @@ function navFor(status: Record<string, unknown>) {
 
 const titles = (links: Array<{ title: string }>) => links.map((l) => l.title)
 
-describe('token market top navigation entry', () => {
-  it('shows the Token Market link when both the nav module and the marketplace switch are on', () => {
+describe('package market top navigation entry', () => {
+  it('shows the Package Market link when both the nav module and the marketplace switch are on', () => {
     const { result } = navFor({
       HeaderNavModules: JSON.stringify({ marketplace: { enabled: true } }),
       marketplace_enabled: true,
     })
-    expect(titles(result.current)).toContain('Token Market')
-    expect(result.current.find((l) => l.title === 'Token Market')?.href).toBe(
+    expect(titles(result.current)).toContain('Package Market')
+    expect(result.current.find((l) => l.title === 'Package Market')?.href).toBe(
       '/marketplace'
     )
   })
 
-  it('hides the Token Market link when the operator disables the nav module', () => {
+  it('hides the Package Market link when the operator disables the nav module', () => {
     const { result } = navFor({
       HeaderNavModules: JSON.stringify({ marketplace: { enabled: false } }),
       marketplace_enabled: true,
     })
-    expect(titles(result.current)).not.toContain('Token Market')
+    expect(titles(result.current)).not.toContain('Package Market')
   })
 
-  it('hides the Token Market link when the marketplace switch reports disabled', () => {
+  it('hides the Package Market link when the marketplace switch reports disabled', () => {
     const { result } = navFor({
       HeaderNavModules: JSON.stringify({ marketplace: { enabled: true } }),
       marketplace_enabled: false,
     })
-    expect(titles(result.current)).not.toContain('Token Market')
+    expect(titles(result.current)).not.toContain('Package Market')
   })
 
-  it('keeps the Token Market link while the marketplace switch is absent', () => {
+  it('keeps the Package Market link while the marketplace switch is absent', () => {
     // An older backend, or a status payload cached before the flag existed,
     // reports nothing — "unknown" must not hide the entry.
     const { result } = navFor({
       HeaderNavModules: JSON.stringify({ marketplace: { enabled: true } }),
     })
-    expect(titles(result.current)).toContain('Token Market')
+    expect(titles(result.current)).toContain('Package Market')
   })
 
-  it('marks the Token Market link as auth-required when the module asks for it', () => {
+  it('marks the Package Market link as auth-required when the module asks for it', () => {
     const { result } = navFor({
       HeaderNavModules: JSON.stringify({
         marketplace: { enabled: true, requireAuth: true },
@@ -107,7 +107,7 @@ describe('token market top navigation entry', () => {
       marketplace_enabled: true,
     })
     expect(
-      result.current.find((l) => l.title === 'Token Market')?.requiresAuth
+      result.current.find((l) => l.title === 'Package Market')?.requiresAuth
     ).toBe(true)
   })
 

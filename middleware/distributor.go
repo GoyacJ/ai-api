@@ -50,28 +50,35 @@ func Distribute() func(c *gin.Context) {
 			abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
 			return
 		}
+		if orderID := common.GetContextKeyInt(c, constant.ContextKeyMarketplaceOrderId); orderID > 0 {
+			if err := service.ValidatePackageRequest(orderID, modelRequest.Model, c.Request.URL.Path); err != nil {
+				abortWithOpenAiMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgDistributorTokenModelForbidden))
+				return
+			}
+		}
+		// Select a channel for the user
+		// check token model mapping
+		modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
+		if modelLimitEnable {
+			s, ok := common.GetContextKey(c, constant.ContextKeyTokenModelLimit)
+			if !ok {
+				// token model limit is empty, all models are not allowed
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorTokenNoModelAccess))
+				return
+			}
+			var tokenModelLimit map[string]bool
+			tokenModelLimit, ok = s.(map[string]bool)
+			if !ok {
+				tokenModelLimit = map[string]bool{}
+			}
+			if !TokenModelLimitAllows(tokenModelLimit, modelRequest.Model) {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorTokenModelForbidden, map[string]any{"Model": modelRequest.Model}))
+				return
+			}
+		}
+
 		_, pinned, _ := constraints.ResolvedPin()
 		if !pinned {
-			// Select a channel for the user
-			// check token model mapping
-			modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
-			if modelLimitEnable {
-				s, ok := common.GetContextKey(c, constant.ContextKeyTokenModelLimit)
-				if !ok {
-					// token model limit is empty, all models are not allowed
-					abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorTokenNoModelAccess))
-					return
-				}
-				var tokenModelLimit map[string]bool
-				tokenModelLimit, ok = s.(map[string]bool)
-				if !ok {
-					tokenModelLimit = map[string]bool{}
-				}
-				if !TokenModelLimitAllows(tokenModelLimit, modelRequest.Model) {
-					abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorTokenModelForbidden, map[string]any{"Model": modelRequest.Model}))
-					return
-				}
-			}
 
 			if shouldSelectChannel {
 				if modelRequest.Model == "" {
@@ -633,6 +640,8 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	// 信任级别决定 relay 出站是否走 SSRF 防护客户端（C1）：平台渠道为 0，
 	// 市场 official 渠道为 1，市场 custom 渠道为 2。
 	common.SetContextKey(c, constant.ContextKeyChannelTrustLevel, channel.TrustLevel)
+	common.SetContextKey(c, constant.ContextKeyChannelOwnerID, channel.OwnerUserId)
+	common.SetContextKey(c, constant.ContextKeyChannelResourceScope, channel.EffectiveResourceScope())
 
 	common.SetContextKey(c, constant.ContextKeySystemPromptOverride, false)
 

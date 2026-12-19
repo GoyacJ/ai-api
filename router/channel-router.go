@@ -6,6 +6,7 @@ import (
 
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/middleware"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/gin-gonic/gin"
 )
@@ -38,8 +39,11 @@ func joinPaths(absolutePath, relativePath string) string {
 }
 
 func registerChannelRoutes(apiRouter *gin.RouterGroup) {
+	personalChannels := apiRouter.Group("/user/channels", middleware.UserAuth(), controller.OwnedChannelAccess)
+	personalChannels.GET("", controller.GetOwnedChannels)
+	middleware.DeclareAccessTokenScopeRoute(http.MethodGet, personalChannels.BasePath(), "channel_self:read")
 	channelRoute := apiRouter.Group("/channel")
-	channelRoute.Use(middleware.AdminAuth())
+	channelRoute.Use(middleware.AdminAuth(), controller.ChannelOwnerAccess)
 
 	channelRoute.POST("/:id/key",
 		middleware.RootAuth(),
@@ -50,8 +54,48 @@ func registerChannelRoutes(apiRouter *gin.RouterGroup) {
 	)
 
 	for _, route := range channelPermissionRoutes {
-		handlePermissionRoute(channelRoute, route.method, route.path, route.permission, route.handler)
+		handlePermissionRoute(channelRoute, route.method, route.path, route.permission, ownedChannelHandler(route))
 	}
+	owned := apiRouter.Group("/user/marketplace/channel", middleware.UserAuth(), controller.OwnedChannelAccess)
+	owned.POST("/:id/key", middleware.CriticalRateLimit(), middleware.DisableCache(), middleware.SecureVerificationRequired(service.VerificationScopeOwnedChannelKeyRead), controller.GetChannelKey)
+	middleware.DeclareAccessTokenScopeRoute(http.MethodPost, joinPaths(owned.BasePath(), "/:id/key"), "channel_self:write")
+	for _, route := range channelPermissionRoutes {
+		scope := "channel_self:write"
+		if route.method == http.MethodGet {
+			scope = "channel_self:read"
+		}
+		if route.permission == authz.ChannelOperate || route.permission == authz.ChannelSensitiveWrite {
+			scope = "channel_self:write"
+		}
+		middleware.DeclareAccessTokenScopeRoute(route.method, joinPaths(owned.BasePath(), route.path), scope)
+		handler := ownedChannelHandler(route)
+		if scope == "channel_self:write" {
+			owned.Handle(route.method, route.path, middleware.UserCriticalRateLimit("owned_channel"), handler)
+		} else {
+			owned.Handle(route.method, route.path, handler)
+		}
+	}
+	for _, route := range []permissionRoute{
+		{method: http.MethodGet, path: "/groups", handler: controller.OwnedChannelBulkAction},
+		{method: http.MethodGet, path: "/task_plugin_options", handler: controller.GetTaskPluginOptions},
+		{method: http.MethodGet, path: "/prefill_group", handler: controller.GetPrefillGroups},
+	} {
+		middleware.DeclareAccessTokenScopeRoute(route.method, joinPaths(owned.BasePath(), route.path), "channel_self:read")
+		owned.Handle(route.method, route.path, route.handler)
+	}
+
+}
+
+func ownedChannelHandler(route permissionRoute) gin.HandlerFunc {
+	switch route.path {
+	case "/", "/search":
+		if route.method == http.MethodGet {
+			return controller.GetOwnedChannels
+		}
+	case "/test", "/update_balance", "/disabled", "/tag/disabled", "/tag/enabled", "/tag", "/fix", "/models_enabled", "/tag/models", "/upstream_updates/detect_all":
+		return controller.OwnedChannelBulkAction
+	}
+	return route.handler
 }
 
 var channelPermissionRoutes = []permissionRoute{

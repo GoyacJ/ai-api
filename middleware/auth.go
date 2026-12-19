@@ -624,7 +624,18 @@ func TokenAuth() func(c *gin.Context) {
 				abortWithOpenAiMessage(c, http.StatusForbidden, "市场令牌不可用")
 				return
 			}
-			if state.ListingId != 0 {
+			if state.BuyerId != token.UserId || state.SnapshotVersion > 0 && state.TokenId != token.Id {
+				abortWithOpenAiMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgTokenStatusUnavailable))
+				return
+			}
+			if state.SubscriptionPlanId > 0 {
+				if !service.PackageOrderCurrentlyServing(state) {
+					abortWithOpenAiMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgTokenStatusUnavailable))
+					return
+				}
+				service.GetChannelConstraints(c).AddPin(dto.ChannelPin{ChannelId: state.ChannelId, Source: dto.PinSourceToken, Rank: dto.PinRankToken, RetryMode: dto.PinRetrySameChannel})
+			}
+			if state.SubscriptionPlanId == 0 && state.ListingId != 0 {
 				listing, listingErr := model.GetMarketplaceListingById(state.ListingId)
 				if listingErr != nil || listing.Status != constant.MarketplaceListingStatusActive {
 					abortWithOpenAiMessage(c, http.StatusForbidden, "市场令牌不可用")
@@ -633,6 +644,31 @@ func TokenAuth() func(c *gin.Context) {
 			}
 			userGroup = tokenGroup
 			common.SetContextKey(c, constant.ContextKeyMarketplaceOrderId, token.MarketplaceOrderId)
+			// 模式在鉴权阶段就发布出去：端点资格校验要在调用上游之前完成，
+			// 而 task / WebSocket 入口不会执行文本定价路径。
+			common.SetContextKey(c, constant.ContextKeyMarketplaceMode, state.Mode)
+		} else if token.EffectiveRouteScope() == model.RouteScopeOwned {
+			// 自用令牌：把令牌所有者本人配置的组名转换成 owner_<uid>:<digest>
+			// 私有路由组。私有组由服务端从「认证用户 + 令牌保存的组名」推导，
+			// 客户端既不能指定 owner_user_id，也不能直接提交私有组或市场组。
+			if token.OwnedChannelId > 0 {
+				channel, err := service.ResolveOwnedTokenChannel(token)
+				if err != nil || channel.Status != common.ChannelStatusEnabled {
+					abortWithOpenAiMessage(c, http.StatusForbidden, "Channel is unavailable")
+					return
+				}
+				common.SetContextKey(c, constant.ContextKeyOwnedChannelId, channel.Id)
+				service.GetChannelConstraints(c).AddPin(dto.ChannelPin{ChannelId: channel.Id, Source: dto.PinSourceToken, Rank: dto.PinRankToken, RetryMode: dto.PinRetrySameChannel})
+				userGroup = ""
+			} else {
+				ownedGroup, err := service.ResolveOwnedTokenGroup(token)
+				if err != nil {
+					abortWithOpenAiMessage(c, http.StatusForbidden, err.Error())
+					return
+				}
+				userGroup = ownedGroup
+			}
+			common.SetContextKey(c, constant.ContextKeyOwnedUserId, token.UserId)
 		} else if tokenGroup != "" {
 			// check common.UserUsableGroups[userGroup]
 			if _, ok := service.GetUserUsableGroups(userGroup)[tokenGroup]; !ok {

@@ -28,23 +28,38 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { ChannelManagementProvider } from '@/features/channels/channel-management'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { getChannelOps } from './api'
+import { useChannelManagement } from './channel-management-context'
 import { ChannelsDialogs } from './components/channels-dialogs'
 import { ChannelsPrimaryButtons } from './components/channels-primary-buttons'
 import { ChannelsProvider } from './components/channels-provider'
 import { ChannelsTable } from './components/channels-table'
 
-export function Channels() {
+export function Channels(props: { owned?: boolean } = {}) {
+  return (
+    <ChannelManagementProvider owned={props.owned}>
+      <ChannelsContent />
+    </ChannelManagementProvider>
+  )
+}
+
+function ChannelsContent() {
+  const {
+    api: { getChannelOps },
+    queryKeys,
+    owned,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const isRoot = useAuthStore(
     (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
   )
   const channelOpsQuery = useQuery({
-    queryKey: ['channel-ops'],
+    queryKey: [...queryKeys.all, 'ops'],
     queryFn: async () => requireServerSuccess(await getChannelOps()),
     retry: false,
     staleTime: 5 * 60 * 1000,
@@ -86,11 +101,13 @@ export function Channels() {
   }
 
   return (
-    <ChannelsProvider>
+    <ChannelsProvider key={owned ? String(queryKeys.all[1]) : 'admin'}>
       <SectionPageLayout fixedContent>
         <SectionPageLayout.Title>
           <span className='flex min-w-0 items-center gap-2'>
-            <span className='truncate'>{t('Channels')}</span>
+            <span className='truncate'>
+              {t(owned ? 'My Channels' : 'Channels')}
+            </span>
             {retryBadge}
           </span>
         </SectionPageLayout.Title>

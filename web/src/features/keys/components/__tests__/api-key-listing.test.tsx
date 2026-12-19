@@ -151,10 +151,13 @@ afterEach(() => {
     .setConfig({ currency: { ...DEFAULT_CURRENCY_CONFIG } })
 })
 
-it('shows desktop remaining and used amounts side by side without labels, with the currency only in the header', () => {
+it('shows desktop remaining and used amounts side by side without labels', () => {
   renderQuota()
+  // The header stays unit-neutral: a marketplace token is metered in tokens or in
+  // seconds, so a currency suffix here would mislabel those rows. Each cell states
+  // its own unit instead.
   expect(
-    screen.getByRole('columnheader', { name: 'Quota ($)' })
+    screen.getByRole('columnheader', { name: 'Quota' })
   ).toBeInTheDocument()
   const trigger = screen.getByRole('button', {
     name: /Remaining 80; Remaining percentage 40%; Used amount 120/,
@@ -208,7 +211,7 @@ it('shows unlimited with cumulative usage and explains it on demand', async () =
   const detail = await screen.findByRole('dialog')
   expect(within(detail).getByText('120')).toBeInTheDocument()
   expect(detail).toHaveTextContent(
-    'This API key has no quota limit. Requests still require available wallet or subscription quota.'
+    'This API key has no per-key quota limit. Requests are still funded by the wallet, a subscription, or a marketplace order.'
   )
 })
 
@@ -221,8 +224,10 @@ it('keeps small custom-currency amounts exact and shows full values in the detai
     },
   })
   renderQuota({ ...key, remain_quota: 1900, used_quota: 1100 })
+  // The header carries no unit (cells state their own), so a custom currency
+  // symbol must not leak into it.
   expect(
-    screen.getByRole('columnheader', { name: 'Quota (🐱)' })
+    screen.getByRole('columnheader', { name: 'Quota' })
   ).toBeInTheDocument()
   const button = screen.getByRole('button')
   expect(button).toHaveTextContent('0.0038')
@@ -360,12 +365,31 @@ it('combines creation and last use while keeping expiry, models and IP restricti
   ).toBeInTheDocument()
   const timeCell = screen.getByRole('cell', { name: /Created.*Last Used/ })
   expect(within(timeCell).getByText('Last Used')).toBeInTheDocument()
-  const quotaHeader = screen.getByRole('columnheader', { name: 'Quota ($)' })
+  const quotaHeader = screen.getByRole('columnheader', { name: 'Quota' })
   const quotaTrigger = screen.getByRole('button', {
     name: /Remaining 80; Remaining percentage 40%; Used amount 120/,
   })
   expect(quotaHeader).not.toHaveClass('pr-8')
   expect(quotaTrigger.closest('td')).not.toHaveClass('pr-8')
+})
+
+it('shows single-channel owned routing instead of a platform group in the list', async () => {
+  await renderKeysPage(1, {
+    route_scope: 'owned',
+    owned_channel_id: 41,
+    group: '',
+  })
+  expect(screen.getByText('My channels')).toBeVisible()
+  expect(screen.getByText('Channel #41')).toBeVisible()
+})
+
+it('keeps the saved legacy owned group visible in the list', async () => {
+  await renderKeysPage(1, {
+    route_scope: 'owned',
+    owned_group: 'saved-group',
+    group: '',
+  })
+  expect(screen.getByText('Legacy group: saved-group')).toBeVisible()
 })
 
 it('restores dates hidden by the old default and preserves unrelated column preferences', async () => {

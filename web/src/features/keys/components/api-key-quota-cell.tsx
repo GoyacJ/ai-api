@@ -20,8 +20,10 @@ import { useTranslation } from 'react-i18next'
 
 import { QuotaDetailsPopover } from '@/components/quota-details-popover'
 import { Progress } from '@/components/ui/progress'
+import { formatDurationSeconds } from '@/features/marketplace/lib/format'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatQuotaWithCurrency, getCurrencyDisplay } from '@/lib/currency'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
@@ -36,7 +38,17 @@ type ApiKeyQuotaCellProps = {
 
 export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
   const { t, i18n } = useTranslation()
+  // A marketplace token is metered by its order, not by its own amount fields.
+  // Rendering the wallet-style amount would label a token or time package as an
+  // unlimited quota and hide the unit the buyer actually paid for. The branch is
+  // delegated to a sibling component so this component's own hook order is fixed.
+  // Subscribe unconditionally: hooks must run in the same order on every render,
+  // including the marketplace branch taken below.
   useSystemConfigStore((state) => state.config.currency)
+  const order = props.apiKey.marketplace_order
+  if (order && order.mode !== 'quota') {
+    return <MarketplaceQuotaCell order={order} />
+  }
   const { meta: currency } = getCurrencyDisplay()
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
   const used = props.apiKey.used_quota
@@ -99,7 +111,7 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
       description={
         props.apiKey.unlimited_quota
           ? t(
-              'This API key has no quota limit. Requests still require available wallet or subscription quota.'
+              'This API key has no per-key quota limit. Requests are still funded by the wallet, a subscription, or a marketplace order.'
             )
           : t(
               'Total = used + remaining. It is not an initial allocation or a periodic budget; changing the remaining quota changes the total and percentage.'
@@ -165,6 +177,89 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
         >
           {formattedUsed}
         </span>
+      </span>
+    </QuotaDetailsPopover>
+  )
+}
+
+type MarketplaceQuotaCellProps = {
+  order: NonNullable<ApiKey['marketplace_order']>
+}
+
+/**
+ * Quota cell for a marketplace token whose order is metered in tokens or seconds.
+ *
+ * The token's own amount fields are UnlimitedQuota for these orders, so the
+ * wallet-style renderer would report "unlimited" and hide the unit that was
+ * purchased. This renders the order's own counters instead, which is the same
+ * snapshot the purchase and order pages use.
+ */
+function MarketplaceQuotaCell(props: MarketplaceQuotaCellProps) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const order = props.order
+
+  if (order.mode === 'tokens') {
+    const used = order.used_tokens
+    const remaining = order.remaining_tokens
+    const total = order.total_tokens
+    const percentage = total > 0 ? Math.min(100, (used / total) * 100) : 0
+    const details = [
+      { label: t('Remaining tokens'), value: formatNumber(remaining, locale) },
+      { label: t('Used tokens'), value: formatNumber(used, locale) },
+      { label: t('Total tokens'), value: formatNumber(total, locale) },
+    ]
+    return (
+      <QuotaDetailsPopover
+        title={t('Token package')}
+        triggerLabel={`${formatNumber(remaining, locale)} / ${formatNumber(total, locale)} ${t('Tokens')}`}
+        details={details}
+        description={t(
+          'This package is metered in tokens. Each request consumes its input plus output tokens from the remaining balance.'
+        )}
+      >
+        <span className='flex items-center gap-1.5'>
+          <span className='text-sm tabular-nums'>
+            {formatNumber(remaining, locale)}
+          </span>
+          <span className='text-muted-foreground text-xs tabular-nums'>
+            / {formatNumber(total, locale)}
+          </span>
+          <span className='text-muted-foreground text-xs'>{t('Tokens')}</span>
+          <span className='text-muted-foreground text-xs tabular-nums'>
+            ({formatNumber(percentage, locale)}%)
+          </span>
+        </span>
+      </QuotaDetailsPopover>
+    )
+  }
+
+  // A time package is bounded by its validity period, not by any quantity.
+  const details = [
+    {
+      label: t('Remaining time'),
+      value: formatDurationSeconds(order.remaining_seconds, t),
+    },
+    {
+      label: t('Served time'),
+      value: formatDurationSeconds(order.served_seconds, t),
+    },
+    {
+      label: t('Validity period'),
+      value: formatDurationSeconds(order.duration_seconds, t),
+    },
+  ]
+  return (
+    <QuotaDetailsPopover
+      title={t('Time package')}
+      triggerLabel={`${formatDurationSeconds(order.remaining_seconds, t)} ${t('remaining')}`}
+      details={details}
+      description={t(
+        'This package is metered by its validity period: requests are unlimited in tokens for as long as the period lasts.'
+      )}
+    >
+      <span className='text-sm tabular-nums'>
+        {formatDurationSeconds(order.remaining_seconds, t)}
       </span>
     </QuotaDetailsPopover>
   )

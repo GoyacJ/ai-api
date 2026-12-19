@@ -41,7 +41,9 @@ const (
 	ContextKeyChannelKey               ContextKey = "channel_key"
 	// ContextKeyChannelTrustLevel 携带渠道的信任级别（0 平台 / 1 official / 2 custom）。
 	// relay 出站据此决定是否启用 SSRF 防护客户端（C1）。
-	ContextKeyChannelTrustLevel ContextKey = "channel_trust_level"
+	ContextKeyChannelTrustLevel    ContextKey = "channel_trust_level"
+	ContextKeyChannelOwnerID       ContextKey = "channel_owner_id"
+	ContextKeyChannelResourceScope ContextKey = "channel_resource_scope"
 
 	ContextKeyAutoGroup           ContextKey = "auto_group"
 	ContextKeyAutoGroupIndex      ContextKey = "auto_group_index"
@@ -64,6 +66,16 @@ const (
 	// ContextKeyMarketplaceOrderId 在认证阶段为市场 Token 填入订单 ID，
 	// 供计费分支与日志回写读取。0 表示非市场请求。
 	ContextKeyMarketplaceOrderId ContextKey = "marketplace_order_id"
+
+	// ContextKeyMarketplaceMode 在认证阶段为市场 Token 填入订单的套餐模式，
+	// 供端点资格校验等在不读取订单的情况下判断量纲。
+	ContextKeyMarketplaceMode ContextKey = "marketplace_mode"
+
+	// ContextKeyOwnedUserId 在认证阶段为 route_scope=owned 的自用 Token 填入
+	// 令牌所有者的用户 ID。只有 > 0 时才表示本次请求限定在该用户本人的渠道内，
+	// 渠道选择与实际命中都以此为准。
+	ContextKeyOwnedUserId    ContextKey = "owned_user_id"
+	ContextKeyOwnedChannelId ContextKey = "owned_channel_id"
 
 	// ContextKeyFileSourcesToCleanup stores file sources that need cleanup when request ends
 	ContextKeyFileSourcesToCleanup ContextKey = "file_sources_to_cleanup"

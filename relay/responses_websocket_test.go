@@ -691,3 +691,134 @@ func TestResponsesWSErrorAttribution(t *testing.T) {
 		})
 	}
 }
+
+// TestResponsesWSPackageReauthorizesEachCreate keeps a real WebSocket open while
+// another instance changes primary package data. The runner supplies an already
+// authenticated API identity (the HTTP TokenAuth chain is covered in middleware),
+// but every create executes the real session policy, selection and relay code.
+func TestResponsesWSPackageReauthorizesEachCreate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, scenario := range []string{"suspend", "frozen_model", "frozen_endpoint"} {
+		t.Run(scenario, func(t *testing.T) {
+			require.NoError(t, i18n.Init())
+			db := setupRelayChannelDB(t)
+			require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.MarketplaceOrder{}, &model.Token{}, &model.User{}, &model.Log{}))
+			oldRedis, oldLogDB := common.RedisEnabled, model.LOG_DB
+			common.RedisEnabled, model.LOG_DB = false, db
+			t.Cleanup(func() { common.RedisEnabled, model.LOG_DB = oldRedis, oldLogDB })
+			buyer := &model.User{Username: "ws-package-buyer", Password: "fixture", AffCode: "WSPKGB", Status: common.UserStatusEnabled, Role: common.RoleCommonUser, Group: "default"}
+			require.NoError(t, db.Create(buyer).Error)
+			var upstreamCalls atomic.Int64
+			upgrader := websocket.Upgrader{}
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				conn, err := upgrader.Upgrade(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer conn.Close()
+				for {
+					_, _, err = conn.ReadMessage()
+					if err != nil {
+						return
+					}
+					n := upstreamCalls.Add(1)
+					payload := fmt.Sprintf(`{"type":"response.completed","response":{"id":"package-response-%d","status":"completed","model":"gpt-4o","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`, n)
+					if conn.WriteMessage(websocket.TextMessage, []byte(payload)) != nil {
+						return
+					}
+				}
+			}))
+			t.Cleanup(upstream.Close)
+			base := upstream.URL
+			channel := &model.Channel{OwnerUserId: 99, ResourceScope: model.ChannelResourceScopePersonal, Type: constant.ChannelTypeOpenAI,
+				Status: common.ChannelStatusEnabled, Name: "ws-package", Key: "fixture-upstream-key", BaseURL: &base, Models: "gpt-4o,gpt-4o-mini"}
+			channel.SetSetting(dto.ChannelSettings{ResponsesWebSocketEnabled: true})
+			require.NoError(t, db.Create(channel).Error)
+			plan := &model.SubscriptionPlan{OwnerUserId: 99, ChannelId: channel.Id, ServiceScope: model.SubscriptionServiceChannel,
+				Title: "WS package", PublicationStatus: model.PlanPublicationUnpublished, FulfillmentStatus: model.PlanFulfillmentActive, Models: `["gpt-4o"]`, Endpoints: `["responses"]`}
+			require.NoError(t, db.Create(plan).Error)
+			pricing, err := common.Marshal(service.PackagePricingSnapshot{SchemaVersion: 1, QuotaPerUnit: common.QuotaPerUnit, Models: []service.PackageModelPricing{{ModelName: "gpt-4o", UpstreamModelName: "gpt-4o"}}})
+			require.NoError(t, err)
+			order := &model.MarketplaceOrder{BuyerId: buyer.Id, SellerId: 99, ChannelId: channel.Id, SubscriptionPlanId: plan.Id, SnapshotVersion: 1,
+				Mode: constant.MarketplacePackageModeTime, PricingSnapshot: string(pricing), ModelsSnapshot: `[{"model":"gpt-4o"}]`, EndpointsSnapshot: `["responses"]`,
+				Status: constant.MarketplaceOrderStatusActive, ExpiredTime: common.GetTimestamp() + 3600, CreatedTime: common.GetTimestamp(), PackageSnapshot: `{"duration_seconds":3600}`}
+			require.NoError(t, db.Create(order).Error)
+			token := &model.Token{UserId: buyer.Id, Key: "fixture-ws-package", Status: common.TokenStatusEnabled, UnlimitedQuota: true, ExpiredTime: -1, MarketplaceOrderId: order.Id}
+			require.NoError(t, db.Create(token).Error)
+			require.NoError(t, db.Model(order).Update("token_id", token.Id).Error)
+			client, server, cleanup := newTestWebSocketPair(t)
+			defer cleanup()
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				ResponsesWebSocketHelper(c, server, func(request *http.Request, requestID string, run func(*gin.Context) *types.NewAPIError) *types.NewAPIError {
+					ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+					ctx.Request = request
+					ctx.Set("user_group", "default")
+					ctx.Set("id", buyer.Id)
+					ctx.Set("token_id", token.Id)
+					ctx.Set("token_key", token.Key)
+					ctx.Set("token_unlimited_quota", true)
+					common.SetContextKey(ctx, constant.ContextKeyMarketplaceOrderId, order.Id)
+					common.SetContextKey(ctx, constant.ContextKeyMarketplaceMode, constant.MarketplacePackageModeTime)
+					common.SetContextKey(ctx, constant.ContextKeyUsingGroup, "default")
+					ctx.Set(common.RequestIdKey, requestID)
+					service.GetChannelConstraints(ctx).AddPin(appdto.ChannelPin{ChannelId: channel.Id, Source: appdto.PinSourceToken, Rank: appdto.PinRankToken, RetryMode: appdto.PinRetrySameChannel})
+					return run(ctx)
+				})
+			}()
+			defer func() {
+				_ = client.Close()
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+					t.Error("websocket session did not stop")
+				}
+			}()
+			send := func(modelName string) map[string]any {
+				t.Helper()
+				payload, err := common.Marshal(map[string]any{"type": "response.create", "model": modelName, "input": "hello"})
+				require.NoError(t, err)
+				require.NoError(t, client.WriteMessage(websocket.TextMessage, payload))
+				require.NoError(t, client.SetReadDeadline(time.Now().Add(5*time.Second)))
+				_, body, err := client.ReadMessage()
+				require.NoError(t, err)
+				var event map[string]any
+				require.NoError(t, common.Unmarshal(body, &event))
+				return event
+			}
+			first := send("gpt-4o")
+			require.Equal(t, "response.completed", first["type"], "%v", first)
+			require.EqualValues(t, 1, upstreamCalls.Load())
+			_, err = service.GetMarketplaceOrderState(order.Id)
+			require.NoError(t, err)
+			nextModel := "gpt-4o"
+			switch scenario {
+			case "suspend":
+				require.NoError(t, db.Model(plan).Update("fulfillment_status", model.PlanFulfillmentSuspended).Error)
+			case "frozen_model":
+				require.NoError(t, db.Model(plan).Update("models", `["gpt-4o","gpt-4o-mini"]`).Error)
+				nextModel = "gpt-4o-mini"
+			case "frozen_endpoint":
+				require.NoError(t, db.Model(order).Update("endpoints_snapshot", `["chat_completions"]`).Error)
+			}
+			second := send(nextModel)
+			assert.Equal(t, "error", second["type"], "%v", second)
+			assert.EqualValues(t, http.StatusBadRequest, second["status"])
+			failure, ok := second["error"].(map[string]any)
+			require.True(t, ok, "%v", second)
+			message, _ := failure["message"].(string)
+			switch scenario {
+			case "suspend":
+				assert.Equal(t, i18n.T(c, i18n.MsgTokenStatusUnavailable), message)
+			case "frozen_model":
+				assert.Contains(t, message, "locked to model")
+			case "frozen_endpoint":
+				assert.Equal(t, i18n.T(c, i18n.MsgDistributorTokenModelForbidden), message)
+			}
+			assert.EqualValues(t, 1, upstreamCalls.Load(), "revoked/out-of-contract create must never reach the existing upstream socket")
+		})
+	}
+}

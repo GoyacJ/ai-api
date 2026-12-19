@@ -101,6 +101,9 @@ func fetchCodexChannelWhamData(
 
 	setting := ch.GetSetting()
 	client, err := service.GetHttpClientWithProxySettings(setting.Proxy, setting)
+	if ch.IsPersonal() {
+		client, err = service.GetOwnedChannelHTTPClient(setting)
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return

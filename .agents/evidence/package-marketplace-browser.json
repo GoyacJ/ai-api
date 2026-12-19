@@ -1,0 +1,47 @@
+{
+  "environment": {
+    "gateway": "http://127.0.0.1:32180",
+    "browser": "Google Chrome via Playwright Core 1.64.1",
+    "desktopViewport": { "width": 1440, "height": 1000 },
+    "mobileViewport": { "width": 390, "height": 844 },
+    "backend": "Parent-managed isolated seeded gateway; real HTTP requests, no intercepted API responses",
+    "credentials": "Read only from private temporary 0600 account file; not included in evidence"
+  },
+  "result": "passed",
+  "frontendChecks": {
+    "fullSuite": "bun run test --pool=forks --maxWorkers=1 --no-file-parallelism: 210 files and 2418 tests passed in 343.41 seconds, exit 0; no timeout increase or source exclusions",
+    "fullSuiteDiagnostics": "Earlier default-pool full runs timed out in one unrelated usage-log localization test. The targeted test and all 30 tests in its file passed unchanged; explicit serial fork full suite then passed, including that file in 315 ms. No speculative source fix was applied.",
+    "featureTests": "17 passed across plan contracts, purchase behavior and owner/admin governance, including reject confirmation/version/failure retention; reproduced the missing Reject control in a failing test before implementation",
+    "scopedLint": "33 changed frontend files, 0 warnings and 0 errors",
+    "typecheck": "bun run typecheck passed",
+    "productionBuild": "bun run build passed; total output 67,643.7 kB including existing application bundles",
+    "i18n": "102 literal feature/sidebar/admin keys including Reject, zero missing in each of seven locales",
+    "format": "Feature sources and browser script pass oxfmt --check"
+  },
+  "verified": [
+    "Seller signs in through real authentication UI",
+    "Create quota plan from owned channel/models/endpoints; POST succeeds and title appears in management table",
+    "Mobile keyboard Enter opens creation dialog and Escape closes it",
+    "Token mode omits validity input in production UI",
+    "Personal pricing selects seller gpt-4o entry, switches to expression editor, changes expression and PATCH saves successfully",
+    "Sign out through application UI, then buyer login in same browser context without manual storage clearing",
+    "Buyer management page does not expose seller private draft",
+    "Unified purchased entitlements route loads",
+    "No browser pageerror events"
+  ],
+  "regressionsFound": [
+    "Global sellable endpoint capability API returned display names instead of canonical identifiers; parent fixed backend and real UI draft save then passed",
+    "Token draft form incorrectly included duration although backend requires zero; frontend payload/input fixed before successful browser run"
+  ],
+  "publicHttpsMockUi": {
+    "result": "passed after parent corrected missing purchase response masked metadata",
+    "verified": ["Seller explicit UI publication succeeded with real public HTTPS mock probe", "Buyer quote opened with confirmation disabled before consent", "Keyboard Space accepted custom upstream risk consent", "UI purchase POST succeeded and returned positive token_id and nonempty token_key_masked, without key/token_key properties", "Purchase completed heading and on-demand Copy Key control appeared", "Unified entitlement row for purchased plan included its Copy Key control", "No plaintext key was requested or copied; no browser runtime errors"],
+    "regressionResolved": "Earlier purchase response built the order DTO with nil token, leaving token_key_masked empty. Parent fixed owner/order-bound metadata loading and final real UI run passed.",
+    "screenshots": [".agents/evidence/package-marketplace-ui-screenshots/purchase-consent.png", ".agents/evidence/package-marketplace-ui-screenshots/purchase-completed.png"],
+    "screenshotReview": "Both screenshots visually reviewed: only dialog content; no account details or credentials. Token mask display additionally covered by screenshot mask."
+  },
+  "notVerified": [
+    "Real paid upstream credentials/providers",
+    "Browser settlement/refund accounting; parent runs dedicated HTTP lifecycle coverage"
+  ]
+}

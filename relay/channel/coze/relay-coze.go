@@ -280,6 +280,9 @@ func getChatDetail(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo) (*ht
 
 func doRequest(req *http.Request, info *relaycommon.RelayInfo) (*http.Response, error) {
 	client, err := service.GetHttpClientWithProxySettings(info.ChannelSetting.Proxy, info.ChannelSetting)
+	if info.IsPersonalChannel() {
+		client, err = service.GetOwnedChannelHTTPClient(info.ChannelSetting)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("new proxy http client failed: %w", err)
 	}

@@ -14,9 +14,11 @@ import (
 	common2 "github.com/QuantumNous/new-api/common"
 	hostconstant "github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
+	hostdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -317,7 +319,7 @@ func DoApiRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 		return nil, fmt.Errorf("get request url failed: %w", err)
 	}
 	logger.LogDebug(c, "fullRequestURL: %s", common.SanitizeURLForLog(fullRequestURL))
-	req, err := http.NewRequest(c.Request.Method, fullRequestURL, requestBody)
+	req, err := http.NewRequestWithContext(c.Request.Context(), c.Request.Method, fullRequestURL, requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("new request failed: %w", err)
 	}
@@ -347,7 +349,7 @@ func DoFormRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBod
 		return nil, fmt.Errorf("get request url failed: %w", err)
 	}
 	logger.LogDebug(c, "fullRequestURL: %s", common.SanitizeURLForLog(fullRequestURL))
-	req, err := http.NewRequest(c.Request.Method, fullRequestURL, requestBody)
+	req, err := http.NewRequestWithContext(c.Request.Context(), c.Request.Method, fullRequestURL, requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("new request failed: %w", err)
 	}
@@ -399,6 +401,17 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 	}
 	targetHeader.Set("Content-Type", c.Request.Header.Get("Content-Type"))
 	dialer := *websocket.DefaultDialer
+	// Same precedence as relayOutboundClient: a marketplace request to a
+	// seller-controlled address must not use the self-use dialer, even though the
+	// channel is owned by the seller.
+	if info.MarketplaceOrderId == 0 && info.IsPersonalChannel() {
+		protected, err := service.GetOwnedChannelWebSocketDialer(info.ChannelSetting, fullRequestURL)
+		if err != nil {
+			return nil, err
+		}
+		dialer = *protected
+	}
+
 	if info.ChannelSetting.Proxy != "" {
 		proxyURL, _, proxyErr := common2.ParseProxyURLRuntime(info.ChannelSetting.Proxy)
 		if proxyErr != nil {
@@ -408,6 +421,9 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 	}
 	if info.ChannelSetting.TLSInsecureSkipVerify {
 		dialer.TLSClientConfig = common2.InsecureTLSConfig
+	}
+	if err := markMarketplaceTokenReservationStarted(info); err != nil {
+		return nil, err
 	}
 	targetConn, resp, err := dialer.DialContext(c.Request.Context(), fullRequestURL, targetHeader)
 	if err != nil {
@@ -515,6 +531,13 @@ func DoRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 	return doRequest(c, req, info)
 }
 
+func markMarketplaceTokenReservationStarted(info *common.RelayInfo) error {
+	if info == nil || info.MarketplaceOrderId == 0 || info.MarketplaceMode != hostconstant.MarketplacePackageModeTokens {
+		return nil
+	}
+	return model.MarkMarketplaceTokenReservationUpstreamStarted(info.RequestId, common2.GetTimestamp())
+}
+
 // keepUpstreamRedirectResponse stops net/http from following redirects while
 // returning the upstream 3xx response to the relay without an extra error.
 func keepUpstreamRedirectResponse(_ *http.Request, _ []*http.Request) error {
@@ -523,13 +546,39 @@ func keepUpstreamRedirectResponse(_ *http.Request, _ []*http.Request) error {
 
 // relayOutboundClient selects the HTTP client for one relay attempt.
 //
-// A marketplace custom channel (trust_level = 2) has a seller-controlled
-// base_url, so it always uses the SSRF-protected client; its channel setting is
-// platform-managed (D9 forbids the seller from writing proxy/setting fields), so
-// no proxy-policy variant is needed. Every other channel keeps the existing
-// policy/proxy client selection untouched.
+// Precedence matters here and is security-relevant:
+//
+//  1. A marketplace request whose upstream address is seller-controlled
+//     (trust_level = 2) always uses the hardened, redirect-free client. This is
+//     checked first because a marketplace channel is owned by its seller, so an
+//     ownership check placed before it would hand buyer traffic the self-use
+//     client and silently drop the marketplace hardening.
+//  2. Self-use traffic (the requester is the channel owner and no order is
+//     involved) uses the owned-channel client, which supports the same transport
+//     options while still refusing private destinations.
+//  3. Everything else keeps the pre-existing policy/proxy client selection.
+//
+// The channel setting is platform-managed for a custom listing (D9 forbids the
+// seller from writing proxy/setting fields), so no proxy-policy variant is
+// needed on the marketplace path.
 func relayOutboundClient(info *common.RelayInfo) (*http.Client, error) {
-	if info != nil && info.ChannelTrustLevel == hostconstant.ChannelTrustLevelCustom {
+	if info == nil {
+		return service.GetHttpClientWithProxySettings("", hostdto.ChannelSettings{})
+	}
+	// A marketplace request must use the hardened client whenever the upstream
+	// address is seller-controlled, regardless of who owns the channel. This check
+	// deliberately precedes the owner check below: a marketplace channel is owned
+	// by its seller, so testing ownership first would hand buyer traffic the
+	// self-use client and skip the marketplace hardening entirely.
+	if info.MarketplaceOrderId != 0 && info.ChannelTrustLevel == hostconstant.ChannelTrustLevelCustom {
+		return service.GetMarketplaceCustomChannelHTTPClient(), nil
+	}
+	// Self-use: the requester is the channel owner, so the owner has chosen the
+	// destination and the operator's own fetch policy applies.
+	if info.IsPersonalChannel() {
+		return service.GetOwnedChannelHTTPClient(info.ChannelSetting)
+	}
+	if info.ChannelTrustLevel == hostconstant.ChannelTrustLevelCustom {
 		return service.GetMarketplaceCustomChannelHTTPClient(), nil
 	}
 	return service.GetHttpClientWithProxySettings(info.ChannelSetting.Proxy, info.ChannelSetting)
@@ -575,6 +624,9 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 		}
 	}
 
+	if err := markMarketplaceTokenReservationStarted(info); err != nil {
+		return nil, err
+	}
 	resp, err := relayClient.Do(req)
 	if err != nil {
 		logger.LogError(c, common2.LogText("do request failed: %s", err.Error()))

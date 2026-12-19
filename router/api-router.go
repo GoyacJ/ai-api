@@ -173,6 +173,13 @@ func SetApiRouter(router *gin.Engine) {
 			}
 		}
 
+		personalPricing := apiRouter.Group("/user/model_pricing", middleware.UserAuth())
+		personalPricing.GET("", controller.GetUserModelPricingConfig)
+		personalPricing.GET("/platform-template", controller.GetPlatformModelPricingTemplate)
+		personalPricing.PATCH("", controller.UpdateUserModelPricingConfig)
+		personalPricing.POST("/preview", controller.PreviewUserModelPricing)
+		personalPricing.POST("/convert", controller.PreviewUserModelPricingConversion)
+
 		// Subscription billing (plans, purchase, admin management)
 		subscriptionRoute := apiRouter.Group("/subscription")
 		subscriptionRoute.Use(middleware.UserAuth())
@@ -278,6 +285,7 @@ func SetApiRouter(router *gin.Engine) {
 		}
 		handlePermissionRoute(apiRouter.Group("", middleware.AdminAuth()), http.MethodGet, "/task_plugin_options", authz.TaskPluginBind, controller.GetTaskPluginOptions)
 		registerMarketplaceRoutes(apiRouter)
+		registerPackageRoutes(apiRouter)
 		registerChannelRoutes(apiRouter)
 		registerAuthzRoutes(apiRouter)
 		tokenRoute := apiRouter.Group("/token")
@@ -287,6 +295,7 @@ func SetApiRouter(router *gin.Engine) {
 			tokenRoute.GET("/", controller.GetAllTokens)
 			tokenRoute.GET("/search", middleware.SearchRateLimit(), controller.SearchTokens)
 			tokenRoute.GET("/auto-groups", controller.GetTokenAutoGroups)
+			tokenRoute.GET("/owned-groups", controller.GetTokenOwnedGroups)
 			tokenRoute.GET("/:id", controller.GetToken)
 			tokenRoute.POST("/:id/key", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.GetTokenKey)
 			tokenRoute.POST("/", controller.AddToken)

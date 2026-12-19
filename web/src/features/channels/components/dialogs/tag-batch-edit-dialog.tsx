@@ -30,16 +30,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import {
-  getTagModels,
-  editTagChannels,
-  getAllModels,
-  getGroups,
-} from '../../api'
-import { channelsQueryKeys } from '../../lib'
 import type { TagOperationParams } from '../../types'
 import { useChannels } from '../channels-provider'
 import { ModelMappingEditor } from '../model-mapping-editor'
@@ -53,6 +47,11 @@ export function TagBatchEditDialog({
   open,
   onOpenChange,
 }: TagBatchEditDialogProps) {
+  const {
+    api: { getGroups, getTagModels, getAllModels, editTagChannels },
+    queryKeys: channelsQueryKeys,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const { currentTag } = useChannels()
   const queryClient = useQueryClient()
@@ -67,7 +66,7 @@ export function TagBatchEditDialog({
 
   // Fetch available groups
   const { data: groupsData, isLoading: isLoadingGroups } = useQuery({
-    queryKey: ['groups'],
+    queryKey: [...channelsQueryKeys.all, 'groups'],
     queryFn: async () => requireServerSuccess(await getGroups()),
   })
 

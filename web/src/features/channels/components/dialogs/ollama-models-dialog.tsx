@@ -39,17 +39,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { getFreshAuthHeaders } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { getServerMessage } from '@/lib/server-error-message'
 
-import {
-  deleteOllamaModel,
-  fetchModels as fetchModelsFromEndpoint,
-  fetchUpstreamModels,
-  updateChannel,
-} from '../../api'
-import { channelsQueryKeys, parseModelsString } from '../../lib'
+import { parseModelsString } from '../../lib'
 import {
   formatBytes,
   normalizeOllamaModels,
@@ -68,6 +63,17 @@ export function OllamaModelsDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const {
+    api: {
+      fetchModels: fetchModelsFromEndpoint,
+      fetchUpstreamModels,
+      updateChannel,
+      deleteOllamaModel,
+    },
+    queryKeys: channelsQueryKeys,
+    path,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { currentRow } = useChannels()
@@ -176,7 +182,14 @@ export function OllamaModelsDialog({
     } finally {
       setIsFetching(false)
     }
-  }, [channelId, currentRow, isOllamaChannel, t])
+  }, [
+    channelId,
+    currentRow,
+    isOllamaChannel,
+    t,
+    fetchModelsFromEndpoint,
+    fetchUpstreamModels,
+  ])
 
   const toggleSelected = (modelId: string, checked: boolean) => {
     setSelected((prev) => {
@@ -245,7 +258,7 @@ export function OllamaModelsDialog({
 
     try {
       const authHeaders = await getFreshAuthHeaders()
-      const response = await fetch('/api/channel/ollama/pull/stream', {
+      const response = await fetch(path('/api/channel/ollama/pull/stream'), {
         method: 'POST',
         credentials: 'include',
         headers: {

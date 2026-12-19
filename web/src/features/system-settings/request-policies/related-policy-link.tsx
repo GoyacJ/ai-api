@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { getChannelOps } from '@/features/channels/api'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
@@ -27,9 +27,13 @@ export function RelatedPolicyLink(props: { section: 'routing' | 'health' }) {
 }
 
 export function ChannelHealthSource(props: { autoBan: boolean }) {
+  const {
+    api: { getChannelOps },
+    queryKeys,
+  } = useChannelManagement()
   const { t } = useTranslation()
   const query = useQuery({
-    queryKey: ['channel-ops', { autoBan: props.autoBan }],
+    queryKey: [...queryKeys.all, 'ops', { autoBan: props.autoBan }],
     queryFn: async () =>
       requireServerSuccess(await getChannelOps(props.autoBan)),
     retry: false,

@@ -1,11 +1,13 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,8 +75,9 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	//originalModel := common.GetContextKeyString(c, constant.ContextKeyOriginalModel)
 
 	var (
-		newAPIError *types.NewAPIError
-		ws          *websocket.Conn
+		newAPIError               *types.NewAPIError
+		ws                        *websocket.Conn
+		cancelMarketplaceDeadline context.CancelFunc
 	)
 
 	if relayFormat == types.RelayFormatOpenAIRealtime {
@@ -134,10 +137,22 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if relayFormat != types.RelayFormatOpenAIRealtime {
 			perfmetrics.RecordRelayResult(c.Request.Context(), relayInfo, resultErr)
 		}
+		if cancelMarketplaceDeadline != nil {
+			cancelMarketplaceDeadline()
+		}
 		if recovered != nil {
 			panic(recovered)
 		}
 	}()
+	if relayInfo.MarketplaceOrderId != 0 && relayInfo.MarketplaceMode == constant.MarketplacePackageModeTokens {
+		// Token reservations have a persisted six-hour request deadline plus a
+		// settlement grace period. The live request must obey that same hard bound,
+		// otherwise the reaper could classify an active upstream call as abandoned.
+		requestCtx, cancel := context.WithTimeout(c.Request.Context(),
+			time.Duration(model.MarketplaceTokenRequestMaxSeconds)*time.Second)
+		cancelMarketplaceDeadline = cancel
+		c.Request = c.Request.WithContext(requestCtx)
+	}
 
 	if newAPIError = relay.PrepareRequestBilling(c, relayInfo); newAPIError != nil {
 		return
@@ -145,6 +160,30 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	defer func() {
 		newAPIError = relay.RefundFailedRequestBilling(c, relayInfo, newAPIError)
 	}()
+
+	// 时间套餐的每个订单速率/并发限制在进入上游之前生效，且只对本次请求占用一次
+	// 槽位：它约束的是"买家的这一张订单"，与重试次数无关。拒绝时不调用上游，
+	// 因此这里必须早于重试循环。
+	orderLease, orderLimitErr := service.AdmitMarketplaceOrderRequest(c, relayInfo.MarketplaceOrderId)
+	if orderLimitErr != nil {
+		newAPIError = orderLimitErr
+		return
+	}
+	defer orderLease.Release()
+	// 长流期间租约可能被回收或订单到期，此时续租循环会判定槽位丢失并调用这个
+	// 取消函数，让上游连接与响应写入立即结束——否则这条流会继续占用并服务一张
+	// 已经不再持有并发额度的订单，实际并发超过购买时的上限。
+	//
+	// 上游调用统一使用 c.Request.Context()，因此把请求上下文替换成可取消的派生
+	// 上下文即可终止在途请求；父上下文保留，客户端断开的取消仍然生效。
+	//
+	// 这里刻意不 defer cancel：取消只应由「租约丢失」触发。若在请求返回时无条件
+	// 取消，收尾阶段（性能采样按 ctx.Err() 区分客户端取消与正常结束）会看到
+	// context.Canceled，把正常完成的请求误判为客户端取消。父上下文在请求结束时
+	// 由 net/http 自己释放，不取消不会泄漏。
+	relayCtx, cancelRelayCtx := context.WithCancel(c.Request.Context())
+	c.Request = c.Request.WithContext(relayCtx)
+	orderLease.SetCancellation(cancelRelayCtx)
 
 	retryParam := &service.RetryParam{
 		Ctx:         c,
@@ -186,6 +225,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 		bodyStorage, bodyErr := common.GetBodyStorage(c)
 		if bodyErr != nil {
+			// 释放已占用的自定义渠道并发槽位，否则本次请求的槽位会一直留在计数器
+			// 里：Redis 路径靠 TTL 兜底（最长 10 分钟），而进程内的回退实现没有
+			// TTL，一次超大体请求就会永久占用卖家渠道的一个并发额度。
+			releaseAbuse(false)
 			// Ensure consistent 413 for oversized bodies even when error occurs later (e.g., retry path)
 			if common.IsRequestBodyTooLargeError(bodyErr) || errors.Is(bodyErr, common.ErrRequestBodyTooLarge) {
 				newAPIError = types.NewErrorWithStatusCode(bodyErr, types.ErrorCodeReadRequestBodyFailed, http.StatusRequestEntityTooLarge, types.ErrOptionWithSkipRetry())
@@ -295,6 +338,14 @@ func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service
 	if channel == nil {
 		return nil, types.NewError(errors.New(i18n.T(c, i18n.MsgRelayRetryNoAvailableChannel, map[string]any{"Group": selectGroup, "Model": info.OriginModelName})), types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
 	}
+	// 重试与任务路径同样要受路由来源约束。这条路径直接查选路池而不经过
+	// SelectChannelForRequest，若跳过检查，一个自用令牌在重试或任务请求中就能
+	// 命中其他用户的渠道（市场订单同理），绕过所有权校验。
+	if !service.ChannelAllowedByRouteScope(c, channel) {
+		return nil, types.NewError(
+			errors.New(i18n.T(c, i18n.MsgRelayRetryNoAvailableChannel, map[string]any{"Group": selectGroup, "Model": info.OriginModelName})),
+			types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
+	}
 
 	info.PriceData.GroupRatioInfo = helper.HandleGroupRatio(c, info)
 
@@ -306,14 +357,82 @@ func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service
 	return channel, nil
 }
 
-// rejectUnsupportedMarketplaceCustomEndpoint rejects non-text endpoints on a
-// custom marketplace channel. Custom listings only price text input/output
-// tokens (D12), so image, audio, embedding, rerank and task endpoints have no
-// defined charge and must be refused instead of silently falling back to
-// platform pricing. Official listings are unaffected: they keep the platform
-// pricing path for every endpoint.
+// rejectUnsupportedMarketplaceCustomEndpoint rejects an endpoint the funding
+// order's package mode cannot price.
+//
+// Two rules apply, and they are deliberately separate:
+//
+//  1. A custom (seller-controlled) upstream has no trusted usage reporting, so it
+//     is limited to text chat endpoints whose usage is reconstructed locally.
+//  2. A `tokens` package is metered in normalized input+output tokens, so it can
+//     only serve endpoints that produce a reliable token count. Image, audio,
+//     embedding, rerank and task endpoints either carry no token usage or report
+//     quantities that are not tokens, so selling them under a token count would
+//     let a buyer consume a package that never decrements.
+//
+// The second rule is the plan's "must not be purchasable but fail on first call"
+// requirement: it is enforced here for every endpoint a marketplace key can
+// reach, so the refusal is consistent rather than depending on the channel's
+// trust level. `time` packages have no token bound and keep serving these
+// endpoints, and legacy `quota` packages keep their existing behaviour.
 func rejectUnsupportedMarketplaceCustomEndpoint(c *gin.Context, info *relaycommon.RelayInfo, relayFormat types.RelayFormat, channel *model.Channel) *types.NewAPIError {
-	if channel == nil || info.MarketplaceOrderId == 0 {
+	if info == nil || info.MarketplaceOrderId == 0 {
+		return nil
+	}
+	// 端点必须在订单快照内。这是「购买时冻结、运行时一致校验」的执行点：
+	//
+	//   - 快照来自购买时的渠道资格，因此买家实际得到的就是当时承诺的端点；
+	//   - 判断键由真实路径与协议格式推导，而不是 RelayFormat 大类，否则
+	//     RelayFormatOpenAI 下的 moderations / edits 会被当成文本端点放行；
+	//   - 历史订单没有快照时按不限制端点处理，保持旧订单可用。
+	//
+	// 该检查对所有套餐模式生效（不只 tokens）：time 套餐虽然不限 token，但它同样
+	// 只应服务购买时声明过的端点。
+	endpoint := service.MarketplaceEndpointKeyForRequest(c.Request.URL.Path, relayFormat)
+	// 路径无法识别时一律拒绝：端点资格必须是「显式登记过才放行」，新增路径在
+	// 登记之前保持关闭，避免任何未计量的入口悄悄进入市场结算。
+	if endpoint == "" {
+		return types.NewErrorWithStatusCode(
+			errors.New("该端点不在市场可售范围内"),
+			types.ErrorCodeInvalidRequest,
+			http.StatusBadRequest,
+			types.ErrOptionWithSkipRetry(),
+		)
+	}
+	// tokens 套餐的端点必须可计量。该判断只依赖端点键，因此不依赖数据库，
+	// 在所有调用路径上都生效。
+	if info.MarketplaceMode == constant.MarketplacePackageModeTokens &&
+		!slices.Contains(service.MarketplaceTokenMeteredEndpoints(), endpoint) {
+		return types.NewErrorWithStatusCode(
+			errors.New("token 套餐只支持按 token 计量的文本端点"),
+			types.ErrorCodeInvalidRequest,
+			http.StatusBadRequest,
+			types.ErrOptionWithSkipRetry(),
+		)
+	}
+	// 端点必须在订单快照内。这是「购买时冻结、运行时一致校验」的执行点：快照来自
+	// 购买时的渠道资格，因此买家得到的就是当时承诺的端点；历史订单没有快照时按
+	// 不限制端点处理，保持旧订单可用。
+	//
+	// 没有数据库时跳过比对：鉴权阶段已经校验过订单可用性，这类上下文（单元测试、
+	// 非 relay 入口）不会真正服务请求。
+	if model.DB != nil {
+		order, orderErr := model.GetMarketplaceOrderById(info.MarketplaceOrderId)
+		if orderErr != nil || order == nil {
+			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgTokenStatusUnavailable)), types.ErrorCodeInvalidRequest, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		}
+		if order != nil {
+			if !service.MarketplaceOrderAllowsEndpoint(order, endpoint) {
+				return types.NewErrorWithStatusCode(
+					errors.New("该端点不在本订单购买时确认的可用范围内"),
+					types.ErrorCodeInvalidRequest,
+					http.StatusBadRequest,
+					types.ErrOptionWithSkipRetry(),
+				)
+			}
+		}
+	}
+	if channel == nil {
 		return nil
 	}
 	// ChannelMeta is not built yet at this point: on the first attempt the channel
@@ -324,19 +443,10 @@ func rejectUnsupportedMarketplaceCustomEndpoint(c *gin.Context, info *relaycommo
 		common.GetContextKeyInt(c, constant.ContextKeyChannelTrustLevel) != constant.ChannelTrustLevelCustom {
 		return nil
 	}
-	supported := false
-	switch relayFormat {
-	case types.RelayFormatOpenAI:
-		supported = true
-	case types.RelayFormatClaude:
-		supported = channel.Type == constant.ChannelTypeAnthropic
-	case types.RelayFormatGemini:
-		// Gemini native text generation only; the embedding paths under the same
-		// relay format are not text-chat endpoints.
-		supported = channel.Type == constant.ChannelTypeGemini &&
-			!strings.Contains(c.Request.URL.Path, "embed")
-	}
-	if supported {
+	// custom 上游由卖家提供地址，信任级别较低，因此只开放该渠道类型真正能构造的
+	// 文本端点。判断依据是端点键而不是 RelayFormat 大类：后者会把 moderations、
+	// edits、图片、音频等全部放行到卖家自建上游。
+	if service.MarketplaceCustomChannelSupportsEndpoint(channel, endpoint) {
 		return nil
 	}
 	return types.NewErrorWithStatusCode(

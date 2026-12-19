@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -26,6 +27,95 @@ func GetChannelConstraints(c *gin.Context) *dto.ChannelConstraints {
 	constraints := &dto.ChannelConstraints{}
 	common.SetContextKey(c, constant.ContextKeyChannelConstraints, constraints)
 	return constraints
+}
+
+// ChannelAllowedByRouteScope is the single place that decides whether the
+// authenticated request is allowed to use a channel, regardless of how that
+// channel was reached: the routing pool, a session-affinity hit, or a pin.
+//
+// Two scopes exist and they never overlap:
+//
+//   - owned user (ContextKeyOwnedUserId > 0): only channels owned by that same
+//     user. This makes an owner's token unable to leave their own pool even by
+//     guessing a channel id, and a marketplace listing of their own channel
+//     still does not turn their personal token into a marketplace token.
+//   - marketplace order (ContextKeyMarketplaceOrderId > 0): only the channel of
+//     the listing the order was bought from, so a buyer's dedicated key cannot
+//     be redirected to another seller.
+//
+// Platform tokens (neither key set) keep using platform channels only: a
+// user-owned channel never joins a platform group, so it cannot be selected.
+func ChannelAllowedByRouteScope(c *gin.Context, channel *model.Channel) bool {
+	if c == nil || channel == nil {
+		return false
+	}
+	// A disabled channel serves nothing on either routing mode. The memory-cache
+	// path already omits disabled channels, but the database path selects from
+	// ability rows, so the status is asserted here rather than inferred from the
+	// ability bookkeeping having been updated in step.
+	if channel.Status != common.ChannelStatusEnabled {
+		return false
+	}
+	if ownedUserId := common.GetContextKeyInt(c, constant.ContextKeyOwnedUserId); ownedUserId > 0 {
+		if !channel.IsPersonal() || channel.OwnerUserId != ownedUserId {
+			return false
+		}
+		if bound := common.GetContextKeyInt(c, constant.ContextKeyOwnedChannelId); bound > 0 {
+			return channel.Id == bound
+		}
+		// Legacy tokens retain their exact configured group, even with a pin.
+		group := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+		if group != "" {
+			return slices.Contains(channel.GetRoutingGroups(), group)
+		}
+		return true
+	}
+	if orderId := common.GetContextKeyInt(c, constant.ContextKeyMarketplaceOrderId); orderId > 0 {
+		state, err := GetMarketplaceOrderState(orderId)
+		if err != nil || state == nil {
+			return false
+		}
+		if state.SubscriptionPlanId > 0 {
+			return channel.Id == state.ChannelId && channel.OwnerUserId == state.SellerId && channel.IsPersonal() && PackageOrderCurrentlyServing(state)
+		}
+		// The channel must be routing for exactly the listing this order was
+		// bought from. An unknown order or listing fails closed.
+		return channel.IsPersonal() && channelMarketplaceListingId(channel) == MarketplaceOrderListingId(orderId) &&
+			MarketplaceOrderListingId(orderId) > 0
+	}
+	return channel.EffectiveResourceScope() == model.ChannelResourceScopePlatform
+}
+
+// channelMarketplaceListingId returns the listing that grants a channel its
+// marketplace route.
+//
+// The relation is carried on the in-memory channel snapshot, but a channel read
+// straight from the database (memory cache disabled, or a cache miss) does not
+// have it. Falling back to the database keeps the route-scope check correct on
+// both paths instead of silently denying a legitimate marketplace request.
+func channelMarketplaceListingId(channel *model.Channel) int {
+	if channel == nil {
+		return 0
+	}
+	if channel.MarketplaceListingId > 0 {
+		return channel.MarketplaceListingId
+	}
+	listing, err := model.GetMarketplaceListingByChannelId(channel.Id)
+	if err != nil || listing == nil || listing.Status != constant.MarketplaceListingStatusActive {
+		return 0
+	}
+	return listing.Id
+}
+
+// MarketplaceOrderListingId returns the listing id of a marketplace order, or 0
+// when the order cannot be resolved. Callers treat 0 as "no listing", which
+// denies access rather than granting an unscoped route.
+func MarketplaceOrderListingId(orderId int) int {
+	state, err := GetMarketplaceOrderState(orderId)
+	if err != nil || state == nil {
+		return 0
+	}
+	return state.ListingId
 }
 
 func AppendTaskPluginIdentityFilter(c *gin.Context, pluginKey string) {
@@ -296,6 +386,18 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		if channel.Status != common.ChannelStatusEnabled {
 			return nil, "", pinnedChannelUnavailable(pin, http.StatusForbidden, i18n.MsgDistributorChannelDisabled)
 		}
+		// A pin is a user-supplied channel id, so it is the most direct way to
+		// try to reach somebody else's channel. The route scope is checked
+		// before the pin is honoured, not after.
+		if !ChannelAllowedByRouteScope(c, channel) {
+			return nil, "", pinnedChannelUnavailable(pin, http.StatusForbidden, i18n.MsgDistributorChannelDisabled)
+		}
+		if common.GetContextKeyInt(c, constant.ContextKeyOwnedChannelId) > 0 && !slices.Contains(channel.GetModels(), modelName) {
+			return nil, "", pinnedChannelUnavailable(pin, http.StatusForbidden, i18n.MsgDistributorTokenModelForbidden)
+		}
+		if orderID := common.GetContextKeyInt(c, constant.ContextKeyMarketplaceOrderId); orderID > 0 && !PackageOrderChannelMatches(orderID, channel, modelName) {
+			return nil, "", pinnedChannelUnavailable(pin, http.StatusForbidden, i18n.MsgDistributorTokenModelForbidden)
+		}
 		if ok, kind := model.ChannelSatisfiesFilters(channel, modelName, constraints.Filters); !ok {
 			return nil, "", &ChannelSelectError{
 				StatusCode: http.StatusBadRequest, Code: types.ErrorCode(kind), MessageID: i18n.MsgDistributorNoAvailableChannel,
@@ -316,6 +418,12 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			affinitySatisfied := false
 			if err == nil && preferred != nil && preferred.Status == common.ChannelStatusEnabled {
 				affinitySatisfied, _ = model.ChannelSatisfiesFilters(preferred, modelName, constraints.Filters)
+				// Session affinity is a cached channel choice; it must not
+				// survive a route-scope change (a listing paused, or the token
+				// edited to another owner group).
+				if affinitySatisfied && !ChannelAllowedByRouteScope(c, preferred) {
+					affinitySatisfied = false
+				}
 			}
 			if affinitySatisfied {
 				if usingGroup == "auto" {
@@ -371,6 +479,18 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorNoAvailableChannel,
 			Params:     map[string]any{"Group": common.GetContextKeyString(c, constant.ContextKeyUsingGroup), "Model": modelName},
 			FilterKind: kind, Channel: channel, NoAvailableChannel: true,
+		}
+	}
+	// Final gate for every selection path (pin, affinity, or pool lookup): the
+	// chosen channel must belong to the request's route scope. A pool lookup is
+	// already scoped by the routing group, so this mainly defends against a
+	// stale cache entry that still lists a channel after its listing was paused
+	// or its group was reconfigured.
+	if !ChannelAllowedByRouteScope(c, channel) {
+		return nil, selectGroup, &ChannelSelectError{
+			StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorNoAvailableChannel,
+			Params:  map[string]any{"Group": common.GetContextKeyString(c, constant.ContextKeyUsingGroup), "Model": modelName},
+			Channel: channel, NoAvailableChannel: true,
 		}
 	}
 	return channel, selectGroup, nil

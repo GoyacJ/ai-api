@@ -1,0 +1,46 @@
+UI purchase -> subsequent HTTP relay operational evidence
+Simulated public HTTPS OpenAI-compatible upstream only; no paid real provider or real-provider fees.
+This is a separate follow-up to the original four-case accounting evidence; it does not change the earlier recorded wallet figures.
+The browser performed the actual purchase. The later relay was explicitly sent by this HTTP operational follow-up, NOT by the browser.
+No source changes, pricing changes, SQL writes or fixture accounting mutations were used in this follow-up. Resource identity and final state were verified through real owner-authorized HTTP APIs only.
+
+Exact scope validated before any mutation:
+Buyer3 / seller2 / personal UI channel8 / model gpt-4o.
+Order5 -> plan9, title Browser draft 1792136842460, active, paid500000, total500000, no usage.
+Order6 -> plan10, title Browser draft 1792137193681, active, paid500000, total500000, no initial usage.
+Only these two explicitly authorized browser-test resources were unpublished/stopped/refunded; no resources were deleted.
+
+Authentication and execution chronology (reported honestly):
+1. Primary buyer password login immediately before existing dedicated owner token key-read. Usable token remained only in process memory, never logged. Current server has no separate server-enforced token key-read step-up scope; none is claimed.
+2. Order6 successfully relayed EXACTLY ONCE over the normal public HTTPS upstream path. Order usage became8; wallet remained998633785. The first operational assertion then failed because consume-log optional billing_tokens was absent (KeyError), after the successful relay. No successful relay was repeated.
+3. Safe read-only log inspection identified actual locally metered prompt9/completion3, frozen expr_b64 decoding exactly to tier("base", p * 1 + c * 2), and consume quota8. Formula: (9 + 3*2) USD/million tokens * 500000 quota/USD /1000000 =7.5, half-away rounding8. The same single consume log binds token_id to marketplace.order_id6.
+4. The cleanup continuation encountered HTTP429 at primary login. Stored fixture session credentials were checked with GET self and returned401. No throttled login retry loop, policy weakening, alternate network identity, or credential bypass was attempted. Parent performed an explicitly authorized controlled restart of the same binary in this isolated test gateway to finish operational cleanup; rate-limit/security code and rules were unchanged. No continuity of the previous session is claimed.
+5. After the controlled restart, one seller and one buyer primary login authorized cleanup. The dedicated key API was used before stop only to verify the final refunded token rejection; no second successful relay occurred.
+6. HTTP unpublish+stop+refund and repeated-refund safety passed for BOTH UI orders. The disabled refunded token returned401 (the general token-auth gate rejects its disabled credential before the order gate), securely rejecting access. The one-shot cleanup script had expected403 and exited1 on that overly specific assertion; this is recorded below rather than hidden. Both401 and403 are secure rejection contracts for this post-refund operational check. No production change was made to force a different status.
+7. A final read-only HTTP verification confirmed wallet999633777, orders5/6 refunded, plans9/10 unpublished and suspended. No additional relay was attempted.
+
+Actual cleanup output, including the original over-specific status assertion:
+PASS UI browser purchase linked to one subsequent explicit HTTP relay, not a UI-origin relay order_id=6 plan_id=10 relay_count=1 prompt_tokens=9 completion_tokens=3 used_quota=8 wallet_before_relay=998633785 wallet_after_relay=998633785
+PASS UI order unpublished stopped refunded; replay is financially idempotent order_id=5 plan_id=9 paid_quota=500000 used_quota=0 realized_gross=0 refund_quota=500000 seller_release=0 fee_quota=0
+PASS UI order unpublished stopped refunded; replay is financially idempotent order_id=6 plan_id=10 paid_quota=500000 used_quota=8 realized_gross=8 refund_quota=499992 seller_release=7 fee_quota=1
+FAIL refunded UI token rejects relay: expected=403 actual=401
+
+Final read-only HTTP verification output:
+PASS final buyer wallet verified by HTTP wallet=999633777
+PASS UI order refunded and plan unpublished/stopped verified by HTTP order_id=5 plan_id=9
+PASS UI order refunded and plan unpublished/stopped verified by HTTP order_id=6 plan_id=10
+PASS disabled refunded token HTTP401 is an expected secure rejection, not an assertion of HTTP403; no additional relay was made in this verification.
+
+Exact independent UI accounting:
+UI purchases total: 1000000
+Order5 refund: 500000; gross0; seller0; fee0.
+Order6 refund: 499992; gross8; seller7; fee1.
+UI refunds total: 999992.
+1000000 = 999992 + 7 + 1.
+Wallet before the UI purchases: 999633785 (original four-case terminal wallet).
+Wallet after both UI purchases and the single order-funded relay: 998633785.
+Wallet after UI refunds: 999633777 = 999633785 -8.
+Repeat refunds did not append a second ledger entry or credit the wallet twice.
+Final operational result: PASS, both UI service contracts stopped/unpublished/refunded, credential unusable, no stranded buyer purchase balance.
+
+OWASP references: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html ; https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html . No broad ASVS compliance claim.

@@ -1,0 +1,1922 @@
+UTC 2026-10-16T07:32:35.762838+00:00
+GOWORK=off go build ./...: exit0
+GOWORK=off go test -p 1 ./... -count=1: exit0 (before final personal-channel probe change; affected full controller/router/service rerun passed after probe correction (38.564s / 1.025s / 3.836s); subsequent channel cache fix still needs final root rerun)
+?   	github.com/QuantumNous/new-api	[no test files]
+ok  	github.com/QuantumNous/new-api/common	1.229s
+?   	github.com/QuantumNous/new-api/common/limiter	[no test files]
+ok  	github.com/QuantumNous/new-api/constant	0.556s
+ok  	github.com/QuantumNous/new-api/controller	38.575s
+ok  	github.com/QuantumNous/new-api/dto	0.604s
+ok  	github.com/QuantumNous/new-api/e2e	1.106s
+ok  	github.com/QuantumNous/new-api/i18n	0.718s
+?   	github.com/QuantumNous/new-api/logger	[no test files]
+ok  	github.com/QuantumNous/new-api/middleware	1.170s
+ok  	github.com/QuantumNous/new-api/model	6.249s
+ok  	github.com/QuantumNous/new-api/oauth	0.807s
+ok  	github.com/QuantumNous/new-api/pkg/billingexpr	0.728s
+?   	github.com/QuantumNous/new-api/pkg/cachex	[no test files]
+?   	github.com/QuantumNous/new-api/pkg/ionet	[no test files]
+ok  	github.com/QuantumNous/new-api/pkg/jsplugin	1.390s
+ok  	github.com/QuantumNous/new-api/pkg/perf_metrics	0.848s
+ok  	github.com/QuantumNous/new-api/pkg/wsmanager	0.674s
+ok  	github.com/QuantumNous/new-api/plugins	1.189s
+ok  	github.com/QuantumNous/new-api/relay	1.037s
+ok  	github.com/QuantumNous/new-api/relay/channel	0.884s
+ok  	github.com/QuantumNous/new-api/relay/channel/advancedcustom	0.936s
+?   	github.com/QuantumNous/new-api/relay/channel/ai360	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/ali	0.882s
+ok  	github.com/QuantumNous/new-api/relay/channel/aws	0.888s
+?   	github.com/QuantumNous/new-api/relay/channel/baidu	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/baidu_v2	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/claude	0.882s
+?   	github.com/QuantumNous/new-api/relay/channel/cloudflare	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/codex	0.870s
+?   	github.com/QuantumNous/new-api/relay/channel/cohere	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/coze	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/deepseek	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/dify	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/gemini	0.880s
+?   	github.com/QuantumNous/new-api/relay/channel/jimeng	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/jina	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/lingyiwanwu	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/minimax	0.895s
+?   	github.com/QuantumNous/new-api/relay/channel/mistral	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/mokaai	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/moonshot	0.878s
+?   	github.com/QuantumNous/new-api/relay/channel/newapi	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/ollama	0.866s
+ok  	github.com/QuantumNous/new-api/relay/channel/openai	0.900s
+?   	github.com/QuantumNous/new-api/relay/channel/openrouter	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/palm	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/perplexity	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/replicate	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/siliconflow	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/sub2api	0.873s
+?   	github.com/QuantumNous/new-api/relay/channel/submodel	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/task/jsplugin	2.001s
+?   	github.com/QuantumNous/new-api/relay/channel/task/taskcommon	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/tencent	0.937s
+?   	github.com/QuantumNous/new-api/relay/channel/vertex	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/volcengine	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xai	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xinference	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xunfei	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/zhipu	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/zhipu_4v	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/common	0.692s
+?   	github.com/QuantumNous/new-api/relay/common_handler	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/constant	0.615s
+ok  	github.com/QuantumNous/new-api/relay/helper	3.523s
+ok  	github.com/QuantumNous/new-api/router	1.081s
+ok  	github.com/QuantumNous/new-api/service	3.420s
+ok  	github.com/QuantumNous/new-api/service/authz	0.812s
+?   	github.com/QuantumNous/new-api/service/passkey	[no test files]
+ok  	github.com/QuantumNous/new-api/setting	0.624s
+ok  	github.com/QuantumNous/new-api/setting/billing_setting	0.962s
+ok  	github.com/QuantumNous/new-api/setting/config	0.624s
+?   	github.com/QuantumNous/new-api/setting/console_setting	[no test files]
+?   	github.com/QuantumNous/new-api/setting/marketplace_setting	[no test files]
+ok  	github.com/QuantumNous/new-api/setting/model_setting	0.630s
+ok  	github.com/QuantumNous/new-api/setting/operation_setting	0.629s
+?   	github.com/QuantumNous/new-api/setting/perf_metrics_setting	[no test files]
+?   	github.com/QuantumNous/new-api/setting/performance_setting	[no test files]
+ok  	github.com/QuantumNous/new-api/setting/ratio_setting	0.627s
+ok  	github.com/QuantumNous/new-api/setting/reasoning	0.632s
+ok  	github.com/QuantumNous/new-api/setting/system_setting	0.625s
+ok  	github.com/QuantumNous/new-api/setting/task_pricing_setting	0.632s
+?   	github.com/QuantumNous/new-api/types	[no test files]
+
+web: bun run test --maxWorkers=2 exit0
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+ Test Files  210 passed (210)
+      Tests  2415 passed (2415)
+   Duration  190.59s (transform 282.02s, setup 13.94s, import 132.70s, tests 159.03s, environment 54.11s)
+Frontend typecheck, production build, affected feature/navigation/home/wallet/routes lint passed per browser agent evidence. Entire repository bun run lint remains failing on pre-existing unrelated violations; do not claim clean global lint. Default unconstrained frontend run hit one timeout/worker resource failure; complete bounded-worker rerun passed.
+Independent GOWORK=off go build ./... inside relaykit and inside tokenkit both exit0.
+git diff --check exit0. No reset, restore, delete, or commit of pre-existing work.
+
+LATEST ROOT RERUN after personal-probe and channel cold/stale-cache corrections:
+COMMAND GOWORK=off go test -p 1 ./... -count=1
+EXIT 0
+?   	github.com/QuantumNous/new-api	[no test files]
+ok  	github.com/QuantumNous/new-api/common	0.959s
+?   	github.com/QuantumNous/new-api/common/limiter	[no test files]
+ok  	github.com/QuantumNous/new-api/constant	0.539s
+ok  	github.com/QuantumNous/new-api/controller	50.357s
+ok  	github.com/QuantumNous/new-api/dto	0.532s
+ok  	github.com/QuantumNous/new-api/e2e	1.292s
+ok  	github.com/QuantumNous/new-api/i18n	0.615s
+?   	github.com/QuantumNous/new-api/logger	[no test files]
+ok  	github.com/QuantumNous/new-api/middleware	1.108s
+ok  	github.com/QuantumNous/new-api/model	9.145s
+ok  	github.com/QuantumNous/new-api/oauth	0.727s
+ok  	github.com/QuantumNous/new-api/pkg/billingexpr	0.591s
+?   	github.com/QuantumNous/new-api/pkg/cachex	[no test files]
+?   	github.com/QuantumNous/new-api/pkg/ionet	[no test files]
+ok  	github.com/QuantumNous/new-api/pkg/jsplugin	0.831s
+ok  	github.com/QuantumNous/new-api/pkg/perf_metrics	0.783s
+ok  	github.com/QuantumNous/new-api/pkg/wsmanager	0.631s
+ok  	github.com/QuantumNous/new-api/plugins	1.205s
+ok  	github.com/QuantumNous/new-api/relay	0.996s
+ok  	github.com/QuantumNous/new-api/relay/channel	0.829s
+ok  	github.com/QuantumNous/new-api/relay/channel/advancedcustom	0.908s
+?   	github.com/QuantumNous/new-api/relay/channel/ai360	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/ali	0.836s
+ok  	github.com/QuantumNous/new-api/relay/channel/aws	1.180s
+?   	github.com/QuantumNous/new-api/relay/channel/baidu	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/baidu_v2	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/claude	3.320s
+?   	github.com/QuantumNous/new-api/relay/channel/cloudflare	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/codex	0.798s
+?   	github.com/QuantumNous/new-api/relay/channel/cohere	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/coze	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/deepseek	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/dify	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/gemini	0.801s
+?   	github.com/QuantumNous/new-api/relay/channel/jimeng	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/jina	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/lingyiwanwu	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/minimax	1.201s
+?   	github.com/QuantumNous/new-api/relay/channel/mistral	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/mokaai	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/moonshot	0.833s
+?   	github.com/QuantumNous/new-api/relay/channel/newapi	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/ollama	0.803s
+ok  	github.com/QuantumNous/new-api/relay/channel/openai	1.229s
+?   	github.com/QuantumNous/new-api/relay/channel/openrouter	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/palm	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/perplexity	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/replicate	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/siliconflow	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/sub2api	0.830s
+?   	github.com/QuantumNous/new-api/relay/channel/submodel	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/task/jsplugin	1.907s
+?   	github.com/QuantumNous/new-api/relay/channel/task/taskcommon	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/tencent	0.820s
+?   	github.com/QuantumNous/new-api/relay/channel/vertex	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/volcengine	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xai	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xinference	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xunfei	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/zhipu	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/zhipu_4v	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/common	0.618s
+?   	github.com/QuantumNous/new-api/relay/common_handler	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/constant	0.535s
+ok  	github.com/QuantumNous/new-api/relay/helper	3.854s
+ok  	github.com/QuantumNous/new-api/router	0.984s
+ok  	github.com/QuantumNous/new-api/service	4.081s
+ok  	github.com/QuantumNous/new-api/service/authz	0.747s
+?   	github.com/QuantumNous/new-api/service/passkey	[no test files]
+ok  	github.com/QuantumNous/new-api/setting	0.559s
+ok  	github.com/QuantumNous/new-api/setting/billing_setting	0.911s
+ok  	github.com/QuantumNous/new-api/setting/config	1.389s
+?   	github.com/QuantumNous/new-api/setting/console_setting	[no test files]
+?   	github.com/QuantumNous/new-api/setting/marketplace_setting	[no test files]
+ok  	github.com/QuantumNous/new-api/setting/model_setting	0.562s
+ok  	github.com/QuantumNous/new-api/setting/operation_setting	0.568s
+?   	github.com/QuantumNous/new-api/setting/perf_metrics_setting	[no test files]
+?   	github.com/QuantumNous/new-api/setting/performance_setting	[no test files]
+ok  	github.com/QuantumNous/new-api/setting/ratio_setting	0.550s
+ok  	github.com/QuantumNous/new-api/setting/reasoning	0.564s
+ok  	github.com/QuantumNous/new-api/setting/system_setting	0.557s
+ok  	github.com/QuantumNous/new-api/setting/task_pricing_setting	0.968s
+?   	github.com/QuantumNous/new-api/types	[no test files]
+
+COMMAND GOWORK=off go vet ./...
+EXIT 0
+
+Note: task-executor provider selection correction followed; targeted and final checks recorded separately.
+
+FINAL BACKEND after executor provider selection + purchase masked metadata + deterministic owner fixture:
+COMMAND GOWORK=off go test -p 1 ./... -count=1
+EXIT 0
+?   	github.com/QuantumNous/new-api	[no test files]
+ok  	github.com/QuantumNous/new-api/common	1.076s
+?   	github.com/QuantumNous/new-api/common/limiter	[no test files]
+ok  	github.com/QuantumNous/new-api/constant	0.565s
+ok  	github.com/QuantumNous/new-api/controller	40.271s
+ok  	github.com/QuantumNous/new-api/dto	3.121s
+ok  	github.com/QuantumNous/new-api/e2e	0.911s
+ok  	github.com/QuantumNous/new-api/i18n	0.655s
+?   	github.com/QuantumNous/new-api/logger	[no test files]
+ok  	github.com/QuantumNous/new-api/middleware	1.205s
+ok  	github.com/QuantumNous/new-api/model	7.254s
+ok  	github.com/QuantumNous/new-api/oauth	0.766s
+ok  	github.com/QuantumNous/new-api/pkg/billingexpr	0.625s
+?   	github.com/QuantumNous/new-api/pkg/cachex	[no test files]
+?   	github.com/QuantumNous/new-api/pkg/ionet	[no test files]
+ok  	github.com/QuantumNous/new-api/pkg/jsplugin	0.854s
+ok  	github.com/QuantumNous/new-api/pkg/perf_metrics	0.770s
+ok  	github.com/QuantumNous/new-api/pkg/wsmanager	0.937s
+ok  	github.com/QuantumNous/new-api/plugins	1.499s
+ok  	github.com/QuantumNous/new-api/relay	0.967s
+ok  	github.com/QuantumNous/new-api/relay/channel	0.814s
+ok  	github.com/QuantumNous/new-api/relay/channel/advancedcustom	1.451s
+?   	github.com/QuantumNous/new-api/relay/channel/ai360	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/ali	0.806s
+ok  	github.com/QuantumNous/new-api/relay/channel/aws	0.816s
+?   	github.com/QuantumNous/new-api/relay/channel/baidu	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/baidu_v2	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/claude	0.817s
+?   	github.com/QuantumNous/new-api/relay/channel/cloudflare	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/codex	0.810s
+?   	github.com/QuantumNous/new-api/relay/channel/cohere	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/coze	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/deepseek	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/dify	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/gemini	0.824s
+?   	github.com/QuantumNous/new-api/relay/channel/jimeng	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/jina	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/lingyiwanwu	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/minimax	1.594s
+?   	github.com/QuantumNous/new-api/relay/channel/mistral	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/mokaai	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/moonshot	0.812s
+?   	github.com/QuantumNous/new-api/relay/channel/newapi	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/ollama	0.807s
+ok  	github.com/QuantumNous/new-api/relay/channel/openai	0.843s
+?   	github.com/QuantumNous/new-api/relay/channel/openrouter	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/palm	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/perplexity	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/replicate	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/siliconflow	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/sub2api	1.216s
+?   	github.com/QuantumNous/new-api/relay/channel/submodel	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/task/jsplugin	1.906s
+?   	github.com/QuantumNous/new-api/relay/channel/task/taskcommon	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/channel/tencent	0.828s
+?   	github.com/QuantumNous/new-api/relay/channel/vertex	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/volcengine	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xai	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xinference	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/xunfei	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/zhipu	[no test files]
+?   	github.com/QuantumNous/new-api/relay/channel/zhipu_4v	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/common	0.630s
+?   	github.com/QuantumNous/new-api/relay/common_handler	[no test files]
+ok  	github.com/QuantumNous/new-api/relay/constant	0.529s
+ok  	github.com/QuantumNous/new-api/relay/helper	3.479s
+ok  	github.com/QuantumNous/new-api/router	1.305s
+ok  	github.com/QuantumNous/new-api/service	4.006s
+ok  	github.com/QuantumNous/new-api/service/authz	0.770s
+?   	github.com/QuantumNous/new-api/service/passkey	[no test files]
+ok  	github.com/QuantumNous/new-api/setting	0.957s
+ok  	github.com/QuantumNous/new-api/setting/billing_setting	1.595s
+ok  	github.com/QuantumNous/new-api/setting/config	0.553s
+?   	github.com/QuantumNous/new-api/setting/console_setting	[no test files]
+?   	github.com/QuantumNous/new-api/setting/marketplace_setting	[no test files]
+ok  	github.com/QuantumNous/new-api/setting/model_setting	0.997s
+ok  	github.com/QuantumNous/new-api/setting/operation_setting	0.687s
+?   	github.com/QuantumNous/new-api/setting/perf_metrics_setting	[no test files]
+?   	github.com/QuantumNous/new-api/setting/performance_setting	[no test files]
+ok  	github.com/QuantumNous/new-api/setting/ratio_setting	0.662s
+ok  	github.com/QuantumNous/new-api/setting/reasoning	0.558s
+ok  	github.com/QuantumNous/new-api/setting/system_setting	0.551s
+ok  	github.com/QuantumNous/new-api/setting/task_pricing_setting	0.547s
+?   	github.com/QuantumNous/new-api/types	[no test files]
+
+COMMAND GOWORK=off go vet ./...
+EXIT 0 (no findings)
+COMMAND git diff --check
+EXIT 0
+Final frontend production build after seven-language Reject translation: bun run build EXIT 0. Final gateway build embeds this production output and includes the latest owner/order-bound purchase token metadata query.
+An earlier concurrent root check failed while bun build temporarily cleaned web/dist/index.html, and an ownership fixture depended on external DNS. Build/test sequencing was corrected; only the fixture now uses an already-public IP literal without network access or SSRF relaxation. The final complete backend rerun above passed.
+Final bounded frontend run with two workers had one unrelated usage-log test 20s timeout (209 files/2417 tests passed). A complete single-worker rerun is in progress; no timeout or production behavior was relaxed.
+
+ISOLATED ENVIRONMENT CLEANUP: final gateway bash-43069, Cloudflare tunnel bash-42856 and synthetic mock bash-42867 stopped after real UI linked-order HTTP consumption and both UI-order refunds. Loopback 32180 and 32181 confirmed closed. No shared MySQL/PostgreSQL/Redis container stopped/deleted. No historical business table deleted. UI orders5/6 refunded, plans9/10 unpublished and suspended, final buyer wallet999633777 confirmed through real authenticated GET before shutdown.
+Final frontend default single-worker retry still had exactly one full-run-only localization test timeout (209 files/2417 tests pass); target alone82ms and complete detail-preview file30tests334ms passed unmodified. Now using explicit --pool=forks --maxWorkers=1 --no-file-parallelism, with no source/timeout changes; complete result pending.
+
+FINAL COMPLETE FRONTEND: bash-43073 EXIT 0
+COMMAND bun run test --pool=forks --maxWorkers=1 --no-file-parallelism
+No source changes, no timeout adjustment, no excluded test files/cases.
+$ vitest run "--pool=forks" "--maxWorkers=1" --no-file-parallelism
+
+ RUN  v4.1.10 /Users/goya/Repo/Git/ai-api/web
+
+(node:99549) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/channels/components/__tests__/channel-configuration.test.tsx > plugin loading failure can be retried while built-in providers remain selectable
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/channels/components/__tests__/channel-configuration.test.tsx (88 tests) 23904ms
+   ✓ changing built-in providers updates server-provided URL placeholders without replacing the draft address  928ms
+   ✓ editing type 45 keeps the URL placeholder out of the saved address  392ms
+   ✓ editing type 63 keeps the URL placeholder out of the saved address  393ms
+   ✓ selecting a plugin opens a prefilled channel and creates its explicit binding  387ms
+   ✓ changing plugins preserves credentials and custom settings while applying existing model and address rules  514ms
+   ✓ canceling provider selection or selecting the same provider preserves adjusted models  426ms
+   ✓ Cancel while changing an existing provider returns to the same draft and category  344ms
+   ✓ submitting a missing plugin address focuses its field without leaving creation  329ms
+   ✓ create selects plugin models in the shared model dialog while preserving the built-in connection  445ms
+   ✓ edit selects plugin models in the shared model dialog while preserving the built-in connection  333ms
+   ✓ plugin model selection shares the field state, preserves other sources, and discards canceled changes  386ms
+   ✓ loading a replacement plugin preserves an already selected legacy creation draft  560ms
+   ✓ plugin creation preserves the batch request contract  321ms
+   ✓ plugin creation preserves the multi_to_single request contract  368ms
+   ✓ model discovery discards a response for old credentials and retains manually selected models  372ms
+   ✓ model discovery reports failures inline and allows an empty result to fall back to manual models  412ms
+   ✓ quick options and detailed settings share changes across tabs and save the same configuration  917ms
+   ✓ quick options show only applicable shortcuts when the provider changes  390ms
+   ✓ opening and reselecting an existing plugin preserves its saved configuration  464ms
+   ✓ restoring routing defaults clears the configured indicator for both the block and category  781ms
+   ✓ an invalid edit switches categories and replaces configured styling with the field error  344ms
+   ✓ ordinary edits discover models with saved settings and keep removed draft models available for reselection  468ms
+   ✓ model configuration uses only the current form models and persists changes only when the channel is saved  499ms
+   ✓ model configuration is available for a plugin channel without upstream discovery and is disabled when its model list is empty  314ms
+   ✓ an operator without sensitive write permission can discover saved models and update routing  855ms
+   ✓ fetched upstream models can be redirected in bulk with the model list synced  359ms
+   ✓ on wide screens redirecting a fetched model opens the floating panel beside the drawer and syncs the model list as the alias is typed  519ms
+   ✓ quick redirect expands a panel collapsed in the current session and focuses the new request name  320ms
+   ✓ the redirect panel batch action starts empty and only applies explicitly selected models after preview  574ms
+   ✓ header passthrough quick option confirms before writing the wildcard rule and clears it without asking  654ms
+   ✓ the header override passthrough template button confirms before filling the wildcard rule  414ms
+(node:99629) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/model-badge.test.tsx (186 tests) 12069ms
+   ✓ groups 'perplexity/sonar-pro' under 'Perplexity' and displays its provider icon  314ms
+   ✓ groups 'nvidia/llama-3.1-nemotron-70b-instruct' under 'NVIDIA' and displays its provider icon  304ms
+   ✓ groups 'codex-auto-review' under 'OpenAI' and displays its provider icon  303ms
+   ✓ groups 'claude-sonnet-4' under 'Anthropic' and displays its provider icon  303ms
+   ✓ groups 'gemini-2.5-pro' under 'Gemini' and displays its provider icon  304ms
+   ✓ groups 'grok-4' under 'xAI' and displays its provider icon  303ms
+   ✓ groups 'deepseek-chat' under 'DeepSeek' and displays its provider icon  303ms
+   ✓ groups 'qwen3' under 'Qwen' and displays its provider icon  303ms
+   ✓ groups 'moonshot-v1' under 'Moonshot' and displays its provider icon  304ms
+   ✓ groups 'minimax-m2' under 'MiniMax' and displays its provider icon  303ms
+   ✓ groups 'doubao-pro' under 'Doubao' and displays its provider icon  303ms
+   ✓ groups 'glm-4' under 'Zhipu' and displays its provider icon  303ms
+   ✓ groups 'ernie-4' under 'Baidu' and displays its provider icon  304ms
+   ✓ groups 'yi-large' under 'Yi' and displays its provider icon  303ms
+   ✓ groups 'spark' under 'iFlytek' and displays its provider icon  303ms
+   ✓ groups 'hunyuan-pro' under 'Tencent' and displays its provider icon  304ms
+   ✓ groups 'baichuan2' under 'Baichuan' and displays its provider icon  303ms
+   ✓ groups 'internlm3' under 'InternLM' and displays its provider icon  305ms
+   ✓ groups 'step-3' under 'StepFun' and displays its provider icon  302ms
+   ✓ groups 'mimo-v2' under 'MiMo' and displays its provider icon  304ms
+   ✓ groups 'mistral-large' under 'Mistral' and displays its provider icon  304ms
+   ✓ groups 'llama-3' under 'Meta' and displays its provider icon  305ms
+   ✓ groups 'command-r' under 'Cohere' and displays its provider icon  305ms
+   ✓ groups 'jinaai/custom' under 'Jina' and displays its provider icon  303ms
+   ✓ groups 'baai/bge-m3' under 'BAAI' and displays its provider icon  304ms
+   ✓ groups 'black-forest-labs/flux.1-dev' under 'Black Forest Labs' and displays its provider icon  302ms
+   ✓ groups 'microsoft/phi-4' under 'Microsoft' and displays its provider icon  304ms
+   ✓ groups 'amazon/nova' under 'Amazon' and displays its provider icon  303ms
+   ✓ groups 'ai21/jamba' under 'AI21 Labs' and displays its provider icon  302ms
+   ✓ groups 'stabilityai/custom' under 'Stability AI' and displays its provider icon  303ms
+   ✓ groups 'nousresearch/hermes-3' under 'Nous Research' and displays its provider icon  302ms
+   ✓ groups '360gpt-pro' under '360 AI' and displays its provider icon  303ms
+   ✓ groups 'midjourney' under 'Midjourney' and displays its provider icon  302ms
+   ✓ groups 'kling-v2' under 'Kling' and displays its provider icon  301ms
+   ✓ groups 'vidu-q2' under 'Vidu' and displays its provider icon  303ms
+   ✓ groups 'suno-v4' under 'Suno' and displays its provider icon  303ms
+   ✓ groups 'jimeng-v3' under 'Jimeng' and displays its provider icon  303ms
+(node:99720) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/models/__tests__/visual-billing-editor.test.tsx (35 tests) 6257ms
+   ✓ shows chained tiers as peer rules and edits a later rule without changing precedence  402ms
+   ✓ retains all pricing inputs and switches inside an expanded rule  590ms
+   ✓ builds weekday peak pricing with two time ranges from an empty visual form  1725ms
+     ✓ switches condition tree between token and request prices while preserving drafts  341ms
+   ✓ changes logical groups, negation and branch removal through the visual controls  362ms
+(node:99751) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/channels/components/__tests__/provider-selection.test.tsx > creation hides legacy Zhipu from categories and numeric search while GLM remains selectable
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/channels/components/__tests__/provider-selection.test.tsx (38 tests) 5355ms
+   ✓ creation hides legacy Zhipu from categories and numeric search while GLM remains selectable  488ms
+   ✓ gateway category contains only New API and Sub2API without changing existing categories (plugin permission: true)  300ms
+(node:99799) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/usage-logs/audit/__tests__/viewer.test.tsx > shows the target and business outcome for generic directly in the event cell
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at AuditFilterSelect (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:14:161)
+    at AuditLogFilterBar (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:53:168)
+    at AuditLogViewer (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-viewer.tsx:133:55)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at AuditFilterSelect (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:14:161)
+    at AuditLogFilterBar (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:99:61)
+    at AuditLogViewer (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-viewer.tsx:133:55)
+
+stderr | src/features/usage-logs/audit/__tests__/viewer.test.tsx > uses the shared log toolbar and opens details in a keyboard-accessible dialog without expanding the row
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at AuditFilterSelect (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:14:161)
+    at AuditLogFilterBar (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:75:79)
+    at AuditLogViewer (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-viewer.tsx:133:55)
+
+stderr | src/features/usage-logs/audit/__tests__/viewer.test.tsx > opens on the current token when asked and resets back to it
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+ ✓ src/features/usage-logs/audit/__tests__/viewer.test.tsx (32 tests) 6557ms
+   ✓ shows the target and business outcome for generic directly in the event cell  376ms
+   ✓ filters own access history by result, generation and time and resets pagination  674ms
+   ✓ mobile access history keeps pagination visible and puts result filters in a drawer  332ms
+(node:99915) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/model-pricing/__tests__/editor-currency.test.tsx > loads personal pricing from canonical owned channels and clears the workspace when accounts switch
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+stderr | src/features/model-pricing/__tests__/editor-currency.test.tsx > converts task base charges and second, token and credit prices, including whole-column fill
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:154:66
+    at Array.map (<anonymous>)
+    at TaskBillingPreview (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:143:27)
+    at TaskUsagePricingEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:648:55)
+    at ModelPricingEditorPanel (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/model-pricing-sheet.tsx:556:94)
+
+ ✓ src/features/model-pricing/__tests__/editor-currency.test.tsx (43 tests) 6395ms
+   ✓ uses personal endpoints and provider identity for editor preview and conversion without touching platform settings  452ms
+   ✓ previews legacy conversion in the selected currency and applies only after confirmation  462ms
+   ✓ converts task base charges and second, token and credit prices, including whole-column fill  417ms
+(node:120) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/system-settings/request-policies/__tests__/routing.test.tsx > refreshing settings preserves unsaved rule and retry edits
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/system-settings/request-policies/__tests__/routing.test.tsx (29 tests) 4976ms
+   ✓ editing a rule and retries saves one draft without dropping transforms or extension fields  384ms
+   ✓ global default off updates only inheriting rules without rewriting rule JSON  329ms
+   ✓ switches a rule between inheritance and override while preserving other rules  480ms
+(node:142) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/models/__tests__/metadata-editing.test.tsx > model pricing entry > saves pricing and opens connections for a channel model without creating metadata
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+stderr | src/features/models/__tests__/metadata-editing.test.tsx > model pricing entry > opens pricing directly, keeps it selected after metadata loads, and reopens Edit on metadata
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:452:59)
+    at ModelsDialogs (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/models-dialogs.tsx:50:51)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:626:69)
+    at ModelsDialogs (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/models-dialogs.tsx:50:51)
+
+stderr | src/features/models/__tests__/metadata-editing.test.tsx > model pricing entry > opens pricing directly, keeps it selected after metadata loads, and reopens Edit on metadata
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at ModelsDialogs (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/models-dialogs.tsx:50:51)
+
+stderr | src/features/models/__tests__/metadata-editing.test.tsx > model pricing entry > requires a concrete model for matching rules and protects an unsaved price on close
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+stderr | src/features/models/__tests__/metadata-editing.test.tsx > metadata editing > shows the server reason for a 'business rejection' and preserves the draft for retry
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:461:163)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:461:61)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at FormField (/Users/goya/Repo/Git/ai-api/web/src/components/ui/form.tsx:113:61)
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:452:59)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:626:69)
+
+stderr | src/features/models/__tests__/metadata-editing.test.tsx > metadata editing > shows the server reason for a 'HTTP rejection' and preserves the draft for retry
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:452:59)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:626:69)
+
+ ✓ src/features/models/__tests__/metadata-editing.test.tsx (8 tests) 4213ms
+     ✓ saves pricing and opens connections for a channel model without creating metadata  427ms
+     ✓ opens pricing directly, keeps it selected after metadata loads, and reopens Edit on metadata  454ms
+     ✓ shows the server reason for a 'business rejection' and preserves the draft for retry  346ms
+     ✓ allows an administrator to save metadata without loading or changing system pricing  694ms
+     ✓ keeps metadata drafts while saving pricing independently and preserves the price draft across tabs  1708ms
+(node:147) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/models/__tests__/model-listing.test.tsx > requests channel models and distinguishes catalog policy from availability using compact labels
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:461:163)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:461:61)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at FormField (/Users/goya/Repo/Git/ai-api/web/src/components/ui/form.tsx:113:61)
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:452:59)
+    at ModelsDialogs (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/models-dialogs.tsx:50:51)
+    at Page (/Users/goya/Repo/Git/ai-api/web/src/features/models/__tests__/model-listing.test.tsx:83:61)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:197:36
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at OutletImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:283:36)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:198:26
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at OutletImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:283:36)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:198:26
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at MatchesInner (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Matches.js:34:51)
+    at Matches (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Matches.js:25:103)
+    at RouterProvider (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/RouterProvider.js:41:29)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at ModelMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/drawers/model-mutate-drawer.tsx:626:69)
+    at ModelsDialogs (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/models-dialogs.tsx:50:51)
+    at Page (/Users/goya/Repo/Git/ai-api/web/src/features/models/__tests__/model-listing.test.tsx:83:61)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:197:36
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at OutletImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:283:36)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:198:26
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at OutletImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:283:36)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:198:26
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at MatchesInner (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Matches.js:34:51)
+    at Matches (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Matches.js:25:103)
+    at RouterProvider (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/RouterProvider.js:41:29)
+
+stderr | src/features/models/__tests__/model-listing.test.tsx > requests channel models and distinguishes catalog policy from availability using compact labels
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+stderr | src/features/models/__tests__/model-listing.test.tsx > prefills and creates metadata only when the user explicitly saves it
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+ ✓ src/features/models/__tests__/model-listing.test.tsx (25 tests) 4054ms
+   ✓ requests channel models and distinguishes catalog policy from availability using compact labels  576ms
+   ✓ opens the effective expression breakdown from the price without creating metadata  316ms
+   ✓ filters actual visibility independently of policy and restores filters through browser history  346ms
+(node:154) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/model-pricing/__tests__/editor-layout.test.tsx (8 tests) 2522ms
+   ✓ uses the none cache profile consistently in current billing and draft previews  486ms
+   ✓ uses the standard cache profile consistently in current billing and draft previews  348ms
+   ✓ uses the claude_ttl cache profile consistently in current billing and draft previews  342ms
+   ✓ updates the preview for explicit zero and disabled prices and explains dependent audio controls  474ms
+   ✓ keeps the default pricing workspace shrinkable and saves from its fixed action bar  477ms
+(node:166) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/task-plugins/__tests__/marketplace-install-dialog.test.tsx > loading keeps installation disabled and footer outside the bounded scroll body
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at MarketplaceInstallContent (/Users/goya/Repo/Git/ai-api/web/src/features/task-plugins/components/marketplace-install-dialog.tsx:263:65)
+    at MarketplaceInstallDialog (/Users/goya/Repo/Git/ai-api/web/src/features/task-plugins/components/marketplace-install-dialog.tsx:68:58)
+
+stderr | src/features/task-plugins/__tests__/marketplace-install-dialog.test.tsx > hash mismatch blocks installation and the complete hash can be copied
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+stderr | src/features/task-plugins/__tests__/marketplace-install-dialog.test.tsx > installing 1.0 from active 0.9 shows the target diff and activates the saved version
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+ ✓ src/features/task-plugins/__tests__/marketplace-install-dialog.test.tsx (25 tests) 2641ms
+   ✓ changelog is fetched only after opening its tab and a missing log does not block installation  356ms
+(node:181) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/auth/__tests__/passkey-settings.test.tsx (19 tests) 2152ms
+     ✓ marks mismatched domain https://console.example.com in yellow and clears the warning when corrected  302ms
+(node:190) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/channels/components/__tests__/param-override-editor.test.tsx > clearing and retyping a prune path keeps focus on that row and leaves the next rule unchanged
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at ParamOverrideEditorDialog (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:1625:55)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at RuleEditor (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:2156:66)
+    at ParamOverrideEditorDialog (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:1939:86)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:3396:70
+    at Array.map (<anonymous>)
+    at PruneObjectsEditor (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:3326:28)
+    at RuleEditor (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:2259:76)
+    at ParamOverrideEditorDialog (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:1939:86)
+
+stderr | src/features/channels/components/__tests__/param-override-editor.test.tsx > a newly added prune condition stays editable after deleting another row and survives duplication and JSON round-trip
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at RuleEditor (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:2259:76)
+    at ParamOverrideEditorDialog (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:1939:86)
+
+stderr | src/features/channels/components/__tests__/param-override-editor.test.tsx > a newly added prune condition stays editable after deleting another row and survives duplication and JSON round-trip
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+stderr | src/features/channels/components/__tests__/param-override-editor.test.tsx > switching prune simple and advanced modes retains unfinished rows but saving omits empty paths
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:3396:70
+    at Array.map (<anonymous>)
+    at PruneObjectsEditor (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:3326:28)
+
+stderr | src/features/channels/components/__tests__/param-override-editor.test.tsx > selecting Regex saves a literal Go pattern with the condition flags
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at ConditionEditor (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:2701:68)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:2549:112
+    at Array.map (<anonymous>)
+    at RuleEditor (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:2549:28)
+    at ParamOverrideEditorDialog (/Users/goya/Repo/Git/ai-api/web/src/features/channels/components/dialogs/param-override-editor-dialog.tsx:1939:86)
+
+ ✓ src/features/channels/components/__tests__/param-override-editor.test.tsx (8 tests) 2239ms
+   ✓ clearing and retyping a prune path keeps focus on that row and leaves the next rule unchanged  311ms
+   ✓ a newly added prune condition stays editable after deleting another row and survives duplication and JSON round-trip  613ms
+   ✓ saving an unfinished prune rule is blocked without discarding the draft  301ms
+(node:222) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/security/components/__tests__/access-tokens-card.test.tsx > access tokens card > shows an empty state when there are no tokens
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+stderr | src/features/security/components/__tests__/access-tokens-card.test.tsx > access tokens card > shows the legacy stop date and offers revocation and records for it
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at AuditFilterSelect (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:14:161)
+    at AuditLogFilterBar (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:53:168)
+    at AuditLogViewer (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-viewer.tsx:133:55)
+    at AccessTokensCard (/Users/goya/Repo/Git/ai-api/web/src/features/security/components/access-tokens-card.tsx:422:77)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at AuditFilterSelect (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:14:161)
+    at AuditLogFilterBar (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-filter-bar.tsx:75:79)
+    at AuditLogViewer (/Users/goya/Repo/Git/ai-api/web/src/features/usage-logs/audit/components/audit-log-viewer.tsx:133:55)
+    at AccessTokensCard (/Users/goya/Repo/Git/ai-api/web/src/features/security/components/access-tokens-card.tsx:422:77)
+
+ ✓ src/features/security/components/__tests__/access-tokens-card.test.tsx (16 tests) 2712ms
+     ✓ keeps permissions the catalog no longer offers on a rename and leaves them out of a new grant  411ms
+(node:225) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/security/__tests__/account-security.test.tsx (16 tests) 3303ms
+   ✓ requires verification after username confirmation and cancels without deleting the account  319ms
+(node:270) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/seller/__tests__/seller-listing-package-modes.test.tsx (7 tests) 2412ms
+   ✓ submits a token package with its token total and no quota for that package  667ms
+   ✓ refuses to submit a time package without a price  368ms
+   ✓ submits a time package with its rate and concurrency limits  481ms
+   ✓ switching back to the legacy mode clears the token total it replaced  503ms
+(node:276) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/models/__tests__/metadata-sync.test.tsx > metadata sync preview > explains when no models are syncable and resets pagination when filtering to an empty result
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/models/__tests__/metadata-sync.test.tsx (8 tests) 2138ms
+     ✓ shows additions and field effects and writes only after explicit confirmation  373ms
+     ✓ prioritizes syncable models and selects only eligible records across all pages  457ms
+     ✓ selects and clears changed fields across selected models while keeping new-model imports selected  372ms
+     ✓ preserves field choices and selections outside search and scope filters during bulk selection  435ms
+(node:280) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-update/__tests__/update-checking.test.tsx (31 tests) 1692ms
+     ✓ shares results with maintenance, opens release details by keyboard and returns focus on Escape  351ms
+(node:282) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/system-settings/models/__tests__/group-settings.test.tsx > group settings workspace > filters by description and clears search without discarding edits
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at GroupSelect (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:122:58)
+    at GroupSpecialUsableRulesEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:509:64)
+    at GroupRatioVisualEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:343:64)
+    at GroupRatioForm (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-form.tsx:163:88)
+    at Fixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-settings.test.tsx:77:62)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at GroupNameSelect (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:182:58)
+    at GroupRatioVisualEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:381:68)
+    at GroupRatioForm (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-form.tsx:163:88)
+    at Fixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-settings.test.tsx:77:62)
+
+stderr | src/features/system-settings/models/__tests__/group-settings.test.tsx > group settings workspace > keeps unfinished visibility rules while switching sections and supports keyboard tabs
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at GroupSelect (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:122:58)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:332:68
+    at Array.map (<anonymous>)
+    at GroupSection (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:257:27)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:495:87
+    at Array.map (<anonymous>)
+    at GroupSpecialUsableRulesEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:495:23)
+    at GroupRatioVisualEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:343:64)
+    at GroupRatioForm (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-form.tsx:163:88)
+    at Fixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-settings.test.tsx:77:62)
+
+stderr | src/features/system-settings/models/__tests__/group-settings.test.tsx > group settings workspace > keeps unfinished visibility rules while switching sections and supports keyboard tabs
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at /Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:495:87
+    at Array.map (<anonymous>)
+    at GroupSpecialUsableRulesEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:495:23)
+    at GroupRatioVisualEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:343:64)
+    at GroupRatioForm (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-form.tsx:163:88)
+    at Fixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-settings.test.tsx:77:62)
+
+stderr | src/features/system-settings/models/__tests__/group-settings.test.tsx > group settings workspace > reorders and removes auto groups with named controls and saves across sections
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+stderr | src/features/system-settings/models/__tests__/group-settings.test.tsx > group settings workspace > preserves pricing edits when switching between visual and JSON editors
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at GroupNameSelect (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:182:58)
+    at GroupRatioVisualEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:381:68)
+    at GroupRatioForm (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-form.tsx:163:88)
+    at Fixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-settings.test.tsx:77:62)
+
+stderr | src/features/system-settings/models/__tests__/group-settings.test.tsx > group settings workspace > preserves pricing edits when switching between visual and JSON editors
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Fixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-settings.test.tsx:77:62)
+
+ ✓ src/features/system-settings/models/__tests__/group-settings.test.tsx (9 tests) 1577ms
+     ✓ filters by description and clears search without discarding edits  415ms
+(node:288) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/security/__tests__/enrollment.test.tsx (10 tests) 1310ms
+(node:306) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/keys/components/__tests__/owned-routing.test.tsx > requires a personal channel for new owned keys and submits the selected ID, not a group
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/keys/components/api-keys-mutate-drawer.tsx:490:162)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/keys/components/api-keys-mutate-drawer.tsx:490:60)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at FormField (/Users/goya/Repo/Git/ai-api/web/src/components/ui/form.tsx:113:61)
+    at ApiKeysMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/keys/components/api-keys-mutate-drawer.tsx:472:92)
+
+stderr | src/features/keys/components/__tests__/owned-routing.test.tsx > clears owned selection when switching to platform and requires a new choice on return
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+stderr | src/features/keys/components/__tests__/owned-routing.test.tsx > shows a retryable channel-list failure without discarding legacy routing
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/keys/components/__tests__/owned-routing.test.tsx (9 tests) 1162ms
+   ✓ requires a personal channel for new owned keys and submits the selected ID, not a group  347ms
+(node:309) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/task-plugins/__tests__/plugin-detail-sheet.test.tsx > defaults to overview and switches tabs with the keyboard
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+stderr | src/features/task-plugins/__tests__/plugin-detail-sheet.test.tsx > mounts sandbox on first visit and preserves input when switching tabs
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at PluginSandbox (/Users/goya/Repo/Git/ai-api/web/src/features/task-plugins/components/plugin-sandbox.tsx:68:52)
+    at PluginDetailContent (/Users/goya/Repo/Git/ai-api/web/src/features/task-plugins/components/plugin-detail-sheet.tsx:620:84)
+    at PluginDetailSheet (/Users/goya/Repo/Git/ai-api/web/src/features/task-plugins/components/plugin-detail-sheet.tsx:77:78)
+
+stderr | src/features/task-plugins/__tests__/plugin-detail-sheet.test.tsx > comparison selection shows loading, retries failure, and resets after reopening
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at PluginDetailSheet (/Users/goya/Repo/Git/ai-api/web/src/features/task-plugins/components/plugin-detail-sheet.tsx:77:78)
+
+stderr | src/features/task-plugins/__tests__/plugin-detail-sheet.test.tsx > comparison selection shows loading, retries failure, and resets after reopening
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+ ✓ src/features/task-plugins/__tests__/plugin-detail-sheet.test.tsx (25 tests) 1047ms
+(node:311) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/system-settings/__tests__/pricing-sync.test.tsx > pricing synchronization > previews the expression, rejects a stale save and reloads before applying without residual ratio differences
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/system-settings/__tests__/pricing-sync.test.tsx (9 tests) 1473ms
+     ✓ selects one complete source per model and keeps filtered-out selections  667ms
+     ✓ previews the expression, rejects a stale save and reloads before applying without residual ratio differences  430ms
+(node:313) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/__tests__/lobe-icon.test.tsx (9 tests) 1559ms
+     ✓ loads a named variant with its configured size and accessibility props  315ms
+     ✓ updates the displayed icon when the name changes  613ms
+     ✓ loads the Gemma.Simple variant that is not listed in the standard catalog flags  304ms
+     ✓ loads the LobeHub.Morden variant that is not listed in the standard catalog flags  304ms
+(node:314) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/task-plugins/__tests__/upload-dialog.test.tsx > UploadDialog URL import > keeps Fetch disabled until a URL is typed, then fills the source
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/task-plugins/__tests__/upload-dialog.test.tsx (17 tests) 1041ms
+(node:318) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/components/__tests__/model-mapping-batch-dialog.test.tsx (8 tests) 1017ms
+(node:319) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/auth/__tests__/oauth-settings.test.tsx (11 tests) 1082ms
+(node:335) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/security/components/__tests__/access-token-create-dialog.test.tsx > create access token dialog > requires at least one permission before asking for verification
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/security/components/__tests__/access-token-create-dialog.test.tsx (6 tests) 1137ms
+(node:340) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/api-key-listing.test.tsx (28 tests) 973ms
+(node:346) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/features/usage-logs/components/__tests__/group-filter.test.tsx (12 tests) 928ms
+(node:347) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/audit/__tests__/details.test.tsx (55 tests) 974ms
+(node:349) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/seller/__tests__/seller-channel-provider-flow.test.tsx (8 tests) 797ms
+(node:353) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/keys/components/dialogs/__tests__/cc-switch-dialog.test.tsx > CC Switch model selection > opens Claude models outside the clipping dialog and keeps the dialog open after selection
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/keys/components/dialogs/cc-switch-dialog.tsx:269:65
+    at Array.map (<anonymous>)
+    at CCSwitchDialog (/Users/goya/Repo/Git/ai-api/web/src/features/keys/components/dialogs/cc-switch-dialog.tsx:259:31)
+
+ ✓ src/features/keys/components/dialogs/__tests__/cc-switch-dialog.test.tsx (6 tests) 929ms
+(node:379) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/channels/components/__tests__/inference-status.test.tsx > shows errors, retries on demand and labels preserved data after a failed refresh
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/channels/components/__tests__/inference-status.test.tsx (16 tests) 824ms
+(node:386) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/secure-verification/__tests__/verification-flow.test.tsx (12 tests) 650ms
+(node:396) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/seller/__tests__/seller-channels-table.test.tsx (6 tests) 677ms
+(node:400) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx > shows localized schema explanations in the price table and calculator
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:154:66
+    at Array.map (<anonymous>)
+    at TaskBillingPreview (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:143:27)
+    at TaskUsagePricingEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:648:55)
+
+stderr | src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx > lets users cancel or discard an unsupported expression and its request rules
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:154:66
+    at Array.map (<anonymous>)
+    at TaskBillingPreview (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:143:27)
+    at TaskUsagePricingEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:767:56)
+    at TaskPricingDraft (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx:129:57)
+
+stderr | src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx > lets users cancel or discard an unsupported expression and its request rules
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:154:66
+    at Array.map (<anonymous>)
+    at TaskBillingPreview (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:143:27)
+    at TaskUsagePricingEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:648:55)
+    at TaskPricingDraft (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx:129:57)
+
+stderr | src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx > confirms regeneration of supported expressions and preserves their prices and request rules
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at TaskUsagePricingEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/task-usage-pricing-editor.tsx:767:56)
+    at TaskPricingDraft (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx:129:57)
+
+stderr | src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx > confirms regeneration of supported expressions and preserves their prices and request rules
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at TaskPricingDraft (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx:129:57)
+
+stderr | src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx > limits pricing fields to the resolved video model schema
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+
+ ✓ src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx (10 tests) 818ms
+(node:403) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugins-table.test.tsx (10 tests) 758ms
+(node:408) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/models/__tests__/vendor-management.test.tsx > vendor management > requires a preview and a fresh version after a conflict when clearing model assignments
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at VendorOperationDialog (/Users/goya/Repo/Git/ai-api/web/src/features/models/components/dialogs/vendor-operation-dialog.tsx:168:56)
+
+stderr | src/features/models/__tests__/vendor-management.test.tsx > vendor management > requires a preview and a fresh version after a conflict when clearing model assignments
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/models/__tests__/vendor-management.test.tsx (6 tests) 964ms
+     ✓ renders and searches linked records without conflating rule coverage with record count  400ms
+(node:413) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/channels/components/__tests__/upstream-update-dialog.test.tsx > upstream update preview > detection failures remain visible and retry can show an empty preview
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/channels/components/__tests__/upstream-update-dialog.test.tsx (10 tests) 821ms
+(node:416) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/channels/components/__tests__/table-refresh.test.tsx > a normal user can open the administrator channel creation drawer from My Channels
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/channels/components/__tests__/table-refresh.test.tsx (4 tests) 630ms
+   ✓ a normal user can open the administrator channel creation drawer from My Channels  305ms
+(node:420) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/models/__tests__/plugin-pricing.test.tsx (7 tests) 679ms
+   ✓ keeps provider drafts across tabs and saves nested expressions with the model version  368ms
+(node:422) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/system-settings/request-policies/__tests__/settings.test.tsx > request policy settings > failed initial loading shows a retry action instead of editable fallback values
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/system-settings/request-policies/__tests__/settings.test.tsx (18 tests) 803ms
+(node:436) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/mobile-filter.test.tsx (10 tests) 675ms
+(node:444) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/redemption-codes/components/__tests__/redemptions-export.test.tsx (9 tests) 738ms
+(node:445) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/users/components/dialogs/__tests__/user-binding-dialog.test.tsx (7 tests) 677ms
+     ✓ submits every built-in provider type accepted by the backend  593ms
+(node:447) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/users/components/__tests__/quota-display.test.tsx (10 tests) 611ms
+(node:453) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/components/ui/__tests__/combobox.test.tsx > searchable single selection > keeps the options closed when a dialog autofocuses the input, then opens on click
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at Fixture (/Users/goya/Repo/Git/ai-api/web/src/components/ui/__tests__/combobox.test.tsx:53:155)
+
+stderr | src/components/ui/__tests__/combobox.test.tsx > searchable single selection > honors explicit openOnFocus=true
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+
+stderr | src/components/ui/__tests__/combobox.test.tsx > selected option icons > shows the selected plugin logo and updates it when choosing another plugin
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at PluginSelectionFixture (/Users/goya/Repo/Git/ai-api/web/src/components/ui/__tests__/combobox.test.tsx:247:57)
+
+ ✓ src/components/ui/__tests__/combobox.test.tsx (11 tests) 617ms
+(node:457) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/__tests__/purchase-flow.test.tsx (16 tests) 523ms
+(node:464) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/users/components/__tests__/permissions.test.tsx > root can save an audit grant or revocation after step-up verification (previous=undefined)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/users/components/users-mutate-drawer.tsx:476:162)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at Object.render (/Users/goya/Repo/Git/ai-api/web/src/features/users/components/users-mutate-drawer.tsx:476:60)
+    at Controller (file:///Users/goya/Repo/Git/ai-api/web/node_modules/react-hook-form/dist/index.esm.mjs:603:37)
+    at FormField (/Users/goya/Repo/Git/ai-api/web/src/components/ui/form.tsx:113:61)
+    at UsersMutateDrawer (/Users/goya/Repo/Git/ai-api/web/src/features/users/components/users-mutate-drawer.tsx:467:58)
+
+ ✓ src/features/users/components/__tests__/permissions.test.tsx (4 tests) 527ms
+(node:480) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/pricing-controls.test.tsx (6 tests) 576ms
+(node:510) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/model-cards.test.tsx (32 tests) 588ms
+(node:519) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/task-price-display.test.tsx (19 tests) 365ms
+(node:524) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/general/__tests__/pre-consume-settings.test.tsx (10 tests) 505ms
+(node:525) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/components/__tests__/model-mapping-editor.test.tsx (9 tests) 553ms
+(node:528) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/models/__tests__/request-simulation.test.tsx (8 tests) 510ms
+(node:532) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/components/__tests__/channel-quick-options.test.tsx (18 tests) 378ms
+(node:534) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/features/usage-logs/components/__tests__/billing-source-visibility.test.tsx (6 tests) 518ms
+(node:535) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/components/__tests__/upstream-model-selection.test.tsx (8 tests) 513ms
+(node:562) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/system-settings/models/__tests__/group-pricing-decimals.test.tsx > GroupRatio preserves typed decimals and accepts them as valid numeric ratios
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at GroupSelect (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:122:58)
+    at GroupSpecialUsableRulesEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-special-usable-editor.tsx:509:64)
+    at GroupRatioVisualEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:343:64)
+    at PricingFixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-pricing-decimals.test.tsx:38:155)
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at GroupNameSelect (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:182:58)
+    at GroupRatioVisualEditor (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/group-ratio-visual-editor.tsx:381:68)
+    at PricingFixture (/Users/goya/Repo/Git/ai-api/web/src/features/system-settings/models/__tests__/group-pricing-decimals.test.tsx:38:155)
+
+ ✓ src/features/system-settings/models/__tests__/group-pricing-decimals.test.tsx (2 tests) 458ms
+(node:567) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/system-info/__tests__/system-tasks-panel.test.tsx > keeps filters available and disables cleanup when history is empty
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/system-info/__tests__/system-tasks-panel.test.tsx (6 tests) 439ms
+(node:568) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/seller/__tests__/seller-channel-form-contract.test.tsx (3 tests) 453ms
+(node:597) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/model-pricing/__tests__/save-errors.test.tsx (2 tests) 420ms
+(node:598) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/multi-select/__tests__/selection.test.tsx (10 tests) 455ms
+(node:599) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/dashboard/components/overview/__tests__/setup-guide.test.tsx > overview setup guide > shows usage first and only a header entry when setup is complete
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/dashboard/components/overview/__tests__/setup-guide.test.tsx (6 tests) 464ms
+(node:607) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/mobile-card.test.tsx (15 tests) 413ms
+(node:608) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/operations/__tests__/marketplace-settings-section.test.tsx (5 tests) 434ms
+(node:609) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/features/usage-logs/components/__tests__/log-type-filter.test.tsx (1 test) 316ms
+   ✓ marks only retired log types as deprecated while keeping historical filters selectable  314ms
+(node:613) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/security/__tests__/page.test.tsx > security page migration > places account management on the left and verification and privacy on the right
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+stderr | src/features/security/__tests__/page.test.tsx > security page migration > Profile retains preferences and no longer mounts security controls or requests
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at LanguagePreferencesCard (/Users/goya/Repo/Git/ai-api/web/src/features/profile/components/language-preferences-card.tsx:127:65)
+    at Profile (/Users/goya/Repo/Git/ai-api/web/src/features/profile/index.tsx:78:65)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:197:36
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at OutletImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:283:36)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:198:26
+    at mountMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:8777:23)
+    at Object.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react-dom/cjs/react-dom-client.development.js:26216:18)
+    at process.env.NODE_ENV.exports.useMemo (/Users/goya/Repo/Git/ai-api/web/node_modules/react/cjs/react.development.js:1251:34)
+    at MatchInnerImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:195:22)
+    at MatchView (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:104:27)
+    at MatchImpl (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Match.js:48:25)
+    at MatchesInner (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Matches.js:34:51)
+    at Matches (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/Matches.js:25:103)
+    at RouterProvider (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@tanstack/react-router/dist/esm/RouterProvider.js:41:29)
+
+ ✓ src/features/security/__tests__/page.test.tsx (5 tests) 434ms
+(node:628) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/redemption-codes/components/__tests__/bulk-delete.test.tsx (4 tests) 404ms
+(node:634) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/api-keys-mutate-drawer.test.tsx (2 tests) 323ms
+(node:646) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/api-addresses.test.tsx (5 tests) 405ms
+(node:666) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/otp/__tests__/login-verification.test.tsx (8 tests) 371ms
+(node:668) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/users/components/__tests__/group-filter.test.tsx (2 tests) 423ms
+   ✓ searches only the selected user group and lists all users again after the filter is cleared  359ms
+(node:683) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/secure-verification/__tests__/verification-api.test.ts (15 tests) 361ms
+(node:733) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/marketplace-token-readonly.test.tsx (3 tests) 340ms
+(node:741) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/detail-preview.test.tsx (30 tests) 315ms
+(node:744) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/users/components/__tests__/step-up-verification.test.tsx (3 tests) 326ms
+(node:746) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/package-marketplace/__tests__/management.test.tsx > switching accounts replaces the plan query and closes the prior account editor
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+ ✓ src/features/package-marketplace/__tests__/management.test.tsx (5 tests) 339ms
+(node:771) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/wallet/components/__tests__/wallet-tabs.test.tsx (7 tests) 324ms
+(node:772) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/passkey/__tests__/domain-verification.test.tsx (12 tests) 308ms
+(node:774) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/models/__tests__/model-ratio-table-selection.test.tsx (2 tests) 467ms
+   ✓ keeps the drag-selected model name highlighted when the row click opens the editor  330ms
+(node:844) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/redemption-codes/components/__tests__/redemptions-mutate-drawer.test.tsx (7 tests) 527ms
+(node:935) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/hooks/__tests__/channel-key-disclosure.test.tsx (3 tests) 329ms
+(node:979) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/components/ui/__tests__/portal-container.test.tsx > popups inside a drawer > renders combobox options inside the drawer dialog and clicking one applies it without closing the drawer
+Base UI: A component that acts as a button expected a non-<button> because the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI applies non-native attributes and handlers, which can add unintended extra attributes (such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set `nativeButton` to `true`.
+    at Button (/Users/goya/Repo/Git/ai-api/web/src/components/ui/button.tsx:65:57)
+    at InputGroupButton (/Users/goya/Repo/Git/ai-api/web/src/components/ui/input-group.tsx:91:57)
+    at ComboboxInput (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:287:80)
+    at OptionCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:124:63)
+    at Combobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/combobox.tsx:60:88)
+    at ProviderCombobox (/Users/goya/Repo/Git/ai-api/web/src/components/ui/__tests__/portal-container.test.tsx:42:57)
+
+ ✓ src/components/ui/__tests__/portal-container.test.tsx (4 tests) 339ms
+(node:982) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/seller/__tests__/seller-listings-edit-wiring.test.tsx (1 test) 334ms
+   ✓ opens the shared drawer in update mode when a listing row is edited  333ms
+(node:991) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/components/__tests__/responses-websocket-setting.test.tsx (23 tests) 267ms
+(node:992) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/models/__tests__/model-deletion.test.tsx (8 tests) 320ms
+(node:994) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/maintenance/__tests__/log-settings.test.tsx (4 tests) 302ms
+(node:1015) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/package-marketplace/__tests__/purchase.test.tsx (3 tests) 275ms
+(node:1018) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/seller/__tests__/seller-channel-test-dialog.test.tsx (3 tests) 288ms
+(node:1019) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/features/usage-logs/components/__tests__/export-dialog.test.tsx (6 tests) 292ms
+(node:1021) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/data-table/toolbar/__tests__/mobile-filter.test.tsx (4 tests) 252ms
+(node:1024) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/playground/components/message/__tests__/playground-message-editor.test.tsx (5 tests) 230ms
+(node:1025) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/auto-group-order-editor.test.tsx (7 tests) 202ms
+(node:1027) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | src/features/task-plugins/__tests__/plugin-changelog-panel.test.tsx > a release without a changelog shows the shared empty state
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/features/task-plugins/__tests__/plugin-changelog-panel.test.tsx (6 tests) 208ms
+(node:1029) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/floating-window/__tests__/floating-window.test.tsx (7 tests) 141ms
+(node:1030) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > a failed route chunk reloads once, then displays an error without a fake HTTP status: 'Loading chunk 42 failed. (error: /sta…'
+Error [ChunkLoadError]: Loading chunk 42 failed. (error: /static/js/async/42.old.js)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/errors/__tests__/general-error.test.tsx:71:48
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async VitestModuleEvaluator._runInlinedModule (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/module-evaluator.js:206:4)
+    at async VitestModuleRunner.directRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1258:59)
+    at async VitestModuleRunner.cachedRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1165:73)
+    at async VitestModuleRunner.import (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1119:10)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2457:5
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/chunks/base.B6Opl8PE.js:90:5 {
+  [stack]: [Getter/Setter],
+  [message]: 'Loading chunk 42 failed. (error: /static/js/async/42.old.js)',
+  name: 'ChunkLoadError'
+}
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > a failed route chunk reloads once, then displays an error without a fake HTTP status: 'Loading chunk 42 failed. (error: /sta…'
+Error [ChunkLoadError]: Loading chunk 42 failed. (error: /static/js/async/42.old.js)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/errors/__tests__/general-error.test.tsx:71:48
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async VitestModuleEvaluator._runInlinedModule (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/module-evaluator.js:206:4)
+    at async VitestModuleRunner.directRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1258:59)
+    at async VitestModuleRunner.cachedRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1165:73)
+    at async VitestModuleRunner.import (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1119:10)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2457:5
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/chunks/base.B6Opl8PE.js:90:5 {
+  [stack]: [Getter/Setter],
+  [message]: 'Loading chunk 42 failed. (error: /static/js/async/42.old.js)',
+  name: 'ChunkLoadError'
+}
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > a failed route chunk reloads once, then displays an error without a fake HTTP status: 'Loading CSS chunk 42 failed. (/static…'
+Error: Loading CSS chunk 42 failed. (/static/css/42.old.css)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/errors/__tests__/general-error.test.tsx:71:166
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async VitestModuleEvaluator._runInlinedModule (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/module-evaluator.js:206:4)
+    at async VitestModuleRunner.directRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1258:59)
+    at async VitestModuleRunner.cachedRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1165:73)
+    at async VitestModuleRunner.import (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1119:10)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2457:5
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/chunks/base.B6Opl8PE.js:90:5 {
+  [stack]: [Getter/Setter],
+  [message]: 'Loading CSS chunk 42 failed. (/static/css/42.old.css)',
+  code: 'CSS_CHUNK_LOAD_FAILED'
+}
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > a failed route chunk reloads once, then displays an error without a fake HTTP status: 'Loading CSS chunk 42 failed. (/static…'
+Error: Loading CSS chunk 42 failed. (/static/css/42.old.css)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/errors/__tests__/general-error.test.tsx:71:166
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async VitestModuleEvaluator._runInlinedModule (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/module-evaluator.js:206:4)
+    at async VitestModuleRunner.directRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1258:59)
+    at async VitestModuleRunner.cachedRequest (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1165:73)
+    at async VitestModuleRunner.import (file:///Users/goya/Repo/Git/ai-api/web/node_modules/vite/dist/node/module-runner.js:1119:10)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2457:5
+    at async collectTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2433:3)
+    at async startTests (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:3278:17)
+    at async file:///Users/goya/Repo/Git/ai-api/web/node_modules/vitest/dist/chunks/base.B6Opl8PE.js:90:5 {
+  [stack]: [Getter/Setter],
+  [message]: 'Loading CSS chunk 42 failed. (/static/css/42.old.css)',
+  code: 'CSS_CHUNK_LOAD_FAILED'
+}
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > failed and repeated intent preloads keep the current page usable until navigation
+Error [ChunkLoadError]: Loading chunk 43 failed. (missing: /43.js)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/errors/__tests__/general-error.test.tsx:95:30
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64 {
+  [stack]: [Getter/Setter],
+  [message]: 'Loading chunk 43 failed. (missing: /43.js)',
+  name: 'ChunkLoadError'
+}
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > non-chunk errors preserve their actual HTTP status (undefined) without reloading
+Error: Render failed
+    at /Users/goya/Repo/Git/ai-api/web/src/features/errors/__tests__/general-error.test.tsx:116:52
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2027:60
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10) {
+  [stack]: [Getter/Setter],
+  [message]: 'Render failed'
+}
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > non-chunk errors preserve their actual HTTP status (429) without reloading
+{ response: { status: 429 } }
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > non-chunk errors preserve their actual HTTP status (500) without reloading
+{ response: { status: 500 } }
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+Not implemented: Window's scrollTo() method
+stderr | src/features/errors/__tests__/general-error.test.tsx > a chunk failure with blocked session storage shows the error without risking a reload loop
+Error [ChunkLoadError]: Loading chunk 44 failed. (error: /44.js)
+    at /Users/goya/Repo/Git/ai-api/web/src/features/errors/__tests__/general-error.test.tsx:144:30
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)
+    at file:///Users/goya/Repo/Git/ai-api/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2955:64 {
+  [stack]: [Getter/Setter],
+  [message]: 'Loading chunk 44 failed. (error: /44.js)',
+  name: 'ChunkLoadError'
+}
+
+The above error occurred in the <Lazy> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: Error in route match: __root__/
+
+ ✓ src/features/errors/__tests__/general-error.test.tsx (7 tests) 156ms
+(node:1031) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ scripts/oxlint/__tests__/intl-locale.test.ts (26 tests) 162ms
+(node:1033) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/quota-adjustment.test.tsx (5 tests) 196ms
+(node:1034) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/models/__tests__/tool-price-validation.test.tsx (1 test) 197ms
+(node:1037) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/cost-display.test.tsx (15 tests) 185ms
+(node:1038) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/__tests__/status-query.test.tsx (11 tests) 173ms
+(node:1039) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/components/__tests__/channels-columns-status-tooltip-content.test.tsx (1 test) 173ms
+(node:1040) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/context/__tests__/theme-preferences.test.tsx (11 tests) 151ms
+(node:1041) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/wallet/__tests__/copy.test.tsx (3 tests) 165ms
+(node:1043) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/performance-metrics/__tests__/summary.test.tsx (7 tests) 165ms
+(node:1045) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/api-key-group-combobox.test.tsx (3 tests) 142ms
+(node:1046) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/marketplace-panel.test.tsx (4 tests) 141ms
+(node:1051) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/__tests__/date-picker-locale.test.tsx (2 tests) 169ms
+(node:1067) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/request-policies/__tests__/channel-health-layout.test.tsx (3 tests) 148ms
+(node:1070) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugin-icon-image.test.tsx (8 tests) 158ms
+(node:1079) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/security/components/__tests__/privacy-card.test.tsx (3 tests) 137ms
+(node:1080) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/usage-facts.test.tsx (6 tests) 146ms
+(node:1085) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/ai-elements/__tests__/code-block-editor.test.tsx (2 tests) 131ms
+(node:1096) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugin-card.test.tsx (15 tests) 122ms
+(node:1099) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/ui/__tests__/label.test.tsx (3 tests) 128ms
+(node:1102) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/ui/__tests__/dialog-layout.test.tsx (3 tests) 110ms
+(node:1108) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/ai-elements/__tests__/response-fade-render.test.tsx (6 tests) 123ms
+(node:1117) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/usage-schema-table.test.tsx (4 tests) 107ms
+(node:1119) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/data-table/core/__tests__/pagination.test.tsx (3 tests) 103ms
+(node:1137) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/json-code-editor/__tests__/json-code-editor.test.tsx (4 tests) 113ms
+(node:1138) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/multi-select/__tests__/option-hint.test.tsx (1 test) 105ms
+(node:1139) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/multi-select/__tests__/option-icon.test.tsx (1 test) 112ms
+(node:1142) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/home/components/__tests__/marketplace-home.test.tsx (1 test) 136ms
+(node:1224) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/website.test.tsx (3 tests) 128ms
+(node:1307) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/api-key-group-cell.test.tsx (9 tests) 141ms
+(node:1310) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/profile/__tests__/settings.test.tsx (7 tests) 108ms
+(node:1311) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/components/__tests__/marketplace-quota-cell.test.tsx (3 tests) 88ms
+(node:1312) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/wallet/lib/__tests__/payment-icons.test.tsx (4 tests) 124ms
+(node:1317) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/reject-reason.test.tsx (2 tests) 102ms
+(node:1343) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/data-table/toolbar/__tests__/unwired-filter-state.test.tsx (2 tests) 76ms
+(node:1362) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/components/buyer/__tests__/buyer-orders-mobile.test.tsx (1 test) 65ms
+(node:1375) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/ui/__tests__/markdown.test.tsx (4 tests) 62ms
+(node:1376) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/components/__tests__/task-artifacts-cell.test.tsx (3 tests) 57ms
+(node:1387) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/marketplace-plugin-logo.test.tsx (5 tests) 47ms
+(node:1388) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/__tests__/datetime-picker-time.test.tsx (4 tests) 46ms
+(node:1393) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugin-changelog.test.ts (49 tests) 39ms
+(node:1394) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/security/components/__tests__/login-session-item.test.tsx (1 test) 37ms
+(node:1397) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/lib/__tests__/billing-expression.test.ts (78 tests) 37ms
+(node:1400) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/layout/components/__tests__/system-brand.test.tsx (1 test) 33ms
+(node:1403) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/hooks/__tests__/sidebar-config.test.tsx (18 tests) 74ms
+(node:1406) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/components/channel-type-badge.test.tsx (4 tests) 33ms
+(node:1407) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/__tests__/server-error-notifications.test.ts (21 tests) 34ms
+(node:1410) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/lib/__tests__/oauth-popup.test.ts (8 tests) 25ms
+(node:1411) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/dynamic-price.test.ts (33 tests) 24ms
+(node:1412) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/dashboard/lib/flow.test.ts (26 tests) 19ms
+(node:1413) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/task-matrix-display.test.ts (19 tests) 24ms
+(node:1494) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugin-meta-preview.test.ts (39 tests) 26ms
+(node:1499) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/lib/__tests__/validation.test.ts (36 tests) 22ms
+(node:1500) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/hooks/__tests__/use-redirect-panel-placement.test.tsx (3 tests) 21ms
+(node:1502) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/hooks/__tests__/top-nav-marketplace.test.tsx (6 tests) 19ms
+(node:1503) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/lib/__tests__/export.test.ts (6 tests) 16ms
+(node:1505) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/api.test.ts (6 tests) 16ms
+(node:1511) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/dashboard/lib/__tests__/charts.test.ts (9 tests) 14ms
+(node:1512) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/task-matrix.test.ts (26 tests) 13ms
+(node:1514) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/ai-elements/__tests__/response-fade.test.ts (11 tests) 16ms
+(node:1516) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/task-expr.test.ts (13 tests) 12ms
+(node:1519) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/__tests__/breakdown-tier-match.test.ts (5 tests) 10ms
+(node:1520) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/inference-status.test.ts (5 tests) 8ms
+(node:1521) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/package-marketplace/__tests__/plan-contract.test.ts (9 tests) 7ms
+(node:1522) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/auth-session.test.ts (10 tests) 9ms
+(node:1523) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/__tests__/localized-text.test.ts (12 tests) 8ms
+(node:1541) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/model-naming-patterns.test.ts (5 tests) 8ms
+(node:1542) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/keys/lib/__tests__/auto-group-form.test.ts (16 tests) 8ms
+(node:1545) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/new-api-channel.test.ts (11 tests) 7ms
+(node:1546) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugin-url.test.ts (19 tests) 7ms
+(node:1549) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/__tests__/http-cache.test.ts (2 tests) 6ms
+(node:1550) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/marketplace.test.ts (64 tests) 6ms
+(node:1551) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/model-pricing/__tests__/pricing.test.ts (8 tests) 6ms
+(node:1552) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/pricing/lib/__tests__/time-rule-expr.test.ts (32 tests) 8ms
+(node:1553) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugin-icon-file.test.ts (8 tests) 6ms
+(node:1554) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-update/__tests__/releases.test.ts (23 tests) 5ms
+(node:1555) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/playground/lib/storage/__tests__/storage.test.ts (3 tests) 4ms
+(node:1560) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/server-error-message.test.ts (6 tests) 4ms
+(node:1561) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/__tests__/artifacts.test.ts (12 tests) 4ms
+(node:1562) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/__tests__/owned-channel-api.test.ts (4 tests) 4ms
+(node:1563) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/model-group-selector/__tests__/group-detail.test.ts (2 tests) 4ms
+(node:1565) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/model-mapping-rules.test.ts (7 tests) 3ms
+(node:1566) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/enabled-option.test.ts (2 tests) 3ms
+(node:1567) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/header-passthrough.test.ts (20 tests) 3ms
+(node:1568) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/dashboard/lib/flow-selection.test.ts (5 tests) 3ms
+(node:1570) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/json-code-editor/__tests__/json-code-editor-utils.test.ts (7 tests) 3ms
+(node:1571) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/legacy-route.test.ts (6 tests) 4ms
+(node:1572) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/channel-field-update.test.ts (4 tests) 3ms
+(node:1573) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/lib/oauth-bind-window.test.ts (5 tests) 3ms
+(node:1576) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/task-plugins/__tests__/plugin-icon.test.ts (14 tests) 4ms
+(node:1577) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/marketplace/lib/__tests__/operator-limits.test.ts (7 tests) 3ms
+(node:1578) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/playground/hooks/use-stream-request.test.ts (4 tests) 3ms
+(node:1579) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/task-plugin-base-url.test.ts (9 tests) 3ms
+(node:1580) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/lib/auth-redirect.test.ts (6 tests) 3ms
+(node:1585) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/lib/__tests__/token-name.test.ts (2 tests) 3ms
+(node:1588) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/lib/__tests__/oauth-callback-mode.test.ts (11 tests) 3ms
+(node:1589) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/i18n/languages.test.ts (3 tests) 3ms
+(node:1590) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/models/__tests__/group-auto-limit-validation.test.ts (2 tests) 2ms
+(node:1591) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/lib/__tests__/response-model.test.ts (17 tests) 3ms
+(node:1592) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/channel-type-options.test.ts (2 tests) 3ms
+(node:1593) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/wallet/lib/payment.test.ts (3 tests) 3ms
+(node:1594) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/security/components/__tests__/login-session-utils.test.ts (7 tests) 3ms
+(node:1595) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/lib/__tests__/billing-source.test.ts (7 tests) 3ms
+(node:1596) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/auth/lib/telegram-login.test.ts (2 tests) 2ms
+(node:1597) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/lib/__tests__/tool-surcharge.test.ts (5 tests) 3ms
+(node:1598) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/channels/lib/__tests__/channel-table-row-id.test.ts (2 tests) 2ms
+(node:1599) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/wallet/hooks/use-payment.test.ts (1 test) 3ms
+(node:1600) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/model-group-selector/__tests__/layout.test.ts (3 tests) 3ms
+(node:1602) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/__tests__/task-details.test.ts (3 tests) 2ms
+(node:1603) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/components/ui/dropdown-menu.test.tsx (2 tests) 3ms
+(node:1605) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/__tests__/access.test.ts (2 tests) 2ms
+(node:1606) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/usage-logs/__tests__/mobile-layout.test.ts (1 test) 3ms
+(node:1607) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/features/system-settings/__tests__/task-public-address.test.ts (2 tests) 3ms
+
+ Test Files  210 passed (210)
+      Tests  2418 passed (2418)
+   Start at  16:00:50
+   Duration  343.41s (transform 336.38s, setup 12.25s, import 117.65s, tests 148.26s, environment 49.43s)
+
+
+Final status: complete frontend 210 files / 2418 tests PASS; prior full-run-only timeout is preserved above, not hidden. Exact cause not attributed; explicit isolated fork workers succeeded.

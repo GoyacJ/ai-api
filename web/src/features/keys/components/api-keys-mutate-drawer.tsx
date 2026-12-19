@@ -34,6 +34,8 @@ import {
   sideDrawerHeaderClassName,
   sideDrawerSwitchItemClassName,
 } from '@/components/drawer-layout'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
 import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import {
@@ -41,6 +43,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { Combobox } from '@/components/ui/combobox'
 import {
   Form,
   FormControl,
@@ -51,6 +54,14 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Sheet,
   SheetClose,
@@ -80,6 +91,7 @@ import {
   getTokenAutoGroups,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
+import { useTokenOwnedChannels } from '../hooks/use-token-owned-channels'
 import {
   getApiKeyFormSchema,
   type ApiKeyFormValues,
@@ -195,9 +207,10 @@ export function ApiKeysMutateDrawer({
     Number(autoGroupsData?.data?.max_count) > 0
       ? Number(autoGroupsData?.data?.max_count)
       : 5
+  const originalToken = apiKeyData?.data ?? currentRow
   const schema = useMemo(
-    () => getApiKeyFormSchema(t, maxAutoGroups),
-    [t, maxAutoGroups]
+    () => getApiKeyFormSchema(t, maxAutoGroups, originalToken),
+    [t, maxAutoGroups, originalToken]
   )
 
   const form = useForm<ApiKeyFormValues>({
@@ -265,6 +278,19 @@ export function ApiKeysMutateDrawer({
     isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
   const isFormInitialized = initializedTarget === formTarget
   const selectedGroup = form.watch('group')
+  const selectedRouteScope = form.watch('route_scope')
+  const legacyOwnedGroup = form.watch('owned_group')
+  const ownedChannelsQuery = useTokenOwnedChannels(
+    open && selectedRouteScope === 'owned'
+  )
+  const ownedChannelOptions = useMemo(
+    () =>
+      (ownedChannelsQuery.data ?? []).map((channel) => ({
+        value: String(channel.id),
+        label: `${channel.name} (#${channel.id})`,
+      })),
+    [ownedChannelsQuery.data]
+  )
 
   // Correct group after groups load: if the form value is not in available groups, fall back
   useEffect(() => {
@@ -421,35 +447,167 @@ export function ApiKeysMutateDrawer({
 
               <FormField
                 control={form.control}
-                name='group'
+                name='route_scope'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('Group')}</FormLabel>
-                    <FormControl>
-                      <ApiKeyGroupCombobox
-                        options={groups}
-                        value={field.value}
-                        onValueChange={(group) => {
-                          field.onChange(group)
-                          if (group === 'auto') {
-                            form.setValue('cross_group_retry', true, {
-                              shouldDirty: true,
-                            })
-                            return
-                          }
+                    <FormLabel>{t('Routing source')}</FormLabel>
+                    <Select
+                      value={field.value || 'platform'}
+                      onValueChange={(value) => {
+                        // '' and 'platform' are the same behaviour; store the
+                        // explicit value the server understands.
+                        const next = value === 'owned' ? 'owned' : 'platform'
+                        field.onChange(next)
+                        if (next === 'owned') {
+                          // A self-use token has no platform group or
+                          // cross-group retry: those describe platform routing.
                           form.setValue('cross_group_retry', false, {
                             shouldDirty: true,
                           })
-                        }}
-                        placeholder={t('Select a group')}
-                      />
-                    </FormControl>
+                          return
+                        }
+                        form.setValue('owned_channel_id', 0, {
+                          shouldDirty: true,
+                        })
+                        form.setValue('owned_group', '', {
+                          shouldDirty: true,
+                        })
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger className='w-full'>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          <SelectItem value='platform'>
+                            {t('Platform channels')}
+                          </SelectItem>
+                          <SelectItem value='owned'>
+                            {t('My channels')}
+                          </SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {t(
+                        'Platform channels use the shared pool. My channels pin this key to one personal channel.'
+                      )}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              {selectedGroup === 'auto' && (
+              {selectedRouteScope === 'owned' && (
+                <FormField
+                  control={form.control}
+                  name='owned_channel_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Personal channel')}</FormLabel>
+                      {legacyOwnedGroup && !field.value && (
+                        <FormDescription>
+                          {t('Legacy group: {{group}}', {
+                            group: legacyOwnedGroup,
+                          })}{' '}
+                          {t(
+                            'Keep this saved group or select a personal channel to migrate. New group routing is no longer available.'
+                          )}
+                        </FormDescription>
+                      )}
+                      <FormControl>
+                        <Combobox
+                          ref={field.ref}
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          options={ownedChannelOptions}
+                          value={field.value ? String(field.value) : ''}
+                          onValueChange={(value) => {
+                            field.onChange(Number(value) || 0)
+                            form.setValue('owned_group', '', {
+                              shouldDirty: true,
+                            })
+                          }}
+                          disabled={
+                            ownedChannelsQuery.isPending ||
+                            ownedChannelsQuery.isError ||
+                            ownedChannelOptions.length === 0
+                          }
+                          placeholder={t(
+                            'Select one of your personal channels'
+                          )}
+                          emptyText={t('No personal channels found')}
+                        />
+                      </FormControl>
+                      {ownedChannelsQuery.isFetching && (
+                        <LoadingState
+                          inline
+                          size='sm'
+                          message={t('Loading...')}
+                        />
+                      )}
+                      {ownedChannelsQuery.isError && (
+                        <ErrorState
+                          className='min-h-0 p-3'
+                          title={t('Unable to load personal channels')}
+                          onRetry={() => void ownedChannelsQuery.refetch()}
+                        />
+                      )}
+                      {!ownedChannelsQuery.isPending &&
+                        !ownedChannelsQuery.isError &&
+                        ownedChannelOptions.length === 0 && (
+                          <FormDescription>
+                            {t(
+                              'No personal channels found. Create a personal channel first.'
+                            )}
+                          </FormDescription>
+                        )}
+                      <FormDescription>
+                        {t(
+                          'Requests use only this personal channel. Platform and marketplace channels are not available here.'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {selectedRouteScope !== 'owned' && (
+                <FormField
+                  control={form.control}
+                  name='group'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Group')}</FormLabel>
+                      <FormControl>
+                        <ApiKeyGroupCombobox
+                          options={groups}
+                          value={field.value}
+                          onValueChange={(group) => {
+                            field.onChange(group)
+                            if (group === 'auto') {
+                              form.setValue('cross_group_retry', true, {
+                                shouldDirty: true,
+                              })
+                              return
+                            }
+                            form.setValue('cross_group_retry', false, {
+                              shouldDirty: true,
+                            })
+                          }}
+                          placeholder={t('Select a group')}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {selectedGroup === 'auto' && selectedRouteScope !== 'owned' && (
                 <FormField
                   control={form.control}
                   name='auto_groups'
@@ -490,7 +648,7 @@ export function ApiKeysMutateDrawer({
                 />
               )}
 
-              {selectedGroup === 'auto' && (
+              {selectedGroup === 'auto' && selectedRouteScope !== 'owned' && (
                 <FormField
                   control={form.control}
                   name='cross_group_retry'

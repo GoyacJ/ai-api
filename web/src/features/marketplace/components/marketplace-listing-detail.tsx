@@ -35,11 +35,17 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getPublicListing, isMarketplaceDisabledError } from '../api'
-import { formatDurationSeconds, isListingPurchasable } from '../lib'
-import { marketplaceQueryKeys } from '../query-keys'
 import { ListingModelPriceTable } from '../components/listing-model-price-table'
 import { MarketplaceUnavailableState } from '../components/marketplace-unavailable'
+import {
+  PackageModeBadge,
+  PackageQuantity,
+  PackageTerms,
+} from '../components/package-summary'
 import { PurchaseDialog } from '../components/purchase-dialog'
+import { isListingPurchasable } from '../lib'
+import { marketplaceQueryKeys } from '../query-keys'
+import { ListingEndpointEligibility } from './listing-endpoint-eligibility'
 
 export function MarketplaceListingDetail(props: { listingId: number }) {
   const { t } = useTranslation()
@@ -129,7 +135,11 @@ export function MarketplaceListingDetail(props: { listingId: number }) {
               )}
               <div className='flex flex-wrap gap-2'>
                 <Badge
-                  variant={listing.upstream_mode === 'custom' ? 'destructive' : 'secondary'}
+                  variant={
+                    listing.upstream_mode === 'custom'
+                      ? 'destructive'
+                      : 'secondary'
+                  }
                 >
                   {listing.upstream_mode === 'custom'
                     ? t('Custom upstream')
@@ -143,23 +153,33 @@ export function MarketplaceListingDetail(props: { listingId: number }) {
 
             <Card>
               <CardHeader>
-                <CardTitle className='text-base'>
-                  {t('Reputation')}
-                </CardTitle>
+                <CardTitle className='text-base'>{t('Reputation')}</CardTitle>
               </CardHeader>
               <CardContent>
                 <dl className='grid gap-3 text-sm sm:grid-cols-3'>
                   <div>
-                    <dt className='text-muted-foreground'>{t('Completed orders')}</dt>
-                    <dd className='font-semibold tabular-nums'>{listing.stats.completed_orders}</dd>
+                    <dt className='text-muted-foreground'>
+                      {t('Completed orders')}
+                    </dt>
+                    <dd className='font-semibold tabular-nums'>
+                      {listing.stats.completed_orders}
+                    </dd>
                   </div>
                   <div>
-                    <dt className='text-muted-foreground'>{t('Refund rate')}</dt>
-                    <dd className='font-semibold tabular-nums'>{formatNumber(listing.stats.refund_rate * 100)}%</dd>
+                    <dt className='text-muted-foreground'>
+                      {t('Refund rate')}
+                    </dt>
+                    <dd className='font-semibold tabular-nums'>
+                      {formatNumber(listing.stats.refund_rate * 100)}%
+                    </dd>
                   </div>
                   <div>
-                    <dt className='text-muted-foreground'>{t('Probe success rate')}</dt>
-                    <dd className='font-semibold tabular-nums'>{formatNumber(listing.stats.probe_success_rate * 100)}%</dd>
+                    <dt className='text-muted-foreground'>
+                      {t('Probe success rate')}
+                    </dt>
+                    <dd className='font-semibold tabular-nums'>
+                      {formatNumber(listing.stats.probe_success_rate * 100)}%
+                    </dd>
                   </div>
                 </dl>
               </CardContent>
@@ -181,6 +201,9 @@ export function MarketplaceListingDetail(props: { listingId: number }) {
                 <CardTitle className='text-base'>{t('Packages')}</CardTitle>
               </CardHeader>
               <CardContent className='space-y-2'>
+                {listing.endpoints && listing.endpoints.length > 0 ? (
+                  <ListingEndpointEligibility endpoints={listing.endpoints} />
+                ) : null}
                 {listing.packages.length === 0 ? (
                   <p className='text-muted-foreground text-sm'>
                     {t('This listing has no packages yet')}
@@ -192,17 +215,14 @@ export function MarketplaceListingDetail(props: { listingId: number }) {
                       className='flex items-center justify-between gap-4 rounded-lg border p-3'
                     >
                       <div className='min-w-0'>
-                        <p className='text-sm font-medium'>
-                          {formatQuota(pkg.quota)}
-                        </p>
-                        <p className='text-muted-foreground text-xs'>
-                          {t('Valid for {{duration}}', {
-                            duration: formatDurationSeconds(
-                              pkg.duration_seconds,
-                              t
-                            ),
-                          })}
-                        </p>
+                        <div className='flex flex-wrap items-center gap-2'>
+                          <PackageQuantity
+                            pkg={pkg}
+                            className='text-sm font-medium'
+                          />
+                          <PackageModeBadge mode={pkg.mode} />
+                        </div>
+                        <PackageTerms pkg={pkg} />
                       </div>
                       <span className='shrink-0 font-semibold tabular-nums'>
                         {formatQuota(pkg.price)}

@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-/* eslint-disable react-refresh/only-export-components */
 import { useQueryClient } from '@tanstack/react-query'
 import React, {
   createContext,
@@ -26,8 +25,10 @@ import React, {
   useMemo,
 } from 'react'
 
+/* eslint-disable react-refresh/only-export-components */
+import { useChannelManagement } from '@/features/channels/channel-management-context'
+
 import { useChannelUpstreamUpdates } from '../hooks/use-channel-upstream-updates'
-import { channelsQueryKeys } from '../lib'
 import type { Channel } from '../types'
 
 // ============================================================================
@@ -81,6 +82,8 @@ const ChannelsContext = createContext<ChannelsContextType | undefined>(
 // ============================================================================
 
 export function ChannelsProvider({ children }: { children: React.ReactNode }) {
+  const { queryKeys: channelsQueryKeys } = useChannelManagement()
+
   const [open, setOpen] = useState<DialogType>(null)
   const [currentRow, setCurrentRow] = useState<Channel | null>(null)
   const [currentTag, setCurrentTag] = useState<string | null>(null)
@@ -96,7 +99,7 @@ export function ChannelsProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient()
   const refreshChannels = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: channelsQueryKeys.all })
-  }, [queryClient])
+  }, [queryClient, channelsQueryKeys.all])
   const upstream = useChannelUpstreamUpdates(refreshChannels)
 
   // useState setters are stable, so the context value only needs to change when

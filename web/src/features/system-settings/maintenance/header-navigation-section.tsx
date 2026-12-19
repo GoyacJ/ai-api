@@ -228,9 +228,9 @@ export function HeaderNavigationSection({
       enabledKey: 'marketplaceEnabled',
       requireAuthKey: 'marketplaceRequireAuth',
       requireAuthDependsOn: 'marketplaceEnabled',
-      title: t('Token Market'),
-      description: t('Public token marketplace listings page.'),
-      requireAuthTitle: t('Require login to view the token market'),
+      title: t('Package Market'),
+      description: t('Public package marketplace listings page.'),
+      requireAuthTitle: t('Require login to view the package market'),
       requireAuthDescription: t(
         'Visitors must authenticate before browsing marketplace listings.'
       ),

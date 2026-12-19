@@ -32,6 +32,7 @@ import { marketplaceQueryKeys } from '../../query-keys'
 import type { MarketplaceOrder } from '../../types'
 import { OrderStatusBadge } from '../marketplace-status-badges'
 import { MarketplaceUnavailableState } from '../marketplace-unavailable'
+import { PackageModeBadge } from '../package-summary'
 import { useMarketplaceOrders } from './buyer-orders-provider'
 import { DataTableRowActions } from './data-table-row-actions'
 import { OrderTokenCell } from './order-token-cell'
@@ -184,17 +185,21 @@ function useBuyerOrderColumns(): ColumnDef<MarketplaceOrder>[] {
         size: 110,
       },
       {
+        id: 'mode',
+        accessorKey: 'mode',
+        header: t('Package type'),
+        enableSorting: false,
+        cell: ({ row }) => <PackageModeBadge mode={row.original.mode} />,
+        size: 130,
+      },
+      {
         id: 'usage',
         accessorKey: 'remain_quota',
         header: t('Usage'),
         enableSorting: false,
         cell: ({ row }) => (
           <div className='w-48 max-w-full'>
-            <OrderUsageBar
-              total={row.original.total_quota}
-              remain={row.original.remain_quota}
-              used={row.original.used_quota}
-            />
+            <OrderUsageBar order={row.original} />
           </div>
         ),
         size: 210,

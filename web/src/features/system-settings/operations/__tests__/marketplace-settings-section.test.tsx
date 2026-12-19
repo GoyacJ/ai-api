@@ -40,17 +40,25 @@ const clients: QueryClient[] = []
 
 const DEFAULTS = {
   'marketplace_setting.enabled': false,
+  'marketplace_setting.purchases_enabled': true,
   'marketplace_setting.fee_rate': 0.1,
-  'marketplace_setting.allowed_channel_types': [1, 14],
   'marketplace_setting.pause_refund_after_seconds': 86400,
   'marketplace_setting.max_listings_per_seller': 10,
   'marketplace_setting.max_package_duration_seconds': 7776000,
   'marketplace_setting.max_package_quota': 500000000000,
+  'marketplace_setting.max_package_tokens': 10000000000,
+  'marketplace_setting.max_package_requests_per_minute': 6000,
+  'marketplace_setting.max_package_max_concurrency': 1000,
   'marketplace_setting.custom_enabled': false,
   'marketplace_setting.custom_hold_seconds': 604800,
   'marketplace_setting.custom_require_review': true,
+  'marketplace_setting.custom_seller_require_email': true,
   'marketplace_setting.custom_seller_min_account_age_seconds': 604800,
   'marketplace_setting.custom_probe_interval_seconds': 3600,
+  'marketplace_setting.custom_channel_usage_deviation_threshold': 0.5,
+  'marketplace_setting.custom_channel_qps_limit': 0,
+  'marketplace_setting.custom_channel_concurrency_limit': 0,
+  'marketplace_setting.custom_channel_daily_request_alert': 0,
 }
 
 /**
@@ -98,42 +106,62 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('exposes every marketplace option key the backend reads', async () => {
+it('allows configuring active custom upstream marketplace settings', async () => {
   const user = userEvent.setup()
   renderSection()
-  // Phase-one fields stay editable...
   expect(
     screen.getByRole('switch', { name: 'Enable the token marketplace' })
   ).toBeEnabled()
   expect(screen.getByLabelText('Platform fee rate')).toBeEnabled()
   expect(screen.getByLabelText('Max listings per seller')).toBeEnabled()
-  expect(screen.getByLabelText('Allowed channel types')).toBeEnabled()
+  expect(screen.getByLabelText('Max package tokens')).toBeEnabled()
+  expect(screen.getByLabelText('Max requests per minute')).toBeEnabled()
+  expect(screen.getByLabelText('Max concurrency')).toBeEnabled()
 
-  // ...while the phase-two block is collapsed by default and its controls are
-  // visibly disabled once opened, so an operator cannot mistake them for live.
-  const phaseTwo = screen.getByRole('button', {
-    name: 'Phase two settings (not yet enforced)',
+  const customSettingsButton = screen.getByRole('button', {
+    name: 'Custom upstream settings',
   })
-  expect(phaseTwo).toHaveAttribute('aria-expanded', 'false')
-  await user.click(phaseTwo)
+  expect(customSettingsButton).toHaveAttribute('aria-expanded', 'false')
+  await user.click(customSettingsButton)
+  const customChannelsSwitch = screen.getByRole('switch', {
+    name: 'Enable custom channels',
+  })
+  expect(customChannelsSwitch).toBeEnabled()
   expect(
-    screen.getByText(
-      'These values are stored but nothing reads them yet. They take effect when the phase-two custom-channel flow ships.'
-    )
-  ).toBeInTheDocument()
-  // Base UI reports switch disablement through aria-disabled.
-  expect(
-    screen.getByRole('switch', { name: 'Enable custom channels' })
-  ).toHaveAttribute('aria-disabled', 'true')
+    screen.getByRole('switch', { name: 'Require review for custom channels' })
+  ).toBeEnabled()
   expect(
     screen.getByRole('switch', {
-      name: 'Require review for custom channels',
+      name: 'Require email binding for custom sellers',
     })
-  ).toHaveAttribute('aria-disabled', 'true')
-  expect(screen.getByLabelText('Custom hold (seconds)')).toBeDisabled()
+  ).toBeEnabled()
+  expect(screen.getByLabelText('Custom hold (seconds)')).toBeEnabled()
+  expect(
+    screen.getByLabelText('Minimum seller account age (seconds)')
+  ).toBeEnabled()
   expect(
     screen.getByLabelText('Custom probe interval (seconds)')
-  ).toBeDisabled()
+  ).toBeEnabled()
+  expect(screen.getByLabelText('Usage deviation threshold')).toBeEnabled()
+  expect(screen.getByLabelText('Custom channel QPS limit')).toBeEnabled()
+  expect(
+    screen.getByLabelText('Custom channel concurrency limit')
+  ).toBeEnabled()
+  expect(
+    screen.getByLabelText('Custom channel daily request alert')
+  ).toBeEnabled()
+
+  await user.click(customChannelsSwitch)
+  await user.click(
+    screen.getByRole('button', { name: 'Save marketplace settings' })
+  )
+
+  await waitFor(() => expect(putCalls).toHaveLength(1))
+  expect(putCalls[0]).toEqual({
+    key: 'marketplace_setting.custom_enabled',
+    value: true,
+  })
+  expect(vi.mocked(api.put).mock.calls[0][0]).toBe('/api/option/')
 })
 
 it('writes only the changed option, under its marketplace_setting key', async () => {
@@ -155,6 +183,31 @@ it('writes only the changed option, under its marketplace_setting key', async ()
   expect(vi.mocked(api.put).mock.calls[0][0]).toBe('/api/option/')
 })
 
+it('pauses new purchases without changing the marketplace-wide switch', async () => {
+  const user = userEvent.setup()
+  renderSection()
+
+  const marketplaceSwitch = screen.getByRole('switch', {
+    name: 'Enable the token marketplace',
+  })
+  const purchasesSwitch = screen.getByRole('switch', {
+    name: 'Allow new marketplace purchases',
+  })
+  expect(marketplaceSwitch).not.toBeChecked()
+  expect(purchasesSwitch).toBeChecked()
+
+  await user.click(purchasesSwitch)
+  await user.click(
+    screen.getByRole('button', { name: 'Save marketplace settings' })
+  )
+
+  await waitFor(() => expect(putCalls).toHaveLength(1))
+  expect(putCalls[0]).toEqual({
+    key: 'marketplace_setting.purchases_enabled',
+    value: false,
+  })
+})
+
 it('does not call the option API when nothing changed', async () => {
   const user = userEvent.setup()
   renderSection()
@@ -164,18 +217,8 @@ it('does not call the option API when nothing changed', async () => {
   await waitFor(() => expect(putCalls).toHaveLength(0))
 })
 
-it('serializes the allowed channel types as a JSON array', async () => {
-  const user = userEvent.setup()
+it('no longer offers a channel type restriction', async () => {
   renderSection()
 
-  await user.click(screen.getByLabelText('Allowed channel types'))
-  await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
-  await user.keyboard('{Escape}')
-  await user.click(
-    screen.getByRole('button', { name: 'Save marketplace settings' })
-  )
-
-  await waitFor(() => expect(putCalls).toHaveLength(1))
-  expect(putCalls[0].key).toBe('marketplace_setting.allowed_channel_types')
-  expect(JSON.parse(String(putCalls[0].value))).toEqual([14])
+  expect(screen.queryByLabelText('Allowed channel types')).toBeNull()
 })

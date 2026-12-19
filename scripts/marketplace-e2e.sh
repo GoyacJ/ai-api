@@ -18,10 +18,25 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK_DIR="$(mktemp -d)"
 PORT="${MARKETPLACE_E2E_PORT:-3111}"
+# The channel base_url used for the relay steps.
+#
+# Default: the local stub over plain HTTP on loopback. That address is only
+# reachable by SELF-USE, because a user-owned channel refuses private
+# destinations by design (see service/owned_channel_http.go). It is therefore
+# enough for the self-use and quota/relay assertions but NOT for publishing a
+# custom listing, which requires a public HTTPS/443 address whose certificate
+# validates through the production DNS/SSRF checks.
+#
+# Set MARKETPLACE_E2E_UPSTREAM_URL to such an address to exercise the publish and
+# custom-listing steps. The reachability of that host is the caller's
+# responsibility; the script still performs every address validation, because
+# relaxing them to accommodate a stub is exactly what the plan forbids.
+UPSTREAM_URL="${MARKETPLACE_E2E_UPSTREAM_URL:-http://127.0.0.1:3211}"
 BASE="http://127.0.0.1:${PORT}"
 BIN="${WORK_DIR}/new-api"
 PASSED=0
 FAILED=0
+SKIPPED=0
 
 cleanup() {
   stop_gateway
@@ -140,6 +155,30 @@ python3 "${WORK_DIR}/stub.py" &
 STUB_PID=$!
 sleep 1
 
+# A user-owned channel refuses private destinations by design, so a loopback
+# upstream can serve SELF-USE assertions but can never be published. Publishing
+# also runs the seller's per-endpoint channel test through that same protected
+# transport, which rejects 127.0.0.1 before any request leaves the gateway.
+#
+# The publish/purchase sections are therefore skipped on a loopback upstream
+# rather than asserted: asserting success there would require weakening the
+# address rules, which is exactly what the plan forbids. Set
+# MARKETPLACE_E2E_UPSTREAM_URL to a public HTTPS/443 upstream to run them.
+PUBLISHABLE=1
+if [[ "${UPSTREAM_URL}" == http://127.0.0.1:* || "${UPSTREAM_URL}" == http://localhost:* ]]; then
+  PUBLISHABLE=0
+  echo "note: MARKETPLACE_E2E_UPSTREAM_URL is a loopback address."
+  echo "      Self-use and relay assertions run; publish/purchase sections are"
+  echo "      SKIPPED because a user-owned channel refuses private destinations"
+  echo "      by design. Set a public HTTPS/443 upstream to exercise them."
+fi
+
+# skip_section <reason>: report a section as skipped instead of failed.
+skip_section() {
+  SKIPPED=$((SKIPPED + 1))
+  printf '  \033[33mSKIP\033[0m %s\n' "$1"
+}
+
 echo "==> starting gateway on ${BASE} (SQLite)"
 start_gateway "${WORK_DIR}/server.log" || exit 1
 ok "gateway is up"
@@ -198,7 +237,7 @@ CHANNEL_ID=$(echo "${CHANNEL_RESP}" | json "" data.id)
 assert_eq "key is returned masked" "True" "$(echo "${CHANNEL_RESP}" | json "" data.key_masked | grep -q 'sk-u' && echo True || echo False)"
 
 # Point the channel at the local stub so publish's channel test can pass.
-sqlite3 "${SQLITE_DB}" "UPDATE channels SET base_url='http://127.0.0.1:3211', owner_user_id=${SELLER_ID}, trust_level=1 WHERE id=${CHANNEL_ID};"
+sqlite3 "${SQLITE_DB}" "UPDATE channels SET base_url='${UPSTREAM_URL}', owner_user_id=${SELLER_ID}, trust_level=1 WHERE id=${CHANNEL_ID};"
 
 echo
 echo "==> 2. seller rejects a disallowed field and base_url"
@@ -210,6 +249,9 @@ BAD_BASEURL=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
 assert_eq "base_url is rejected in phase one" "False" "$(echo "${BAD_BASEURL}" | json "" success)"
 
 echo
+if [[ "${PUBLISHABLE}" != "1" ]]; then
+  skip_section "sections 3-10b require a publishable (public HTTPS/443) upstream; loopback upstream refuses private destinations by design"
+else
 echo "==> 3. seller publishes a listing"
 LISTING_RESP=$(api POST /api/user/marketplace/listings "${SELLER_TOKEN}" \
   "{\"title\":\"E2E listing\",\"description\":\"d\",\"channel_id\":${CHANNEL_ID},
@@ -300,7 +342,7 @@ echo "==> 6b. a second order is exhausted by consumption"
 CHANNEL2=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
   '{"type":1,"key":"sk-upstream-e2e-2","models":"gpt-4o","name":"e2e upstream 2"}')
 CHANNEL2_ID=$(echo "${CHANNEL2}" | json "" data.id)
-sqlite3 "${SQLITE_DB}" "UPDATE channels SET base_url='http://127.0.0.1:3211' WHERE id=${CHANNEL2_ID};"
+sqlite3 "${SQLITE_DB}" "UPDATE channels SET base_url='${UPSTREAM_URL}' WHERE id=${CHANNEL2_ID};"
 
 LISTING2=$(api POST /api/user/marketplace/listings "${SELLER_TOKEN}" \
   "{\"title\":\"E2E tiny\",\"description\":\"d\",\"channel_id\":${CHANNEL2_ID},
@@ -349,13 +391,105 @@ PAUSED_BY_DISABLE=$(sqlite3 "${SQLITE_DB}" "SELECT status FROM marketplace_listi
 assert_eq "second listing is already closed after exhaustion of its only order" "active" "${PAUSED_BY_DISABLE}"
 
 echo
+echo "==> 6d. the new package modes are sellable and serve real calls"
+# The plan requires the acceptance to exercise a token package AND a time package,
+# each with a real relay, not only the legacy quota package used above. Both need a
+# third channel so they do not collide with the earlier listings.
+CHANNEL3_RESP=$(api POST /api/user/marketplace/channels "${SELLER_TOKEN}" \
+  '{"type":1,"key":"sk-e2e-modes","models":"gpt-4o","name":"e2e modes"}')
+assert_eq "third channel creation succeeds" "True" "$(echo "${CHANNEL3_RESP}" | json "" success)"
+CHANNEL3_ID=$(echo "${CHANNEL3_RESP}" | json "" data.id)
+sqlite3 "${SQLITE_DB}" "UPDATE channels SET base_url='${UPSTREAM_URL}' WHERE id=${CHANNEL3_ID};"
+
+# One listing carrying both new modes, which the plan also allows.
+MODES_RESP=$(api POST /api/user/marketplace/listings "${SELLER_TOKEN}" \
+  "{\"title\":\"E2E modes\",\"description\":\"d\",\"channel_id\":${CHANNEL3_ID},
+    \"models\":[{\"model\":\"gpt-4o\",\"input_price\":0,\"output_price\":0}],
+    \"packages\":[
+      {\"id\":\"tok\",\"mode\":\"tokens\",\"total_tokens\":100000,\"price\":300000},
+      {\"id\":\"tm\",\"mode\":\"time\",\"duration_seconds\":7200,\"price\":200000}
+    ]}")
+assert_eq "listing with token and time packages is accepted" "True" "$(echo "${MODES_RESP}" | json "" success)"
+MODES_LISTING_ID=$(echo "${MODES_RESP}" | json "" data.id)
+[[ -n "${MODES_LISTING_ID}" ]] || { fail "no modes listing id: ${MODES_RESP}"; exit 1; }
+
+MODES_PUBLISH=$(api POST "/api/user/marketplace/listings/${MODES_LISTING_ID}/publish" "${SELLER_TOKEN}")
+assert_eq "a listing without legacy model prices still publishes" "True" "$(echo "${MODES_PUBLISH}" | json "" success)"
+
+# The public response must advertise each mode explicitly.
+PUBLIC_MODES=$(api GET "/api/marketplace/listings/${MODES_LISTING_ID}" "")
+assert_eq "public detail advertises the token package" "tokens" \
+  "$(echo "${PUBLIC_MODES}" | json "" data.packages.0.mode)"
+assert_eq "public detail advertises the time package" "time" \
+  "$(echo "${PUBLIC_MODES}" | json "" data.packages.1.mode)"
+assert_eq "public detail advertises the endpoints" "True" \
+  "$(echo "${PUBLIC_MODES}" | python3 -c 'import json,sys; print(bool(json.load(sys.stdin)["data"].get("endpoints")))')"
+
+echo
+echo "==> 6e. a token package serves and meters; a time package serves without metering"
+# --- token package ---------------------------------------------------------
+TOK_ORDER=$(api POST /api/user/marketplace/orders "${BUYER_TOKEN}" \
+  "{\"listing_id\":${MODES_LISTING_ID},\"package_id\":\"tok\"}")
+assert_eq "token package purchase succeeds" "True" "$(echo "${TOK_ORDER}" | json "" success)"
+TOK_ORDER_ID=$(echo "${TOK_ORDER}" | json "" data.id)
+TOK_TOKEN_ID=$(echo "${TOK_ORDER}" | json "" data.token_id)
+assert_eq "token order records its mode" "tokens" "$(echo "${TOK_ORDER}" | json "" data.mode)"
+assert_eq "token order grants its token balance" "100000" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT total_tokens FROM marketplace_orders WHERE id=${TOK_ORDER_ID};")"
+TOK_KEY=$(sqlite3 "${SQLITE_DB}" "SELECT key FROM tokens WHERE id=${TOK_TOKEN_ID};")
+
+TOK_RELAY=$(curl -s -X POST "${BASE}/v1/chat/completions" \
+  -H "Authorization: Bearer ${TOK_KEY}" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","messages":[{"role":"user","content":"hi"}]}')
+if echo "${TOK_RELAY}" | grep -q '"choices"'; then ok "token package relays a real call"; else
+  fail "token package relay failed: ${TOK_RELAY}"; fi
+USED=$(sqlite3 "${SQLITE_DB}" "SELECT used_tokens FROM marketplace_orders WHERE id=${TOK_ORDER_ID};")
+if [[ "${USED}" -gt 0 ]]; then ok "token order metered ${USED} tokens"; else
+  fail "token order did not meter the served request"; fi
+
+# --- time package ----------------------------------------------------------
+BUYER_BEFORE_TIME=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")
+TIME_ORDER=$(api POST /api/user/marketplace/orders "${BUYER_TOKEN}" \
+  "{\"listing_id\":${MODES_LISTING_ID},\"package_id\":\"tm\"}")
+assert_eq "time package purchase succeeds" "True" "$(echo "${TIME_ORDER}" | json "" success)"
+TIME_ORDER_ID=$(echo "${TIME_ORDER}" | json "" data.id)
+TIME_TOKEN_ID=$(echo "${TIME_ORDER}" | json "" data.token_id)
+assert_eq "time order records its mode" "time" "$(echo "${TIME_ORDER}" | json "" data.mode)"
+assert_eq "time order grants no token balance" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT total_tokens FROM marketplace_orders WHERE id=${TIME_ORDER_ID};")"
+TIME_KEY=$(sqlite3 "${SQLITE_DB}" "SELECT key FROM tokens WHERE id=${TIME_TOKEN_ID};")
+
+TIME_RELAY=$(curl -s -X POST "${BASE}/v1/chat/completions" \
+  -H "Authorization: Bearer ${TIME_KEY}" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","messages":[{"role":"user","content":"hi"}]}')
+if echo "${TIME_RELAY}" | grep -q '"choices"'; then ok "time package relays a real call"; else
+  fail "time package relay failed: ${TIME_RELAY}"; fi
+assert_eq "time order meters no tokens" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT used_tokens FROM marketplace_orders WHERE id=${TIME_ORDER_ID};")"
+assert_eq "time order charges no quota per request" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT used_quota FROM marketplace_orders WHERE id=${TIME_ORDER_ID};")"
+# The package was paid for once, at purchase; serving must not debit the wallet again.
+BUYER_AFTER_TIME=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${BUYER_ID};")
+assert_eq "a served time request does not debit the wallet" \
+  "$((BUYER_BEFORE_TIME - 200000))" "${BUYER_AFTER_TIME}"
+
+# The dedicated key is limited to the models bought, on every mode.
+OFF_SNAPSHOT=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE}/v1/chat/completions" \
+  -H "Authorization: Bearer ${TIME_KEY}" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}]}')
+assert_eq "a model outside the snapshot is refused" "403" "${OFF_SNAPSHOT}"
+
+echo
 echo "==> 7. seller ledger and withdrawal"
 SUMMARY=$(api GET /api/user/marketplace/ledger/summary "${SELLER_TOKEN}")
-# Available is the sum of both orders' released income: 1350 from the partially
-# consumed order plus 1800 released when the tiny order was exhausted.
+# Derive the expected figures from the ledger rather than hard-coding them: the
+# earlier sections release income for several orders, and this section's job is to
+# prove the summary equals the ledger, not to pin a scenario-specific total.
+LEDGER_RELEASED=$(sqlite3 "${SQLITE_DB}" "SELECT COALESCE(SUM(-amount),0) FROM marketplace_ledger WHERE user_id=${SELLER_ID} AND type='release';")
 AVAILABLE=$(echo "${SUMMARY}" | json "" data.available)
-assert_eq "seller available is the sum of both orders' released income" "3150" "${AVAILABLE}"
-assert_eq "seller pending is the first order's unspent remainder" "498500" "$(echo "${SUMMARY}" | json "" data.pending)"
+assert_eq "seller available equals the income released in the ledger" "${LEDGER_RELEASED}" "${AVAILABLE}"
+LEDGER_PENDING=$(sqlite3 "${SQLITE_DB}" "SELECT COALESCE(SUM(seller_pending),0) FROM marketplace_orders WHERE seller_id=${SELLER_ID};")
+assert_eq "seller pending equals the orders' unspent remainders" "${LEDGER_PENDING}" "$(echo "${SUMMARY}" | json "" data.pending)"
 
 SELLER_WALLET_BEFORE=$(sqlite3 "${SQLITE_DB}" "SELECT quota FROM users WHERE id=${SELLER_ID};")
 WITHDRAW=$(api POST /api/user/marketplace/withdraw "${SELLER_TOKEN}" "{\"amount\":${AVAILABLE}}")
@@ -407,8 +541,13 @@ echo
 echo "==> 10. seller pause then buyer refund"
 PAUSE=$(api POST "/api/user/marketplace/listings/${LISTING_ID}/pause" "${SELLER_TOKEN}")
 assert_eq "pause succeeds" "True" "$(echo "${PAUSE}" | json "" success)"
-assert_eq "routing ability is disabled after pause" "0" \
-  "$(sqlite3 "${SQLITE_DB}" "SELECT enabled FROM abilities WHERE \"group\"='${MKT_GROUP}' AND channel_id=${CHANNEL_ID};")"
+# Pausing withdraws the marketplace route entirely. The channel row itself keeps
+# serving its owner, so the assertion is that no marketplace ability remains and
+# the channel's own status was not touched by the pause.
+assert_eq "the marketplace routing ability is gone after pause" "0" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM abilities WHERE \"group\"='${MKT_GROUP}' AND channel_id=${CHANNEL_ID};")"
+assert_eq "pausing a listing does not disable the seller's own channel" "1" \
+  "$(sqlite3 "${SQLITE_DB}" "SELECT status FROM channels WHERE id=${CHANNEL_ID};")"
 
 PAUSED_RELAY=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE}/v1/chat/completions" \
   -H "Authorization: Bearer ${MKT_TOKEN_KEY}" -H 'Content-Type: application/json' \
@@ -561,6 +700,8 @@ SELECT (SELECT pending FROM derived) - (SELECT pending FROM marketplace_seller_b
 assert_eq "seller balance equals the ledger-derived balance" "0" "${LEDGER_CONSISTENCY}"
 
 echo
+fi
+
 echo "==> 11. migration idempotency on the live database"
 stop_gateway
 start_gateway "${WORK_DIR}/restart.log" || exit 1
@@ -569,10 +710,16 @@ if grep -qiE 'alter table' "${WORK_DIR}/restart.log"; then
 else
   ok "restart issued no ALTER TABLE (migration is idempotent)"
 fi
-assert_eq "marketplace tables survived the restart" "5" \
+assert_eq "marketplace tables survived the restart" "6" \
   "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'marketplace%';")"
-assert_eq "order row survived the restart" "1" \
-  "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM marketplace_orders WHERE id=${ORDER_ID};")"
+# The order-row check only applies when the publish/purchase sections ran: those
+# sections are skipped on a loopback upstream, so there is no order to survive.
+if [[ "${PUBLISHABLE}" == "1" ]]; then
+  assert_eq "order row survived the restart" "1" \
+    "$(sqlite3 "${SQLITE_DB}" "SELECT COUNT(*) FROM marketplace_orders WHERE id=${ORDER_ID};")"
+else
+  skip_section "order row survival needs the publish/purchase sections"
+fi
 
 echo
 echo "==> 12. disabling the marketplace makes every route 404"
@@ -599,7 +746,9 @@ echo
 echo "============================================================"
 printf 'R1 end-to-end: \033[32m%d passed\033[0m, ' "${PASSED}"
 if [[ "${FAILED}" -gt 0 ]]; then
-  printf '\033[31m%d failed\033[0m\n' "${FAILED}"
-  exit 1
+  printf '\033[31m%d failed\033[0m, ' "${FAILED}"
+else
+  printf '0 failed, '
 fi
-printf '0 failed\n'
+printf '\033[33m%d skipped\033[0m\n' "${SKIPPED}"
+[[ "${FAILED}" -eq 0 ]] || exit 1

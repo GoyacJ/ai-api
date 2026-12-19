@@ -27,6 +27,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { toIntlLocale } from '@/i18n/languages'
 import {
   ADMIN_PERMISSION_ACTIONS,
@@ -36,7 +37,6 @@ import {
 import { getServerErrorMessage } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { getInferenceStatus } from '../../api'
 import {
   metricMean,
   metricValue,
@@ -63,6 +63,12 @@ type InferenceStatusDialogProps = {
 
 // Mounted only while this channel's status dialog is open; unmount aborts the query.
 export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
+  const {
+    api: { getInferenceStatus },
+    owned,
+    queryKeys: channelsQueryKeys,
+  } = useChannelManagement()
+
   const { t, i18n } = useTranslation()
   const isSGLang = props.provider === 'sglang'
   const [autoRefresh, setAutoRefresh] = useState(true)
@@ -72,20 +78,28 @@ export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
     | undefined
   >(undefined)
   const user = useAuthStore((state) => state.auth.user)
-  const canOperate = hasPermission(
-    user,
-    ADMIN_PERMISSION_RESOURCES.CHANNEL,
-    ADMIN_PERMISSION_ACTIONS.OPERATE
-  )
-  const canSync =
-    canOperate &&
+  const canOperate =
+    owned ||
     hasPermission(
       user,
       ADMIN_PERMISSION_RESOURCES.CHANNEL,
-      ADMIN_PERMISSION_ACTIONS.WRITE
+      ADMIN_PERMISSION_ACTIONS.OPERATE
     )
+  const canSync =
+    canOperate &&
+    (owned ||
+      hasPermission(
+        user,
+        ADMIN_PERMISSION_RESOURCES.CHANNEL,
+        ADMIN_PERMISSION_ACTIONS.WRITE
+      ))
   const query = useQuery({
-    queryKey: ['channels', props.channelId, props.provider, 'inference-status'],
+    queryKey: [
+      ...channelsQueryKeys.all,
+      props.channelId,
+      props.provider,
+      'inference-status',
+    ],
     queryFn: async ({ signal }) => {
       const snapshot = await getInferenceStatus(
         props.channelId,
@@ -532,7 +546,7 @@ export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
                         {value}
                       </dd>
                       {row.details && (
-                        <dd className='text-muted-foreground col-span-2 break-all text-xs'>
+                        <dd className='text-muted-foreground col-span-2 text-xs break-all'>
                           {row.details}
                         </dd>
                       )}

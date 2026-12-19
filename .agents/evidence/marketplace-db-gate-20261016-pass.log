@@ -1,0 +1,45 @@
+Marketplace database gate
+UTC start: 2026-10-15T20:18:48Z
+Command: bash scripts/marketplace-db-gate.sh
+Baseline version: v1.0.0-rc.44
+Baseline SHA-256: f5227b4516434e2b38f7677b172f8cfe7e2ca9f8c60c348ad33799813411a889
+SQLite: 3.51.0
+PASS built this branch
+PASS verified baseline v1.0.0-rc.44 (f5227b4516434e2b38f7677b172f8cfe7e2ca9f8c60c348ad33799813411a889)
+PASS fresh SQLite database starts
+PASS second fresh start issued no ALTER TABLE
+PASS all 6 marketplace tables exist (6)
+PASS token reservation ledger exists
+PASS latest-release baseline created the SQLite upgrade database
+PASS second upgrade start issued no ALTER TABLE
+PASS sample rows survived the upgrade
+PASS legacy token row survived the upgrade (500/Gate key)
+PASS new order columns were added by the upgrade
+PASS marketplace indexes exist after upgrade
+MySQL: 8.4.11
+PASS created fresh MySQL database
+PASS fresh MySQL database starts
+PASS second fresh MySQL start issued no ALTER TABLE
+PASS all 6 marketplace tables exist in MySQL (6)
+PASS latest-release baseline created the MySQL upgrade database
+PASS second MySQL upgrade start issued no ALTER TABLE
+PASS sample MySQL row survived the upgrade
+PASS legacy MySQL token row survived the upgrade (500/Gate key)
+PASS marketplace MySQL indexes exist after upgrade
+PostgreSQL: 16.15 (Debian 16.15-1.pgdg13+2)
+PASS created fresh PostgreSQL database
+PASS fresh PostgreSQL database starts
+PASS second fresh PostgreSQL start issued no ALTER TABLE
+PASS all 6 marketplace tables exist in PostgreSQL (6)
+PASS latest-release baseline created the PostgreSQL upgrade database
+PASS second PostgreSQL upgrade start issued no ALTER TABLE
+PASS sample PostgreSQL row survived the upgrade
+PASS legacy PostgreSQL token row survived the upgrade (500/Gate key)
+PASS marketplace PostgreSQL indexes exist after upgrade
+PASS created the separate log database
+PASS gateway starts with a separate log database
+PASS logs table was created in the log database
+PASS logs.marketplace_order_id exists in the log database
+PASS main database still has its marketplace tables
+UTC finish: 2026-10-15T20:19:19Z
+Counts: passed=35 failed=0 skipped=0

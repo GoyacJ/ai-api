@@ -21,6 +21,13 @@ func PrepareImageBillingForRequest(c *gin.Context, info *relaycommon.RelayInfo, 
 		return types.NewErrorWithStatusCode(fmt.Errorf("image_count must be an integer between 1 and %d", dto.MaxImageN), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 	info.ImageRequestCount = count
+	// Legacy listing snapshots have no image-quantity price. Versioned package
+	// contracts use their frozen fixed price or expression in the normal engine.
+	if info.MarketplaceOrderId != 0 && info.MarketplaceSnapshotVersion == 0 {
+		return types.NewErrorWithStatusCode(
+			fmt.Errorf("marketplace orders cannot be billed per image"),
+			types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+	}
 	var quota int
 	var err error
 	if snap := info.TieredBillingSnapshot; snap != nil && snap.BillingMode == "tiered_expr" {
@@ -63,7 +70,7 @@ func PrepareImageBillingForRequest(c *gin.Context, info *relaycommon.RelayInfo, 
 		info.PriceData.AddOtherRatio("n", float64(quantity))
 		base := info.ImageQuotaBeforeGroup
 		if info.PriceData.UsePrice {
-			base = info.PriceData.ModelPrice * common.QuotaPerUnit
+			base = info.PriceData.ModelPrice * PackageQuotaPerUnit(info)
 		}
 		quota, err = common.QuotaFromFloatStrict(info.PriceData.ApplyOtherRatiosToFloat(base * info.PriceData.GroupRatioInfo.GroupRatio))
 	}

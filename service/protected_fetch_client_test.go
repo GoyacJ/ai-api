@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -425,4 +426,34 @@ func TestMarketplaceCustomChannelClientBlocksRedirectToPrivateTarget(t *testing.
 	require.Error(t, doErr)
 	require.Nil(t, resp)
 	assert.Zero(t, privateHits, "a private redirect target must never be reached")
+}
+
+func TestOwnedChannelTransportKeepsProtectionAndAdvancedOptions(t *testing.T) {
+	configureSSRFTestFetchSetting(t)
+	setting := system_setting.GetFetchSetting()
+	setting.EnableSSRFProtection = false
+	setting.AllowPrivateIp = true
+	require.NoError(t, ValidateOwnedChannelBaseURL("https://93.184.216.34:8443/v1"))
+	for _, address := range []string{"http://127.0.0.1:11434", "http://169.254.169.254", "http://[::1]:8080", "http://10.0.0.1", "file:///etc/passwd"} {
+		t.Run(address, func(t *testing.T) { require.Error(t, ValidateOwnedChannelBaseURL(address)) })
+	}
+	_, err := GetOwnedChannelHTTPClient(dto.ChannelSettings{Proxy: "http://127.0.0.1:8080"})
+	require.Error(t, err)
+	client, err := GetOwnedChannelHTTPClient(dto.ChannelSettings{HTTPProtocol: dto.HTTPProtocolHTTP1, TLSInsecureSkipVerify: true})
+	require.NoError(t, err)
+	protected := client.Transport.(*ownedChannelRoundTripper)
+	transport := protected.transport.(*http.Transport)
+	assert.False(t, transport.ForceAttemptHTTP2)
+	require.NotNil(t, transport.TLSClientConfig)
+	assert.True(t, transport.TLSClientConfig.InsecureSkipVerify)
+	request, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:1", nil)
+	require.NoError(t, err)
+	_, err = client.Do(request)
+	require.ErrorContains(t, err, "private IP address not allowed")
+	dialer := &protectedFetchDialer{resolver: staticSSRFResolver{"safe.example": {{IP: net.ParseIP("10.0.0.1")}}}, getProtection: ownedChannelProtection, dialContext: func(context.Context, string, string) (net.Conn, error) {
+		t.Fatal("private rebound address reached the dialer")
+		return nil, nil
+	}}
+	_, err = dialer.DialContext(context.Background(), "tcp", "safe.example:8443")
+	require.ErrorContains(t, err, "private IP address not allowed")
 }

@@ -51,6 +51,19 @@ func TestInitSeedsBuiltInRolesAndPoliciesOnce(t *testing.T) {
 	assert.True(t, Can(2, common.RoleAdminUser, ChannelWrite))
 	assert.False(t, Can(2, common.RoleAdminUser, ChannelSensitiveWrite))
 	assert.False(t, Can(3, common.RoleCommonUser, ChannelRead))
+
+	// Marketplace administration must be an administrator capability. A common user
+	// reaching these permissions could approve or ban listings, force refunds, and
+	// resolve disputes — moving other people's money. Role resolution returns no
+	// roles at all for a common user, so the denial is structural, but it is asserted
+	// here because marketplace admin routes are the newest privileged surface.
+	assert.True(t, Can(2, common.RoleAdminUser, MarketplaceRead))
+	assert.True(t, Can(2, common.RoleAdminUser, MarketplaceOperate))
+	assert.True(t, Can(1, common.RoleRootUser, MarketplaceOperate))
+	assert.False(t, Can(3, common.RoleCommonUser, MarketplaceRead),
+		"a common user must not read marketplace administration data")
+	assert.False(t, Can(3, common.RoleCommonUser, MarketplaceOperate),
+		"a common user must not operate marketplace administration actions")
 }
 
 func TestInitOnSlaveOnlyLoadsPolicies(t *testing.T) {

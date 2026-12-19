@@ -22,13 +22,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BuyerOrdersBody } from '@/features/marketplace/components/buyer/buyer-orders-body'
 import type { BuyerOrdersSearch } from '@/features/marketplace/components/buyer/buyer-orders-table'
 import { SellerLedgerBody } from '@/features/marketplace/components/seller/seller-ledger-body'
-import {
-  SellerListingsBody,
-  SellerListingsCreateAction,
-} from '@/features/marketplace/components/seller/seller-listings-body'
-import { SellerListingsProvider } from '@/features/marketplace/components/seller/seller-listings-provider'
 import { useMarketplaceAvailability } from '@/features/marketplace/hooks/use-marketplace-availability'
 import type { ListingLimits } from '@/features/marketplace/lib'
+import { OwnedPlanManagement } from '@/features/package-marketplace/components/plan-management'
 import type { WalletTab } from '@/features/wallet/lib/wallet-tabs'
 
 export interface WalletTabbedSectionProps {
@@ -68,7 +64,7 @@ export function WalletTabbedSection(props: WalletTabbedSectionProps) {
       <TabsList aria-label={t('Wallet sections')} className='shrink-0'>
         <TabsTrigger value='wallet'>{t('Wallet')}</TabsTrigger>
         <TabsTrigger value='orders'>{t('My Orders')}</TabsTrigger>
-        <TabsTrigger value='listings'>{t('My Listings')}</TabsTrigger>
+        <TabsTrigger value='listings'>{t('Personal plans')}</TabsTrigger>
         <TabsTrigger value='earnings'>{t('Earnings')}</TabsTrigger>
       </TabsList>
 
@@ -79,43 +75,22 @@ export function WalletTabbedSection(props: WalletTabbedSectionProps) {
         show duplicates. Unmounting the inactive panels also avoids firing their
         queries (orders, listings, ledger) just because the wallet was opened.
       */}
-      <TabsContent
-        value='wallet'
-        className='min-h-0 flex-1 overflow-y-auto'
-      >
+      <TabsContent value='wallet' className='min-h-0 flex-1 overflow-y-auto'>
         {props.overview}
       </TabsContent>
 
-      <TabsContent
-        value='orders'
-        className='flex min-h-0 flex-1 flex-col'
-      >
+      <TabsContent value='orders' className='flex min-h-0 flex-1 flex-col'>
         <BuyerOrdersBody
           search={props.ordersSearch}
           onSearchChange={props.onOrdersSearchChange}
         />
       </TabsContent>
 
-      <TabsContent
-        value='listings'
-        className='flex min-h-0 flex-1 flex-col'
-      >
-        {availability.enabled && (
-          // The provider wraps the tab so the create action and the drawer it
-          // opens share the same dialog state, exactly as on the standalone page.
-          <SellerListingsProvider>
-            <SellerListingsBody
-              limits={props.limits}
-              header={<SellerListingsCreateAction />}
-            />
-          </SellerListingsProvider>
-        )}
+      <TabsContent value='listings' className='flex min-h-0 flex-1 flex-col'>
+        {availability.enabled && <OwnedPlanManagement />}
       </TabsContent>
 
-      <TabsContent
-        value='earnings'
-        className='min-h-0 flex-1 overflow-y-auto'
-      >
+      <TabsContent value='earnings' className='min-h-0 flex-1 overflow-y-auto'>
         <SellerLedgerBody />
       </TabsContent>
     </Tabs>

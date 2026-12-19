@@ -40,6 +40,7 @@ import {
   type ModelRatioData,
 } from '@/features/system-settings/models/model-pricing-sheet'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -47,6 +48,8 @@ import {
 } from '@/stores/system-config-store'
 
 import { previewModelPricing } from '../api'
+import { UserModelPricingPage } from '../user-model-pricing-page'
+import { createUserPricingEditorApi } from '../user-pricing-api'
 
 const clients: QueryClient[] = []
 
@@ -75,6 +78,253 @@ afterEach(() => {
   localStorage.clear()
 })
 
+it('loads personal pricing from canonical owned channels and clears the workspace when accounts switch', async () => {
+  const previousUser = useAuthStore.getState().auth.user
+  const setUser = useAuthStore.getState().auth.setUser
+  setUser({ id: 81, username: 'pricing-owner-one', role: 1 })
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/user/channels/') {
+      return {
+        data: {
+          success: true,
+          data: {
+            items: [{ id: 1, name: 'Owned', models: 'personal-model' }],
+            total: 1,
+            page: 1,
+            page_size: 1000,
+          },
+        },
+      }
+    }
+    if (url === '/api/user/model_pricing') {
+      return {
+        data: {
+          success: true,
+          data: {
+            empty_version: '0',
+            entries: [
+              {
+                model_name: 'personal-model',
+                provider_key: '',
+                version: '0',
+                exists: false,
+                schema_version: 1,
+                configured: {},
+              },
+            ],
+          },
+        },
+      }
+    }
+    return { data: { success: true, data: [], vendors: [] } }
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  clients.push(client)
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <UserModelPricingPage />
+      </QueryClientProvider>
+    )
+    expect(
+      await screen.findByText('No personal price configured')
+    ).toBeVisible()
+    expect(
+      get.mock.calls.some(([url]) => url.startsWith('/api/user/marketplace/'))
+    ).toBe(false)
+    expect(client.getQueryData(['personal-pricing-channels', 81])).toEqual([
+      { id: 1, name: 'Owned', models: 'personal-model' },
+    ])
+    get.mockImplementation(async (url) =>
+      url === '/api/user/channels/'
+        ? {
+            data: {
+              success: true,
+              data: { items: [], total: 0, page: 1, page_size: 1000 },
+            },
+          }
+        : { data: { success: true, data: { entries: [], empty_version: '0' } } }
+    )
+    await act(async () =>
+      setUser({ id: 82, username: 'pricing-owner-two', role: 1 })
+    )
+    expect(await screen.findByText('No model pricing')).toBeVisible()
+    expect(screen.queryByText('personal-model')).not.toBeInTheDocument()
+    expect(client.getQueryData(['personal-pricing-channels', 82])).toEqual([])
+  } finally {
+    setUser(previousUser)
+  }
+})
+
+it('copies a platform price into the personal draft only after preview confirmation and saves separately', async () => {
+  const previousUser = useAuthStore.getState().auth.user
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 91, username: 'pricing-copy-owner', role: 1 })
+  const configured = {
+    ModelRatio: 1,
+    CompletionRatio: 1,
+    'billing_setting.billing_mode': 'ratio',
+  }
+  const template = {
+    model_name: 'personal-model',
+    provider_key: '',
+    source_version: 'platform-v7',
+    pricing: {
+      ModelRatio: 3,
+      CompletionRatio: 5,
+      'billing_setting.billing_mode': 'ratio',
+    },
+    effective: {
+      ModelRatio: 3,
+      CompletionRatio: 5,
+      CacheRatio: 1,
+      CreateCacheRatio: 1.25,
+      ImageRatio: 1,
+    },
+    cache_write_mode: 'none',
+    billing_details: {},
+  }
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/user/channels/') {
+      return {
+        data: {
+          success: true,
+          data: {
+            items: [{ id: 9, name: 'Owned', models: 'personal-model' }],
+            total: 1,
+            page: 1,
+            page_size: 100,
+          },
+        },
+      }
+    }
+    if (url === '/api/user/model_pricing') {
+      return {
+        data: {
+          success: true,
+          data: {
+            empty_version: 'empty-v1',
+            entries: [
+              {
+                model_name: 'personal-model',
+                provider_key: '',
+                version: 'personal-v1',
+                exists: true,
+                schema_version: 1,
+                configured,
+                effective: {
+                  ModelRatio: 1,
+                  CompletionRatio: 1,
+                  CacheRatio: 1,
+                  CreateCacheRatio: 1.25,
+                  ImageRatio: 1,
+                },
+                cache_write_mode: 'none',
+              },
+            ],
+          },
+        },
+      }
+    }
+    if (url === '/api/user/model_pricing/platform-template') {
+      return { data: { success: true, data: template } }
+    }
+    return { data: { success: true, data: [], vendors: [] } }
+  })
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        effective: template.effective,
+        cache_write_mode: 'none',
+      },
+    },
+  })
+  const patch = vi
+    .spyOn(api, 'patch')
+    .mockImplementation(async (_url, body) => {
+      const changes = (body as { changes: Array<{ pricing: object }> }).changes
+      return {
+        data: {
+          success: true,
+          data: {
+            empty_version: 'empty-v1',
+            entries: [
+              {
+                model_name: 'personal-model',
+                provider_key: '',
+                version: 'personal-v2',
+                exists: true,
+                schema_version: 1,
+                configured: changes[0].pricing,
+                effective: template.effective,
+                cache_write_mode: 'none',
+              },
+            ],
+          },
+        },
+      }
+    })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  clients.push(client)
+  const user = userEvent.setup()
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <UserModelPricingPage />
+      </QueryClientProvider>
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy platform price' })
+    )
+    const preview = await screen.findByRole('alertdialog', {
+      name: 'Platform price preview',
+    })
+    expect(
+      within(preview).getByText(/Source version: platform-v7/)
+    ).toBeVisible()
+    expect(get).toHaveBeenCalledWith(
+      '/api/user/model_pricing/platform-template',
+      { params: { model_name: 'personal-model', provider_key: '' } }
+    )
+    expect(patch).not.toHaveBeenCalled()
+
+    await user.click(
+      within(preview).getByRole('button', { name: 'Replace draft' })
+    )
+    expect(
+      await screen.findByRole('textbox', { name: 'Completion price' })
+    ).toHaveValue('30')
+    expect(patch).not.toHaveBeenCalled()
+    expect(
+      post.mock.calls.some(([url]) => String(url).startsWith('/api/option/'))
+    ).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Save model prices' }))
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
+    expect(patch).toHaveBeenCalledWith('/api/user/model_pricing', {
+      changes: [
+        expect.objectContaining({
+          model_name: 'personal-model',
+          expected_version: 'personal-v1',
+          pricing: expect.objectContaining({
+            ModelRatio: 3,
+            CompletionRatio: 5,
+          }),
+          reset: false,
+        }),
+      ],
+    })
+  } finally {
+    useAuthStore.getState().auth.setUser(previousUser)
+  }
+})
+
 it('reads preview prices and billing metadata from the common data envelope', async () => {
   const effective = { ModelRatio: 0, CompletionRatio: 2 }
   const billingDetails = { audio_input_price: 1 }
@@ -95,7 +345,8 @@ it('reads preview prices and billing metadata from the common data envelope', as
 
 function renderEditor(
   data: Partial<ModelRatioData> = {},
-  usageSchema?: BillingUsageSchema
+  usageSchema?: BillingUsageSchema,
+  pricingApi?: ReturnType<typeof createUserPricingEditorApi>
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -116,6 +367,7 @@ function renderEditor(
           ...entry,
         }}
         usageSchema={usageSchema}
+        pricingApi={pricingApi}
         onDirtyChange={dirty}
       />
     </QueryClientProvider>
@@ -144,6 +396,57 @@ async function commit(
   })
   return result as ModelRatioData | null
 }
+
+it('uses personal endpoints and provider identity for editor preview and conversion without touching platform settings', async () => {
+  const effective = {
+    ModelRatio: 1,
+    CompletionRatio: 2,
+    CacheRatio: 1,
+    CreateCacheRatio: 1.25,
+    ImageRatio: 1,
+  }
+  const post = vi.spyOn(api, 'post').mockImplementation(async (url) => ({
+    data: {
+      success: true,
+      data: url.endsWith('/convert')
+        ? {
+            effective,
+            expression: 'tier("base", p * 2 + c * 4)',
+            cache_write_mode: 'none',
+          }
+        : { effective, cache_write_mode: 'none' },
+    },
+  }))
+  const adapter = createUserPricingEditorApi(41, 'personal-plugin')
+  renderEditor({}, undefined, adapter)
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/model_pricing/preview',
+      expect.objectContaining({
+        provider_key: 'personal-plugin',
+        model_name: 'currency-model',
+      })
+    )
+  )
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Convert to expression' }))
+  expect(
+    await screen.findByRole('alertdialog', {
+      name: 'Preview pricing conversion',
+    })
+  ).toBeVisible()
+  expect(post).toHaveBeenCalledWith(
+    '/api/user/model_pricing/convert',
+    expect.objectContaining({ provider_key: 'personal-plugin' })
+  )
+  expect(post.mock.calls.some(([url]) => url.startsWith('/api/option/'))).toBe(
+    false
+  )
+  expect(
+    createUserPricingEditorApi(42, 'personal-plugin').queryKey
+  ).not.toEqual(adapter.queryKey)
+})
 
 it('previews legacy conversion in the selected currency and applies only after confirmation', async () => {
   const expression = 'tier("base", p * 2 + c * 4 + cr * 0)'

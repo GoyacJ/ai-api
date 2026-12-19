@@ -87,7 +87,7 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Rankings'), href: '/rankings', requiresAuth })
   }
 
-  // Token Market
+  // Package Market
   //
   // Two independent switches decide this entry. `HeaderNavModules.marketplace`
   // is the operator's navigation preference, while the marketplace's own
@@ -102,7 +102,11 @@ export function useTopNavLinks(): TopNavLink[] {
     isMarketplaceVisible(status as Record<string, unknown> | null)
   ) {
     const requiresAuth = marketplace.requireAuth && !isAuthed
-    links.push({ title: t('Token Market'), href: '/marketplace', requiresAuth })
+    links.push({
+      title: t('Package Market'),
+      href: '/marketplace',
+      requiresAuth,
+    })
   }
 
   // Docs (supports external links)

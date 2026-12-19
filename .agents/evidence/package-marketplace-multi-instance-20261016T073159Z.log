@@ -1,0 +1,17 @@
+COMMAND bash scripts/package-marketplace-revocation.sh
+UTC 20261016T073159Z
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_nbo4nfyz
+CURRENT BINARY SHA256 4f33bb6ed2a9bd5be8660e3b3e205b8bd98b221435b049d32db1b6a3e42852d2 SQLite 3.53.4
+MODE PUBLIC HTTPS SYNTHETIC MOCK: actual API publish/probe/relay, NOT paid provider
+SYNTHETIC MOCK https://employed-translated-unless-imported.trycloudflare.com model=gpt-4o
+PASS dedicated Redis container package-revocation-00e14b6e5451 port=58926
+PASS migration ready port=58930
+PASS gateway-a ready port=58946
+PASS gateway-b ready port=58955
+PASS API POST /api/user/marketplace/channels
+PASS API POST /api/user/marketplace/channel/1/status
+PASS gateway-b-fixture-cache-load ready port=58955
+PASS API PATCH /api/user/model_pricing
+RESULT FAIL API failed POST /api/user/plans HTTP=200 {"message": "Channel is unavailable", "message_key": "Channel is unavailable", "success": false}
+CLEANUP dedicated Redis stopped rc=0
+CLEANUP owned gateway processes terminated; artifacts retained /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_nbo4nfyz

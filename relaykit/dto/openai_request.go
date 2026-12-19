@@ -286,6 +286,9 @@ func (r *GeneralOpenAIRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	//tkm += toolTokens
 	tokenCountMeta.CombineText = strings.Join(texts, "\n")
 	tokenCountMeta.Files = fileMeta
+	if r.N != nil {
+		tokenCountMeta.BillingRatios = map[string]float64{"n": float64(*r.N)}
+	}
 	return &tokenCountMeta
 }
 

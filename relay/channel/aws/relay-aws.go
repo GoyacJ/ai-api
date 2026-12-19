@@ -62,6 +62,9 @@ func newAwsInvokeError(requestContext context.Context, err error, operation stri
 
 func newAwsClient(c *gin.Context, info *relaycommon.RelayInfo) (*bedrockruntime.Client, error) {
 	httpClient, err := service.GetHttpClientWithProxySettings(info.ChannelSetting.Proxy, info.ChannelSetting)
+	if info.IsPersonalChannel() {
+		httpClient, err = service.GetOwnedChannelHTTPClient(info.ChannelSetting)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("new proxy http client failed: %w", err)
 	}

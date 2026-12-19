@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math/rand"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -34,7 +33,17 @@ func InitChannelCache() {
 	newChannel2advancedCustomConfig := make(map[int]*kitdto.AdvancedCustomConfig)
 	var channels []*Channel
 	DB.Find(&channels)
+	// Marketplace routing is derived from the listing relation, so the cache
+	// resolves the active listing for each channel before computing groups. A
+	// stale or unreadable relation yields no marketplace group rather than
+	// keeping a buyer's route alive.
+	listingByChannel, listingErr := ActiveMarketplaceListingByChannel()
+	if listingErr != nil {
+		common.SysError(common.LogText("failed to load active marketplace listings, marketplace routing disabled for this sync: %v", listingErr))
+		listingByChannel = map[int]int{}
+	}
 	for _, channel := range channels {
+		channel.MarketplaceListingId = listingByChannel[channel.Id]
 		newChannelId2channel[channel.Id] = channel
 		if channel.Type == constant.ChannelTypeAdvancedCustom {
 			if config := channel.GetOtherSettings().AdvancedCustom; config != nil {
@@ -56,8 +65,10 @@ func InitChannelCache() {
 		if channel.Status != common.ChannelStatusEnabled {
 			continue // skip disabled channels
 		}
-		groups := strings.SplitSeq(channel.Group, ",")
-		for group := range groups {
+		for _, group := range channel.GetRoutingGroups() {
+			if newGroup2model2channels[group] == nil {
+				newGroup2model2channels[group] = make(map[string][]int)
+			}
 			models := channel.GetModels()
 			for _, model := range models {
 				if _, ok := newGroup2model2channels[group][model]; !ok {

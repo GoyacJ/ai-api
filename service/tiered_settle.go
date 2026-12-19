@@ -146,6 +146,9 @@ func refreshTieredBillingGroup(relayInfo *relaycommon.RelayInfo) (*billingexpr.B
 	}
 
 	groupRatio := relayInfo.PriceData.GroupRatioInfo.GroupRatio
+	if relayInfo.MarketplaceSnapshotVersion > 0 {
+		groupRatio = relayInfo.MarketplacePriceRatio
+	}
 	if snap.GroupRatio == groupRatio {
 		return snap, nil
 	}

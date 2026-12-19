@@ -180,3 +180,126 @@ describe('API key Auto group form mapping', () => {
     )
   })
 })
+
+describe('API key self-use routing form mapping', () => {
+  // Legacy group-routed keys may retain their saved group without acquiring a
+  // platform group, Auto order, or platform retry behaviour.
+  test('preserves a legacy self-use group without platform routing fields', () => {
+    const payload = transformFormDataToPayload({
+      ...getApiKeyFormDefaultValues(false),
+      name: 'self use',
+      route_scope: 'owned',
+      owned_group: 'my-group',
+      group: 'auto',
+      auto_groups_mode: 'custom',
+      auto_groups: ['vip'],
+      cross_group_retry: true,
+    })
+
+    expect(payload.route_scope).toBe('owned')
+    expect(payload.owned_group).toBe('my-group')
+    expect(payload.group).toBe('')
+    expect(payload.auto_groups).toEqual([])
+    expect(payload.cross_group_retry).toBe(false)
+  })
+
+  // Switching back to platform routing must drop the owned-only field so a later
+  // scope switch cannot silently reuse a stale group.
+  test('drops owned_group when the scope is platform', () => {
+    const payload = transformFormDataToPayload({
+      ...getApiKeyFormDefaultValues(false),
+      name: 'platform',
+      route_scope: 'platform',
+      owned_group: 'my-group',
+      group: 'default',
+    })
+
+    expect(payload.route_scope).toBe('platform')
+    expect(payload.owned_group).toBe('')
+    expect(payload.group).toBe('default')
+  })
+
+  // Reading a stored self-use token back into the form must preserve both fields,
+  // otherwise editing the key would silently move it to platform routing.
+  test('restores route_scope and owned_group from a stored token', () => {
+    const defaults = transformApiKeyToFormDefaults({
+      ...baseApiKey,
+      route_scope: 'owned',
+      owned_group: 'my-group',
+    })
+
+    expect(defaults.route_scope).toBe('owned')
+    expect(defaults.owned_group).toBe('my-group')
+  })
+
+  test('treats a token without a stored scope as platform routing', () => {
+    const defaults = transformApiKeyToFormDefaults({ ...baseApiKey })
+
+    expect(defaults.route_scope).toBe('platform')
+    expect(defaults.owned_group).toBe('')
+  })
+
+  test('requires a single channel for new owned tokens and rejects new group routing', () => {
+    const schema = getApiKeyFormSchema(t)
+    const values = {
+      ...getApiKeyFormDefaultValues(false),
+      name: 'self use',
+      route_scope: 'owned',
+      owned_group: 'my-group',
+    }
+
+    expect(schema.safeParse(values).success).toBe(false)
+    expect(schema.safeParse({ ...values, owned_channel_id: 41 }).success).toBe(
+      true
+    )
+    expect(schema.safeParse({ ...values, owned_channel_id: -1 }).success).toBe(
+      false
+    )
+    expect(schema.safeParse({ ...values, owned_channel_id: 1.5 }).success).toBe(
+      false
+    )
+  })
+
+  test('allows only the original legacy group on edit and migrates it to a channel', () => {
+    const legacy = {
+      ...baseApiKey,
+      route_scope: 'owned',
+      owned_group: 'my-group',
+    }
+    const schema = getApiKeyFormSchema(t, 5, legacy)
+    const defaults = transformApiKeyToFormDefaults(legacy)
+
+    expect(schema.safeParse(defaults).success).toBe(true)
+    expect(
+      schema.safeParse({ ...defaults, owned_group: 'another-group' }).success
+    ).toBe(false)
+    const migrated = { ...defaults, owned_channel_id: 41 }
+    expect(schema.safeParse(migrated).success).toBe(true)
+    expect(transformFormDataToPayload(migrated)).toMatchObject({
+      owned_channel_id: 41,
+      owned_group: '',
+      group: '',
+      auto_groups: [],
+      cross_group_retry: false,
+    })
+  })
+
+  test('restores a saved single channel and clears both owned fields for platform payloads', () => {
+    const defaults = transformApiKeyToFormDefaults({
+      ...baseApiKey,
+      route_scope: 'owned',
+      owned_channel_id: 41,
+    })
+    expect(defaults.owned_channel_id).toBe(41)
+    expect(
+      transformFormDataToPayload({
+        ...defaults,
+        route_scope: 'platform',
+        owned_group: 'old',
+      })
+    ).toMatchObject({
+      owned_channel_id: 0,
+      owned_group: '',
+    })
+  })
+})

@@ -1,0 +1,313 @@
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./model -run ^(TestPackagePlan|TestMarketplace) -count=1 -v
+=== RUN   TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders
+=== RUN   TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders/sqlite
+=== RUN   TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders/mysql
+=== RUN   TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders/postgres
+--- PASS: TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders (0.83s)
+    --- PASS: TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders/sqlite (0.01s)
+    --- PASS: TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders/mysql (0.62s)
+    --- PASS: TestMarketplaceOrderSchemaUpgradePreservesLegacyOrders/postgres (0.20s)
+=== RUN   TestMarketplaceLinkUniquenessSurvivesMigration
+=== RUN   TestMarketplaceLinkUniquenessSurvivesMigration/sqlite
+=== RUN   TestMarketplaceLinkUniquenessSurvivesMigration/mysql
+=== RUN   TestMarketplaceLinkUniquenessSurvivesMigration/postgres
+--- PASS: TestMarketplaceLinkUniquenessSurvivesMigration (0.48s)
+    --- PASS: TestMarketplaceLinkUniquenessSurvivesMigration/sqlite (0.01s)
+    --- PASS: TestMarketplaceLinkUniquenessSurvivesMigration/mysql (0.30s)
+    --- PASS: TestMarketplaceLinkUniquenessSurvivesMigration/postgres (0.17s)
+=== RUN   TestMarketplaceTokensRealizedGross
+=== RUN   TestMarketplaceTokensRealizedGross/nothing_used
+=== RUN   TestMarketplaceTokensRealizedGross/fully_used
+=== RUN   TestMarketplaceTokensRealizedGross/half_used
+=== RUN   TestMarketplaceTokensRealizedGross/floor_truncates
+=== RUN   TestMarketplaceTokensRealizedGross/tiny_progress_floors_to_zero
+=== RUN   TestMarketplaceTokensRealizedGross/zero_price
+--- PASS: TestMarketplaceTokensRealizedGross (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGross/nothing_used (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGross/fully_used (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGross/half_used (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGross/floor_truncates (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGross/tiny_progress_floors_to_zero (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGross/zero_price (0.00s)
+=== RUN   TestMarketplaceTokensRealizedGrossIsConserved
+--- PASS: TestMarketplaceTokensRealizedGrossIsConserved (0.00s)
+=== RUN   TestMarketplaceTokensRealizedGrossRejectsCorruptInput
+=== RUN   TestMarketplaceTokensRealizedGrossRejectsCorruptInput/negative_paid
+=== RUN   TestMarketplaceTokensRealizedGrossRejectsCorruptInput/negative_total
+=== RUN   TestMarketplaceTokensRealizedGrossRejectsCorruptInput/negative_used
+=== RUN   TestMarketplaceTokensRealizedGrossRejectsCorruptInput/used_exceeds_total
+--- PASS: TestMarketplaceTokensRealizedGrossRejectsCorruptInput (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGrossRejectsCorruptInput/negative_paid (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGrossRejectsCorruptInput/negative_total (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGrossRejectsCorruptInput/negative_used (0.00s)
+    --- PASS: TestMarketplaceTokensRealizedGrossRejectsCorruptInput/used_exceeds_total (0.00s)
+=== RUN   TestMarketplaceTimeRealizedGross
+=== RUN   TestMarketplaceTimeRealizedGross/nothing_served
+=== RUN   TestMarketplaceTimeRealizedGross/fully_served
+=== RUN   TestMarketplaceTimeRealizedGross/one_third
+=== RUN   TestMarketplaceTimeRealizedGross/over-served_is_capped_at_the_duration
+=== RUN   TestMarketplaceTimeRealizedGross/floor_truncates
+=== RUN   TestMarketplaceTimeRealizedGross/zero_duration
+--- PASS: TestMarketplaceTimeRealizedGross (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGross/nothing_served (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGross/fully_served (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGross/one_third (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGross/over-served_is_capped_at_the_duration (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGross/floor_truncates (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGross/zero_duration (0.00s)
+=== RUN   TestMarketplaceTimeRealizedGrossRejectsCorruptInput
+=== RUN   TestMarketplaceTimeRealizedGrossRejectsCorruptInput/negative_paid
+=== RUN   TestMarketplaceTimeRealizedGrossRejectsCorruptInput/negative_duration
+=== RUN   TestMarketplaceTimeRealizedGrossRejectsCorruptInput/negative_served
+--- PASS: TestMarketplaceTimeRealizedGrossRejectsCorruptInput (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGrossRejectsCorruptInput/negative_paid (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGrossRejectsCorruptInput/negative_duration (0.00s)
+    --- PASS: TestMarketplaceTimeRealizedGrossRejectsCorruptInput/negative_served (0.00s)
+=== RUN   TestMarketplaceTokenOrderBalanced
+--- PASS: TestMarketplaceTokenOrderBalanced (0.00s)
+=== RUN   TestMarketplaceWalletQuotaFromInt64RejectsNegative
+--- PASS: TestMarketplaceWalletQuotaFromInt64RejectsNegative (0.00s)
+=== RUN   TestMarketplaceListingSnapshotValidation
+=== RUN   TestMarketplaceListingSnapshotValidation/models/empty
+=== RUN   TestMarketplaceListingSnapshotValidation/models/blank_name
+=== RUN   TestMarketplaceListingSnapshotValidation/models/duplicate
+=== RUN   TestMarketplaceListingSnapshotValidation/models/negative_price
+=== RUN   TestMarketplaceListingSnapshotValidation/packages/empty_id
+=== RUN   TestMarketplaceListingSnapshotValidation/packages/zero_quota
+=== RUN   TestMarketplaceListingSnapshotValidation/packages/quota_over_limit
+=== RUN   TestMarketplaceListingSnapshotValidation/packages/zero_duration
+=== RUN   TestMarketplaceListingSnapshotValidation/packages/duration_over_limit
+=== RUN   TestMarketplaceListingSnapshotValidation/packages/negative_price
+--- PASS: TestMarketplaceListingSnapshotValidation (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/models/empty (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/models/blank_name (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/models/duplicate (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/models/negative_price (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/packages/empty_id (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/packages/zero_quota (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/packages/quota_over_limit (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/packages/zero_duration (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/packages/duration_over_limit (0.00s)
+    --- PASS: TestMarketplaceListingSnapshotValidation/packages/negative_price (0.00s)
+=== RUN   TestMarketplaceOrderQuotaPreConsumeIsAtomic
+=== RUN   TestMarketplaceOrderQuotaPreConsumeIsAtomic/sqlite
+=== RUN   TestMarketplaceOrderQuotaPreConsumeIsAtomic/mysql
+=== RUN   TestMarketplaceOrderQuotaPreConsumeIsAtomic/postgres
+--- PASS: TestMarketplaceOrderQuotaPreConsumeIsAtomic (0.28s)
+    --- PASS: TestMarketplaceOrderQuotaPreConsumeIsAtomic/sqlite (0.01s)
+    --- PASS: TestMarketplaceOrderQuotaPreConsumeIsAtomic/mysql (0.17s)
+    --- PASS: TestMarketplaceOrderQuotaPreConsumeIsAtomic/postgres (0.10s)
+=== RUN   TestMarketplaceOrderSettleAdjustsBalance
+=== RUN   TestMarketplaceOrderSettleAdjustsBalance/sqlite
+=== RUN   TestMarketplaceOrderSettleAdjustsBalance/mysql
+=== RUN   TestMarketplaceOrderSettleAdjustsBalance/postgres
+--- PASS: TestMarketplaceOrderSettleAdjustsBalance (0.30s)
+    --- PASS: TestMarketplaceOrderSettleAdjustsBalance/sqlite (0.01s)
+    --- PASS: TestMarketplaceOrderSettleAdjustsBalance/mysql (0.17s)
+    --- PASS: TestMarketplaceOrderSettleAdjustsBalance/postgres (0.11s)
+=== RUN   TestMarketplaceOrderSettleClampsOverspendToZero
+=== RUN   TestMarketplaceOrderSettleClampsOverspendToZero/sqlite
+=== RUN   TestMarketplaceOrderSettleClampsOverspendToZero/mysql
+=== RUN   TestMarketplaceOrderSettleClampsOverspendToZero/postgres
+--- PASS: TestMarketplaceOrderSettleClampsOverspendToZero (0.40s)
+    --- PASS: TestMarketplaceOrderSettleClampsOverspendToZero/sqlite (0.01s)
+    --- PASS: TestMarketplaceOrderSettleClampsOverspendToZero/mysql (0.26s)
+    --- PASS: TestMarketplaceOrderSettleClampsOverspendToZero/postgres (0.14s)
+=== RUN   TestMarketplaceLedgerConservesOrderValue
+=== RUN   TestMarketplaceLedgerConservesOrderValue/sqlite
+=== RUN   TestMarketplaceLedgerConservesOrderValue/mysql
+=== RUN   TestMarketplaceLedgerConservesOrderValue/postgres
+--- PASS: TestMarketplaceLedgerConservesOrderValue (0.36s)
+    --- PASS: TestMarketplaceLedgerConservesOrderValue/sqlite (0.01s)
+    --- PASS: TestMarketplaceLedgerConservesOrderValue/mysql (0.22s)
+    --- PASS: TestMarketplaceLedgerConservesOrderValue/postgres (0.13s)
+=== RUN   TestMarketplaceFundReserveLedgerRebuild
+=== RUN   TestMarketplaceFundReserveLedgerRebuild/sqlite
+=== RUN   TestMarketplaceFundReserveLedgerRebuild/mysql
+=== RUN   TestMarketplaceFundReserveLedgerRebuild/postgres
+--- PASS: TestMarketplaceFundReserveLedgerRebuild (0.35s)
+    --- PASS: TestMarketplaceFundReserveLedgerRebuild/sqlite (0.01s)
+    --- PASS: TestMarketplaceFundReserveLedgerRebuild/mysql (0.23s)
+    --- PASS: TestMarketplaceFundReserveLedgerRebuild/postgres (0.10s)
+=== RUN   TestMarketplacePackageModeResolution
+=== RUN   TestMarketplacePackageModeResolution/empty
+=== RUN   TestMarketplacePackageModeResolution/whitespace
+=== RUN   TestMarketplacePackageModeResolution/explicit_quota
+=== RUN   TestMarketplacePackageModeResolution/tokens
+=== RUN   TestMarketplacePackageModeResolution/time
+=== RUN   TestMarketplacePackageModeResolution/unknown_is_preserved_for_the_validator_to_reject
+--- PASS: TestMarketplacePackageModeResolution (0.00s)
+    --- PASS: TestMarketplacePackageModeResolution/empty (0.00s)
+    --- PASS: TestMarketplacePackageModeResolution/whitespace (0.00s)
+    --- PASS: TestMarketplacePackageModeResolution/explicit_quota (0.00s)
+    --- PASS: TestMarketplacePackageModeResolution/tokens (0.00s)
+    --- PASS: TestMarketplacePackageModeResolution/time (0.00s)
+    --- PASS: TestMarketplacePackageModeResolution/unknown_is_preserved_for_the_validator_to_reject (0.00s)
+=== RUN   TestMarketplacePackageModeValidation
+=== RUN   TestMarketplacePackageModeValidation/accepted
+=== RUN   TestMarketplacePackageModeValidation/accepted/quota
+=== RUN   TestMarketplacePackageModeValidation/accepted/legacy_quota_without_mode
+=== RUN   TestMarketplacePackageModeValidation/accepted/free_quota_package_follows_platform_config
+=== RUN   TestMarketplacePackageModeValidation/accepted/tokens
+=== RUN   TestMarketplacePackageModeValidation/accepted/tokens_at_the_limit
+=== RUN   TestMarketplacePackageModeValidation/accepted/time_with_limits
+=== RUN   TestMarketplacePackageModeValidation/accepted/time_without_per-order_limits
+=== RUN   TestMarketplacePackageModeValidation/rejected
+=== RUN   TestMarketplacePackageModeValidation/rejected/empty_id
+=== RUN   TestMarketplacePackageModeValidation/rejected/duplicate_ids_are_rejected_by_the_caller_loop
+=== RUN   TestMarketplacePackageModeValidation/rejected/unknown_mode
+=== RUN   TestMarketplacePackageModeValidation/rejected/negative_price
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/zero_quota
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/negative_quota
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/over_limit
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/zero_duration
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/duration_over_limit
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/with_tokens
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/with_rate_limit
+=== RUN   TestMarketplacePackageModeValidation/rejected/quota/with_concurrency
+=== RUN   TestMarketplacePackageModeValidation/rejected/tokens/zero_total
+=== RUN   TestMarketplacePackageModeValidation/rejected/tokens/negative_total
+=== RUN   TestMarketplacePackageModeValidation/rejected/tokens/over_limit
+=== RUN   TestMarketplacePackageModeValidation/rejected/tokens/with_quota
+=== RUN   TestMarketplacePackageModeValidation/rejected/tokens/with_duration
+=== RUN   TestMarketplacePackageModeValidation/rejected/tokens/with_rate_limit
+=== RUN   TestMarketplacePackageModeValidation/rejected/tokens/with_concurrency
+=== RUN   TestMarketplacePackageModeValidation/rejected/time/zero_duration
+=== RUN   TestMarketplacePackageModeValidation/rejected/time/zero_price
+=== RUN   TestMarketplacePackageModeValidation/rejected/time/duration_over_limit
+=== RUN   TestMarketplacePackageModeValidation/rejected/time/with_quota
+=== RUN   TestMarketplacePackageModeValidation/rejected/time/with_tokens
+=== RUN   TestMarketplacePackageModeValidation/rejected/time/rate_over_limit
+=== RUN   TestMarketplacePackageModeValidation/rejected/time/concurrency_over_limit
+=== RUN   TestMarketplacePackageModeValidation/duplicate_ids
+=== RUN   TestMarketplacePackageModeValidation/mixed_modes_in_one_listing_are_allowed
+--- PASS: TestMarketplacePackageModeValidation (0.00s)
+    --- PASS: TestMarketplacePackageModeValidation/accepted (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/accepted/quota (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/accepted/legacy_quota_without_mode (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/accepted/free_quota_package_follows_platform_config (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/accepted/tokens (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/accepted/tokens_at_the_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/accepted/time_with_limits (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/accepted/time_without_per-order_limits (0.00s)
+    --- PASS: TestMarketplacePackageModeValidation/rejected (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/empty_id (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/duplicate_ids_are_rejected_by_the_caller_loop (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/unknown_mode (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/negative_price (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/zero_quota (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/negative_quota (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/over_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/zero_duration (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/duration_over_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/with_tokens (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/with_rate_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/quota/with_concurrency (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/tokens/zero_total (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/tokens/negative_total (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/tokens/over_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/tokens/with_quota (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/tokens/with_duration (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/tokens/with_rate_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/tokens/with_concurrency (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/time/zero_duration (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/time/zero_price (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/time/duration_over_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/time/with_quota (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/time/with_tokens (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/time/rate_over_limit (0.00s)
+        --- PASS: TestMarketplacePackageModeValidation/rejected/time/concurrency_over_limit (0.00s)
+    --- PASS: TestMarketplacePackageModeValidation/duplicate_ids (0.00s)
+    --- PASS: TestMarketplacePackageModeValidation/mixed_modes_in_one_listing_are_allowed (0.00s)
+=== RUN   TestMarketplaceOrderModeResolution
+--- PASS: TestMarketplaceOrderModeResolution (0.00s)
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/sqlite
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/mysql
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/postgres
+--- PASS: TestMarketplaceOrderIdempotencyKeyIndex (0.45s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/sqlite (0.01s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/mysql (0.27s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/postgres (0.17s)
+=== RUN   TestMarketplaceTokenOrderBalanceInvariant
+--- PASS: TestMarketplaceTokenOrderBalanceInvariant (0.00s)
+=== RUN   TestMarketplaceTokenReserveRelease
+=== RUN   TestMarketplaceTokenReserveRelease/sqlite
+=== RUN   TestMarketplaceTokenReserveRelease/mysql
+=== RUN   TestMarketplaceTokenReserveRelease/postgres
+--- PASS: TestMarketplaceTokenReserveRelease (0.32s)
+    --- PASS: TestMarketplaceTokenReserveRelease/sqlite (0.01s)
+    --- PASS: TestMarketplaceTokenReserveRelease/mysql (0.17s)
+    --- PASS: TestMarketplaceTokenReserveRelease/postgres (0.14s)
+=== RUN   TestMarketplaceTokenReleaseOverUsageShortfall
+=== RUN   TestMarketplaceTokenReleaseOverUsageShortfall/sqlite
+=== RUN   TestMarketplaceTokenReleaseOverUsageShortfall/mysql
+=== RUN   TestMarketplaceTokenReleaseOverUsageShortfall/postgres
+--- PASS: TestMarketplaceTokenReleaseOverUsageShortfall (0.32s)
+    --- PASS: TestMarketplaceTokenReleaseOverUsageShortfall/sqlite (0.01s)
+    --- PASS: TestMarketplaceTokenReleaseOverUsageShortfall/mysql (0.18s)
+    --- PASS: TestMarketplaceTokenReleaseOverUsageShortfall/postgres (0.13s)
+=== RUN   TestMarketplaceTokenReserveIsConcurrencySafe
+=== RUN   TestMarketplaceTokenReserveIsConcurrencySafe/sqlite
+=== RUN   TestMarketplaceTokenReserveIsConcurrencySafe/mysql
+=== RUN   TestMarketplaceTokenReserveIsConcurrencySafe/postgres
+--- PASS: TestMarketplaceTokenReserveIsConcurrencySafe (0.31s)
+    --- PASS: TestMarketplaceTokenReserveIsConcurrencySafe/sqlite (0.01s)
+    --- PASS: TestMarketplaceTokenReserveIsConcurrencySafe/mysql (0.17s)
+    --- PASS: TestMarketplaceTokenReserveIsConcurrencySafe/postgres (0.12s)
+=== RUN   TestMarketplaceTokenFunctionsRejectNonTokensOrders
+=== RUN   TestMarketplaceTokenFunctionsRejectNonTokensOrders/sqlite
+=== RUN   TestMarketplaceTokenFunctionsRejectNonTokensOrders/mysql
+=== RUN   TestMarketplaceTokenFunctionsRejectNonTokensOrders/postgres
+--- PASS: TestMarketplaceTokenFunctionsRejectNonTokensOrders (0.40s)
+    --- PASS: TestMarketplaceTokenFunctionsRejectNonTokensOrders/sqlite (0.01s)
+    --- PASS: TestMarketplaceTokenFunctionsRejectNonTokensOrders/mysql (0.22s)
+    --- PASS: TestMarketplaceTokenFunctionsRejectNonTokensOrders/postgres (0.17s)
+=== RUN   TestPackagePlanLegacyChannelGroupDefault
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/sqlite
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/mysql
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/postgres
+--- PASS: TestPackagePlanLegacyChannelGroupDefault (0.40s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/sqlite (0.03s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/mysql (0.20s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/postgres (0.17s)
+=== RUN   TestPackagePlanLegacyMigration
+=== RUN   TestPackagePlanLegacyMigration/sqlite
+    marketplace_test.go:878: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigration/mysql
+=== RUN   TestPackagePlanLegacyMigration/postgres
+--- PASS: TestPackagePlanLegacyMigration (0.50s)
+    --- PASS: TestPackagePlanLegacyMigration/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyMigration/mysql (0.23s)
+    --- PASS: TestPackagePlanLegacyMigration/postgres (0.25s)
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite
+    marketplace_test.go:979: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres
+--- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed (0.73s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql (0.44s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres (0.26s)
+=== RUN   TestMarketplaceAccrueServedSeconds
+=== RUN   TestMarketplaceAccrueServedSeconds/sqlite
+=== RUN   TestMarketplaceAccrueServedSeconds/mysql
+=== RUN   TestMarketplaceAccrueServedSeconds/postgres
+--- PASS: TestMarketplaceAccrueServedSeconds (0.47s)
+    --- PASS: TestMarketplaceAccrueServedSeconds/sqlite (0.01s)
+    --- PASS: TestMarketplaceAccrueServedSeconds/mysql (0.23s)
+    --- PASS: TestMarketplaceAccrueServedSeconds/postgres (0.22s)
+=== RUN   TestMarketplaceTimeOrderRemainingSeconds
+--- PASS: TestMarketplaceTimeOrderRemainingSeconds (0.00s)
+=== RUN   TestMarketplaceLogColumnOnSeparateLogDatabase
+=== RUN   TestMarketplaceLogColumnOnSeparateLogDatabase/sqlite
+=== RUN   TestMarketplaceLogColumnOnSeparateLogDatabase/mysql
+=== RUN   TestMarketplaceLogColumnOnSeparateLogDatabase/postgres
+--- PASS: TestMarketplaceLogColumnOnSeparateLogDatabase (0.20s)
+    --- PASS: TestMarketplaceLogColumnOnSeparateLogDatabase/sqlite (0.01s)
+    --- PASS: TestMarketplaceLogColumnOnSeparateLogDatabase/mysql (0.09s)
+    --- PASS: TestMarketplaceLogColumnOnSeparateLogDatabase/postgres (0.09s)
+PASS
+ok  	github.com/QuantumNous/new-api/model	7.970s
+
+RESULT exit=0

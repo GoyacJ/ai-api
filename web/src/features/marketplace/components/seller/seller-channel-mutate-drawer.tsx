@@ -21,6 +21,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ChevronDown,
+  Copy,
   Eraser,
   FileText,
   Loader2,
@@ -44,7 +45,6 @@ import {
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { CopyButton } from '@/components/copy-button'
 import {
   sideDrawerContentClassName,
   sideDrawerFooterClassName,
@@ -62,8 +62,8 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import { IconBadge } from '@/components/ui/icon-badge'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -97,11 +97,13 @@ import {
 } from '@/features/channels/components/drawers/sections'
 import {
   CHANNEL_TYPE_OPTIONS,
+  CHANNEL_TYPE_TASK_PLUGIN,
   FIELD_DESCRIPTIONS,
   FIELD_PLACEHOLDERS,
 } from '@/features/channels/constants'
 import { getKeyPromptForType } from '@/features/channels/lib'
 import type { ChannelProviderTarget } from '@/features/channels/lib/channel-configuration'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   createServerError,
@@ -110,6 +112,7 @@ import {
 
 import {
   createSellerChannel,
+  fetchSellerChannelDraftModels,
   fetchSellerChannelModels,
   updateSellerChannel,
 } from '../../api'
@@ -125,8 +128,6 @@ import { useSellerChannels } from './seller-channels-provider'
 export interface SellerChannelMutateDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Operator whitelist from the marketplace settings. */
-  allowedChannelTypes: { value: number; label: string }[]
   /** Models the platform knows about, used for the multi-select options. */
   modelOptions: string[]
 }
@@ -158,6 +159,10 @@ export function SellerChannelMutateDrawer(
   props: SellerChannelMutateDrawerProps
 ) {
   const { t } = useTranslation()
+  const { copyToClipboard } = useCopyToClipboard({
+    successMessage: t('Copied!'),
+    errorMessage: t('Failed to copy'),
+  })
   const { open, setOpen, currentRow, triggerRefresh } = useSellerChannels()
   const isEdit = Boolean(currentRow)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -166,19 +171,28 @@ export function SellerChannelMutateDrawer(
     useState<ChannelProviderTarget | null>(null)
   const [modelsDialogOpen, setModelsDialogOpen] = useState(false)
   const [fetchModelsDialogOpen, setFetchModelsDialogOpen] = useState(false)
+  const [keyForModelFetch, setKeyForModelFetch] = useState('')
   const providerControlRef = useRef<HTMLButtonElement>(null)
   const wasChoosingProvider = useRef(false)
 
-  const allowedTypeValues = useMemo(() => {
-    const values = props.allowedChannelTypes.map((option) => option.value)
-    // An existing channel keeps a type the operator may have since removed from
-    // the whitelist. The update API never receives `type`, so editing its name,
-    // key or models must stay possible.
-    if (isEdit && currentRow && !values.includes(currentRow.type)) {
-      return [...values, currentRow.type]
-    }
-    return values
-  }, [props.allowedChannelTypes, isEdit, currentRow])
+  // Every channel type is uploadable; the platform no longer restricts sellers
+  // to an operator-managed whitelist of provider types. The plugin type and the
+  // legacy providers the shared picker hides on creation stay out, and an
+  // existing channel always keeps its own type.
+  const channelTypeOptions = useMemo(
+    () =>
+      CHANNEL_TYPE_OPTIONS.filter(
+        (option) =>
+          option.value !== CHANNEL_TYPE_TASK_PLUGIN &&
+          (!isEdit ? option.value !== 7 && option.value !== 16 : true)
+      ),
+    [isEdit]
+  )
+
+  const allowedTypeValues = useMemo(
+    () => channelTypeOptions.map((option) => option.value),
+    [channelTypeOptions]
+  )
 
   const schema = useMemo(
     () => getChannelFormSchema(t, allowedTypeValues, !isEdit),
@@ -229,11 +243,8 @@ export function SellerChannelMutateDrawer(
       (option) => option.value === currentType
     )?.label
     if (known) return t(known)
-    return (
-      props.allowedChannelTypes.find((option) => option.value === currentType)
-        ?.label ?? `#${currentType}`
-    )
-  }, [currentType, props.allowedChannelTypes, t])
+    return channelTypeOptions.find((option) => option.value === currentType)?.label ?? `#${currentType}`
+  }, [currentType, channelTypeOptions, t])
 
   useEffect(() => {
     if (open && wasChoosingProvider.current && !showProviderPicker) {
@@ -279,7 +290,9 @@ export function SellerChannelMutateDrawer(
     }
     form.setValue('models', [...props.modelOptions], { shouldDirty: true })
     toast.success(
-      t('Filled {{count}} related model(s)', { count: props.modelOptions.length })
+      t('Filled {{count}} related model(s)', {
+        count: props.modelOptions.length,
+      })
     )
   }
 
@@ -288,17 +301,39 @@ export function SellerChannelMutateDrawer(
     toast.success(t('Cleared all models'))
   }
 
+  const handleCopyModels = async () => {
+    if (currentModels.length === 0) {
+      toast.info(t('No models to copy'))
+      return
+    }
+    await copyToClipboard(currentModels.join(','))
+  }
+
   // Stable identity: the shared dialog refetches whenever `customFetcher`
   // changes, so an inline arrow would re-run discovery on every re-render.
   const currentRowId = currentRow?.id
   const fetchCurrentRowModels = useCallback(async (): Promise<string[]> => {
-    if (currentRowId === undefined) return []
-    const res = await fetchSellerChannelModels(currentRowId)
-    if (!res.success) {
-      throw createServerError(res, t('Failed to fetch models'))
+    if (currentRowId !== undefined) {
+      const response = await fetchSellerChannelModels(currentRowId)
+      if (!response.success) {
+        throw createServerError(response, t('Failed to fetch models'))
+      }
+      return Array.isArray(response.data) ? response.data : []
     }
-    return Array.isArray(res.data) ? res.data : []
-  }, [currentRowId, t])
+    const values = form.getValues()
+    const response = await fetchSellerChannelDraftModels({
+      type: values.type,
+      key: keyForModelFetch || values.key,
+      upstream_mode: values.upstream_mode,
+      ...(values.upstream_mode === 'custom'
+        ? { base_url: values.base_url.trim() }
+        : {}),
+    })
+    if (!response.success) {
+      throw createServerError(response, t('Failed to fetch models'))
+    }
+    return Array.isArray(response.data) ? response.data : []
+  }, [currentRowId, form, keyForModelFetch, t])
 
   // Field-level errors are rendered by the shared `FormMessage` and the shared
   // `Form` focuses the first invalid control; this only reports the failure the
@@ -331,13 +366,32 @@ export function SellerChannelMutateDrawer(
                 : {}),
             })
       if (res.success) {
-        toast.success(
-          t(
-            isEdit
-              ? SUCCESS_MESSAGES.CHANNEL_UPDATED
-              : SUCCESS_MESSAGES.CHANNEL_CREATED
+        const impact = res.data?.listing_impact
+        if (impact && impact.removed_models.length > 0) {
+          toast.warning(
+            t(
+              'Listing models were removed after the channel model update: {{models}}',
+              {
+                models: impact.removed_models.join(', '),
+              }
+            )
           )
-        )
+          if (impact.auto_paused) {
+            toast.warning(
+              t(
+                'The listing was automatically paused because no priced models remain.'
+              )
+            )
+          }
+        } else {
+          toast.success(
+            t(
+              isEdit
+                ? SUCCESS_MESSAGES.CHANNEL_UPDATED
+                : SUCCESS_MESSAGES.CHANNEL_CREATED
+            )
+          )
+        }
         setOpen(null)
         triggerRefresh()
       } else {
@@ -482,7 +536,10 @@ export function SellerChannelMutateDrawer(
                             onValueChange={field.onChange}
                             disabled={isEdit}
                             items={[
-                              { value: 'official', label: t('Official upstream') },
+                              {
+                                value: 'official',
+                                label: t('Official upstream'),
+                              },
                               { value: 'custom', label: t('Custom upstream') },
                             ]}
                           >
@@ -504,8 +561,12 @@ export function SellerChannelMutateDrawer(
                           </Select>
                           <FormDescription>
                             {isEdit
-                              ? t('The upstream mode cannot be changed after creation.')
-                              : t('Custom upstreams require HTTPS and operator approval.')}
+                              ? t(
+                                  'The upstream mode cannot be changed after creation.'
+                                )
+                              : t(
+                                  'Custom upstreams require HTTPS and operator approval.'
+                                )}
                           </FormDescription>
                           <FormMessage />
                         </FormItem>
@@ -528,7 +589,9 @@ export function SellerChannelMutateDrawer(
                               />
                             </FormControl>
                             <FormDescription>
-                              {t('Use an HTTPS base URL on port 443 without credentials or query parameters')}
+                              {t(
+                                'Use an HTTPS base URL on port 443 without credentials or query parameters'
+                              )}
                             </FormDescription>
                             <FormMessage />
                           </FormItem>
@@ -545,12 +608,10 @@ export function SellerChannelMutateDrawer(
                             <FormLabel required>{t('Channel type')}</FormLabel>
                             <FormControl>
                               <MultiSelect
-                                options={props.allowedChannelTypes.map(
-                                  (option) => ({
-                                    label: t(option.label),
-                                    value: String(option.value),
-                                  })
-                                )}
+                                options={channelTypeOptions.map((option) => ({
+                                  label: t(option.label),
+                                  value: String(option.value),
+                                }))}
                                 selected={[String(field.value)]}
                                 onChange={() => undefined}
                                 disabled
@@ -624,38 +685,47 @@ export function SellerChannelMutateDrawer(
                             />
                             {t('Fill Related Models')}
                           </Button>
-                          {/* Discovery reads the saved channel, so it is only
-                              offered while editing one. */}
-                          {isEdit && currentRow ? (
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            disabled={isSubmitting || !isEdit}
+                            onClick={() => {
+                              const values = form.getValues()
+                              const key = values.key.trim()
+                              if (!isEdit && !key) {
+                                form.setError('key', {
+                                  type: 'manual',
+                                  message: t('Please enter the channel key'),
+                                })
+                                return
+                              }
+                              setKeyForModelFetch(
+                                key || currentRow?.key_masked || ''
+                              )
+                              setFetchModelsDialogOpen(true)
+                            }}
+                          >
+                            <Sparkles
+                              className='mr-2 h-4 w-4'
+                              aria-hidden='true'
+                            />
+                            {t('Fetch from Upstream')}
+                          </Button>
+                          {currentModels.length > 0 && (
                             <Button
                               type='button'
                               variant='outline'
                               size='sm'
-                              onClick={() => setFetchModelsDialogOpen(true)}
+                              onClick={handleCopyModels}
                             >
-                              <Sparkles
-                                className='mr-2 h-4 w-4'
+                              <Copy
+                                className='mr-2 size-3.5'
                                 aria-hidden='true'
                               />
-                              {t('Fetch from Upstream')}
-                            </Button>
-                          ) : null}
-                          {/* `CopyButton` has no disabled state, so the
-                              clipboard action only appears with something to
-                              copy. */}
-                          {currentModels.length > 0 ? (
-                            <CopyButton
-                              value={currentModels.join(',')}
-                              variant='outline'
-                              size='sm'
-                              className='h-7 px-2.5 text-[0.8rem]'
-                              iconClassName='mr-2 size-3.5'
-                              tooltip={t('Copy All')}
-                              successTooltip={t('Copied!')}
-                            >
                               {t('Copy All')}
-                            </CopyButton>
-                          ) : null}
+                            </Button>
+                          )}
                           <Button
                             type='button'
                             variant='ghost'
@@ -760,10 +830,9 @@ export function SellerChannelMutateDrawer(
       )}
 
       {/* The seller tree has no `ChannelsProvider`, so the shared dialog is
-          driven by `customFetcher` instead of `currentRow`. The request goes to
-          the seller endpoint, which resolves the stored connection settings, so
-          the key stays server side; a failure is reported by the dialog. */}
-      {fetchModelsDialogOpen && isEdit && currentRow ? (
+          driven by `customFetcher` instead of `currentRow`. Saved channels use
+          their protected endpoint; unsaved drafts are validated server-side. */}
+      {fetchModelsDialogOpen && (
         <FetchModelsDialog
           open
           onOpenChange={(nextOpen) => {
@@ -773,10 +842,10 @@ export function SellerChannelMutateDrawer(
             form.setValue('models', values, { shouldDirty: true })
           }
           existingModelsOverride={currentModels}
-          channelName={currentRow.name}
+          channelName={isEdit ? currentRow?.name : form.getValues('name')}
           customFetcher={fetchCurrentRowModels}
         />
-      ) : null}
+      )}
     </>
   )
 }

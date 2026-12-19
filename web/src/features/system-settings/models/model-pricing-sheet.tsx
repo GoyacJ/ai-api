@@ -124,6 +124,11 @@ type ModelPricingSheetProps = {
   usageSchema?: BillingUsageSchema
   pluginVariants?: ModelPricingPluginVariant[]
   onDirtyChange?: (dirty: boolean) => void
+  pricingApi?: {
+    queryKey: readonly unknown[]
+    preview: typeof previewModelPricing
+    convert: typeof previewModelPricingConversion
+  }
 }
 
 type ModelPricingEditorPanelProps = Omit<
@@ -137,6 +142,7 @@ type ModelPricingEditorPanelProps = Omit<
 
 export type ModelPricingEditorPanelHandle = {
   commitDraft: () => Promise<ModelRatioData | null>
+  replaceDraft: (draft: ModelRatioData) => void
 }
 
 const DEFAULT_TOKEN_BILLING_EXPR = 'tier("base", p * 0 + c * 0)'
@@ -154,6 +160,7 @@ export const ModelPricingSheet = forwardRef<
     usageSchema,
     pluginVariants,
     onDirtyChange,
+    pricingApi,
   },
   ref
 ) {
@@ -177,6 +184,7 @@ export const ModelPricingSheet = forwardRef<
           usageSchema={usageSchema}
           pluginVariants={pluginVariants}
           onDirtyChange={onDirtyChange}
+          pricingApi={pricingApi}
           onSave={onSave}
           isSaving={isSaving}
           className='h-full rounded-none border-0'
@@ -200,6 +208,7 @@ export const ModelPricingEditorPanel = forwardRef<
     onDirtyChange,
     embedded = false,
     scrollHeader,
+    pricingApi,
   },
   ref
 ) {
@@ -231,7 +240,7 @@ export const ModelPricingEditorPanel = forwardRef<
   const [conversionPreview, setConversionPreview] =
     useState<PricingConversionPreview | null>(null)
   const conversion = useMutation({
-    mutationFn: previewModelPricingConversion,
+    mutationFn: pricingApi?.convert ?? previewModelPricingConversion,
     meta: { errorToast: false },
   })
   const [requestRuleExpr, setRequestRuleExpr] = useState('')
@@ -293,8 +302,15 @@ export const ModelPricingEditorPanel = forwardRef<
   }
   const debouncedPreviewRequest = useDebounce(previewRequest, 250)
   const pricePreview = useQuery({
-    queryKey: ['model-pricing-preview', debouncedPreviewRequest],
-    queryFn: () => previewModelPricing(JSON.parse(debouncedPreviewRequest)),
+    queryKey: [
+      'model-pricing-preview',
+      ...(pricingApi?.queryKey ?? ['platform']),
+      debouncedPreviewRequest,
+    ],
+    queryFn: () =>
+      (pricingApi?.preview ?? previewModelPricing)(
+        JSON.parse(debouncedPreviewRequest)
+      ),
     enabled:
       Boolean(debouncedPreviewRequest) &&
       debouncedPreviewRequest === previewRequest,
@@ -327,10 +343,11 @@ export const ModelPricingEditorPanel = forwardRef<
   const taskUsageSchema =
     usageSchema ??
     pluginVariants?.find((variant) => !variant.stale)?.usage_schema ??
-    usageSchemaByModel.get(watchedValues.name.trim())
-  const taskUsageExamples =
-    usageExamplesByModel.get(watchedValues.name.trim()) ??
-    pluginVariants?.find((variant) => !variant.stale)?.usage_examples
+    (pricingApi ? undefined : usageSchemaByModel.get(watchedValues.name.trim()))
+  const taskUsageExamples = pricingApi
+    ? undefined
+    : (usageExamplesByModel.get(watchedValues.name.trim()) ??
+      pluginVariants?.find((variant) => !variant.stale)?.usage_examples)
   const defaultTaskBillingExpr = useMemo(
     () =>
       taskUsageSchema
@@ -801,6 +818,55 @@ export const ModelPricingEditorPanel = forwardRef<
         const isValid = await form.trigger()
         if (!isValid || !validatePricingValues()) return null
         return buildSubmitData(form.getValues())
+      },
+      replaceDraft: (draft) => {
+        const nextLaneState = createInitialLaneState(draft)
+        const hasLegacyValues = [
+          draft.price,
+          draft.ratio,
+          draft.completionRatio,
+          draft.cacheRatio,
+          draft.createCacheRatio,
+          draft.imageRatio,
+          draft.audioRatio,
+          draft.audioCompletionRatio,
+        ].some(hasValue)
+        let nextMode = draft.billingMode
+        if (!nextMode) {
+          if (!hasLegacyValues) nextMode = 'tiered_expr'
+          else if (hasValue(draft.price)) nextMode = 'per-request'
+          else nextMode = 'per-token'
+        }
+        form.reset(
+          {
+            name: draft.name,
+            price: draft.price || '',
+            ratio: draft.ratio || '',
+            cacheRatio: draft.cacheRatio || '',
+            createCacheRatio: draft.createCacheRatio || '',
+            completionRatio: draft.completionRatio || '',
+            imageRatio: draft.imageRatio || '',
+            audioRatio: draft.audioRatio || '',
+            audioCompletionRatio: draft.audioCompletionRatio || '',
+          },
+          { keepDefaultValues: true }
+        )
+        setPluginExpressions(draft.pluginBillingExpr ?? {})
+        setPricingMode(nextMode)
+        setBillingExpr(
+          draft.billingExpr ||
+            (nextMode === 'tiered_expr' ? DEFAULT_TOKEN_BILLING_EXPR : '')
+        )
+        setRequestRuleExpr(draft.requestRuleExpr || '')
+        setPromptPrice(nextLaneState.promptPrice)
+        setLanePrices(nextLaneState.prices)
+        setLaneEnabled(nextLaneState.enabled)
+        setWasConverted(false)
+        setConversionPreview(null)
+        setConversionReason('')
+        conversionGeneration.current += 1
+        setEditorReloadToken((token) => token + 1)
+        autoSwitchedForRef.current = draft.name
       },
     }),
     [form, validatePricingValues, buildSubmitData]

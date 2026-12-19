@@ -1,0 +1,45 @@
+Package endpoint fixture and WebSocket authorization evidence
+UTC: 2026-10-16T07:11:02.042681+00:00
+Scope: only existing controller/marketplace_seller_test.go two gate tests and existing relay/responses_websocket_test.go. No production edits. Controller fixtures each isolate SQLite, initialize i18n and seed legacy snapshot0 order; missing order explicitly403. WS test uses real downstream and upstream loopback Gorilla sockets, first create receives upstream completed, then same-socket create must reject with upstream count remaining1.
+WS scenarios: primary plan suspension; current plan model expansion with request of model outside purchased contract (also guarded by connection lockedModel); corruption/change of primary endpoint snapshot to omit responses. Authenticated runner provides fixed fixture identity and token context; HTTP TokenAuth verified separately in package-runtime-authorization evidence. No real paid upstream or secret.
+Security: ASVS 5.0.0 V8.2.2, V8.3.1,V8.3.2,V8.4.1 scoped per-operation authorization. References https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/en/0x17-V8-Authorization.md
+Limitations: SQLite in-process DB mutation simulates another instance; no real distributed cluster/Redis/browser/TLS/migration matrix in this test. Not a whole-application ASVS compliance claim.
+
+$ go version
+go version go1.26.5 darwin/arm64
+exit: 0
+
+$ go test ./controller -run ^TestMarketplace(CustomChannelEndpointGate|TokensModeEndpointGate)$ -count=1 -v
+=== RUN   TestMarketplaceCustomChannelEndpointGate
+--- PASS: TestMarketplaceCustomChannelEndpointGate (0.02s)
+=== RUN   TestMarketplaceTokensModeEndpointGate
+--- PASS: TestMarketplaceTokensModeEndpointGate (0.01s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.083s
+exit: 0
+
+$ go test ./relay -run ^TestResponsesWSPackageReauthorizesEachCreate$ -count=1 -v
+=== RUN   TestResponsesWSPackageReauthorizesEachCreate
+=== RUN   TestResponsesWSPackageReauthorizesEachCreate/suspend
+[INFO] 2026/10/16 - 15:11:12 | 202610160711125533660008268d9d6B3hUqiuc-ws-0 | pre-consumed quota matches the actual quota, no adjustment: ＄0.000000 (per-request billing) 
+[INFO] 2026/10/16 - 15:11:12 | 202610160711125533660008268d9d6B3hUqiuc-ws-0 | record consume log: userId=1, params={"channel_id":1,"prompt_tokens":1,"completion_tokens":1,"model_name":"gpt-4o","token_name":"","quota":0,"content":null,"token_id":1,"use_time_seconds":0,"is_stream":true,"group":"default","other":{"admin_info":{"request_policy":[{"attempt":1,"channel_id":1,"group":"default","elapsed_ms":0,"decision":{"action":"attempt","reason":"channel_selected","source":"routing"}},{"attempt":1,"channel_id":1,"group":"default","elapsed_ms":1,"decision":{"action":"success","reason":"request_completed","source":"upstream"}}],"usage_billing_path":"upstream","use_channel":["1"]},"billing_source":"marketplace","cache_ratio":0,"cache_tokens":0,"completion_ratio":0,"frt":1,"group_ratio":1,"marketplace":{"listing_id":0,"order_id":1,"price_ratio":1,"provider_key":"","seller_id":99,"snapshot_version":1,"subscription_plan_id":1,"unit_input_price":0,"unit_output_price":0},"model_price":0,"model_ratio":0,"request_conversion":["OpenAI Responses"],"request_path":"/v1/responses","stream_status":{"end_reason":"done","response_status":"completed","status":"ok"},"user_group_ratio":-1},"marketplace_order_id":1} 
+=== RUN   TestResponsesWSPackageReauthorizesEachCreate/frozen_model
+[INFO] 2026/10/16 - 15:11:12 | 202610160711125615270008268d9d6MAiml76r-ws-0 | pre-consumed quota matches the actual quota, no adjustment: ＄0.000000 (per-request billing) 
+[INFO] 2026/10/16 - 15:11:12 | 202610160711125615270008268d9d6MAiml76r-ws-0 | record consume log: userId=1, params={"channel_id":1,"prompt_tokens":1,"completion_tokens":1,"model_name":"gpt-4o","token_name":"","quota":0,"content":null,"token_id":1,"use_time_seconds":0,"is_stream":true,"group":"default","other":{"admin_info":{"request_policy":[{"attempt":1,"channel_id":1,"group":"default","elapsed_ms":0,"decision":{"action":"attempt","reason":"channel_selected","source":"routing"}},{"attempt":1,"channel_id":1,"group":"default","elapsed_ms":0,"decision":{"action":"success","reason":"request_completed","source":"upstream"}}],"usage_billing_path":"upstream","use_channel":["1"]},"billing_source":"marketplace","cache_ratio":0,"cache_tokens":0,"completion_ratio":0,"frt":1,"group_ratio":1,"marketplace":{"listing_id":0,"order_id":1,"price_ratio":1,"provider_key":"","seller_id":99,"snapshot_version":1,"subscription_plan_id":1,"unit_input_price":0,"unit_output_price":0},"model_price":0,"model_ratio":0,"request_conversion":["OpenAI Responses"],"request_path":"/v1/responses","stream_status":{"end_reason":"done","response_status":"completed","status":"ok"},"user_group_ratio":-1},"marketplace_order_id":1} 
+=== RUN   TestResponsesWSPackageReauthorizesEachCreate/frozen_endpoint
+[INFO] 2026/10/16 - 15:11:12 | 202610160711125673910008268d9d6HRyaPlRA-ws-0 | pre-consumed quota matches the actual quota, no adjustment: ＄0.000000 (per-request billing) 
+[INFO] 2026/10/16 - 15:11:12 | 202610160711125673910008268d9d6HRyaPlRA-ws-0 | record consume log: userId=1, params={"channel_id":1,"prompt_tokens":1,"completion_tokens":1,"model_name":"gpt-4o","token_name":"","quota":0,"content":null,"token_id":1,"use_time_seconds":0,"is_stream":true,"group":"default","other":{"admin_info":{"request_policy":[{"attempt":1,"channel_id":1,"group":"default","elapsed_ms":0,"decision":{"action":"attempt","reason":"channel_selected","source":"routing"}},{"attempt":1,"channel_id":1,"group":"default","elapsed_ms":1,"decision":{"action":"success","reason":"request_completed","source":"upstream"}}],"usage_billing_path":"upstream","use_channel":["1"]},"billing_source":"marketplace","cache_ratio":0,"cache_tokens":0,"completion_ratio":0,"frt":1,"group_ratio":1,"marketplace":{"listing_id":0,"order_id":1,"price_ratio":1,"provider_key":"","seller_id":99,"snapshot_version":1,"subscription_plan_id":1,"unit_input_price":0,"unit_output_price":0},"model_price":0,"model_ratio":0,"request_conversion":["OpenAI Responses"],"request_path":"/v1/responses","stream_status":{"end_reason":"done","response_status":"completed","status":"ok"},"user_group_ratio":-1},"marketplace_order_id":1} 
+--- PASS: TestResponsesWSPackageReauthorizesEachCreate (0.02s)
+    --- PASS: TestResponsesWSPackageReauthorizesEachCreate/suspend (0.01s)
+    --- PASS: TestResponsesWSPackageReauthorizesEachCreate/frozen_model (0.01s)
+    --- PASS: TestResponsesWSPackageReauthorizesEachCreate/frozen_endpoint (0.01s)
+PASS
+ok  	github.com/QuantumNous/new-api/relay	0.998s
+exit: 0
+
+$ go test ./relay -count=1
+ok  	github.com/QuantumNous/new-api/relay	1.395s
+exit: 0
+
+$ git diff --check -- controller/marketplace_seller_test.go relay/responses_websocket_test.go
+exit: 0

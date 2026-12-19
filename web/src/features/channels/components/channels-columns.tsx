@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-/* eslint-disable react-refresh/only-export-components */
 import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
 import {
@@ -46,6 +45,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+/* eslint-disable react-refresh/only-export-components */
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { toIntlLocale } from '@/i18n/languages'
 import {
   formatCurrencyFromUSD,
@@ -60,7 +61,6 @@ import {
 } from '@/lib/server-error-message'
 import { truncateText } from '@/lib/utils'
 
-import { getCodexUsage, updateChannelBalance } from '../api'
 import {
   CHANNEL_STATUS_CONFIG,
   CHANNEL_TYPE_TASK_PLUGIN,
@@ -79,9 +79,6 @@ import {
   parseModelsList,
   parseGroupsList,
   parseChannelSettings,
-  channelsQueryKeys,
-  handleUpdateChannelField,
-  handleUpdateTagField,
   createChannelFieldUpdateScheduler,
   isTagAggregateRow,
   type TagRow,
@@ -201,6 +198,10 @@ function PriorityCell({ channel }: { channel: Channel }) {
 }
 
 function TagPriorityCell({ channel }: { channel: TagRow }) {
+  const {
+    actions: { handleUpdateTagField },
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const priority = channel.priority
@@ -250,13 +251,17 @@ function ChannelFieldCell({
   field: 'priority' | 'weight'
   min: number
 }) {
+  const {
+    actions: { handleUpdateChannelField },
+  } = useChannelManagement()
+
   const queryClient = useQueryClient()
   const fieldUpdateScheduler = useMemo(
     () =>
       createChannelFieldUpdateScheduler((nextValue) => {
         void handleUpdateChannelField(channelId, field, nextValue, queryClient)
       }),
-    [channelId, field, queryClient]
+    [channelId, field, queryClient, handleUpdateChannelField]
   )
 
   useEffect(() => () => fieldUpdateScheduler.flush(), [fieldUpdateScheduler])
@@ -290,6 +295,10 @@ function WeightCell({ channel }: { channel: Channel }) {
 }
 
 function TagWeightCell({ channel }: { channel: TagRow }) {
+  const {
+    actions: { handleUpdateTagField },
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const weight = channel.weight
@@ -339,6 +348,11 @@ const SENSITIVE_MASK = '••••'
  * Balance cell component with click to update
  */
 export function BalanceCell({ channel }: { channel: Channel }) {
+  const {
+    api: { getCodexUsage, updateChannelBalance },
+    queryKeys: channelsQueryKeys,
+  } = useChannelManagement()
+
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const layout = useContext(ChannelRowActionsLayoutContext)

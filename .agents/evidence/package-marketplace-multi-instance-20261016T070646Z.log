@@ -1,0 +1,17 @@
+COMMAND bash scripts/package-marketplace-revocation.sh
+UTC 20261016T070646Z
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_k0eeq0h6
+CURRENT BINARY SHA256 f02e0008e2f74d151dc0f6cd68e0dbc75ace6ca334f5903bbb379052ae882980 SQLite 3.53.4
+PASS dedicated Redis container package-revocation-9eab3d1aa08f port=50839
+PASS migration ready port=50843
+PASS gateway-a ready port=50852
+PASS gateway-b ready port=50859
+PASS API POST /api/user/marketplace/channels
+FIXTURE DB enable personal channel 1 and use published plan rows below. NO claim of actual publish/probe success.
+PASS API PATCH /api/user/model_pricing
+PASS API POST /api/user/plans
+PASS API POST /api/marketplace/plans/1/quote
+PASS API POST /api/user/marketplace/purchases
+RESULT FAIL active entitlement did not reach request validator: HTTP=503 {"error": {"message": "system disk overloaded (current: 96.8%, threshold: 95%)", "type": "new_api_error", "param": "", "code": "system_disk_overloaded"}}
+CLEANUP dedicated Redis stopped rc=0
+CLEANUP owned gateway processes terminated; artifacts retained /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_k0eeq0h6

@@ -1,0 +1,115 @@
+Parent-executed real three-database cold-cache status + D5 atomic tag-batch gate.
+Command: GOWORK=off TEST_MYSQL_DSN=[isolated, redacted] TEST_POSTGRES_DSN=[isolated, redacted] go test ./controller -run '^TestChannelUnfinishedEntitlementCompatibility$' -count=1 -v
+Result: PASS exit 0 (parent job 42980).
+Actual versions queried by test: SQLite 3.50.4; MySQL 8.4.11; PostgreSQL 16.15 Debian aarch64.
+Each dialect now additionally creates a disabled channel absent from memory cache, enables memory cache, calls UpdateChannelStatus, and verifies enabled status persisted. Production status update reads database before decisions and caches only after successful persistence (parent fix). Existing D5 cases and all-or-none tag rollback remain included.
+No minimum-version, startup idempotency, concurrent in-flight cancellation, or paid-provider claims implied. Fixture options-table initialization warnings retained below.
+
+=== RUN   TestChannelUnfinishedEntitlementCompatibility
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite
+[SYS] 2026/10/16 - 15:35:38 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 15:35:38 /Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 sqlite error 1
+[0.183ms] [rows:0] INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 15:35:38 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    channel_authz_test.go:265: database version: 3.50.4
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/key_rotation
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/add_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/remove_promised_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_model_mapping
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/change_trust
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_base_URL
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_organization
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_header_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_parameter_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_channel_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_extra_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol_metadata
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql
+    channel_authz_test.go:265: isolated database: newapi_audit_1792136138644836000 (mysql)
+[SYS] 2026/10/16 - 15:35:38 | using MySQL as database 
+
+2026/10/16 15:35:38 /Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 mysql error 1146
+[1.224ms] [rows:0] INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 15:35:38 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792136138644836000.options' doesn't exist 
+    channel_authz_test.go:265: database version: 8.4.11
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/key_rotation
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/add_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/remove_promised_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_model_mapping
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/change_trust
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_base_URL
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_organization
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_header_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_parameter_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_channel_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_extra_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol_metadata
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres
+    channel_authz_test.go:265: isolated database: newapi_audit_1792136138938782000 (postgres)
+[SYS] 2026/10/16 - 15:35:39 | using PostgreSQL as database 
+
+2026/10/16 15:35:39 /Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 postgres error SQLSTATE 42P01
+[3.237ms] [rows:0] INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 15:35:39 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    channel_authz_test.go:265: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/key_rotation
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/add_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/remove_promised_model
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_model_mapping
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/change_trust
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_base_URL
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_organization
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_header_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_parameter_behavior
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_channel_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_extra_settings
+=== RUN   TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol_metadata
+--- PASS: TestChannelUnfinishedEntitlementCompatibility (0.58s)
+    --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite (0.07s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/key_rotation (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/add_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/remove_promised_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_model_mapping (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/change_trust (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_base_URL (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_organization (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_header_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_parameter_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_channel_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_extra_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/sqlite/replace_protocol_metadata (0.00s)
+    --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql (0.29s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/key_rotation (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/add_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/remove_promised_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_model_mapping (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/change_trust (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_base_URL (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_organization (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_header_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_parameter_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_channel_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_extra_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/mysql/replace_protocol_metadata (0.00s)
+    --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres (0.22s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/key_rotation (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/add_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/remove_promised_model (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_model_mapping (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/change_trust (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_base_URL (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_organization (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_header_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_parameter_behavior (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_channel_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_extra_settings (0.00s)
+        --- PASS: TestChannelUnfinishedEntitlementCompatibility/postgres/replace_protocol_metadata (0.00s)
+PASS
+ok  	github.com/QuantumNous/new-api/controller	1.578s

@@ -16,11 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Link } from '@tanstack/react-router'
+import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Button } from '@/components/ui/button'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { deleteSellerChannel } from '../../api'
@@ -66,7 +69,24 @@ export function SellerChannelDeleteDialog() {
       handleConfirm={handleDelete}
     >
       {currentRow && (
-        <p className='text-muted-foreground text-sm'>{currentRow.name}</p>
+        <div className='space-y-2'>
+          <p className='text-muted-foreground text-sm'>{currentRow.name}</p>
+          {currentRow.listing_id > 0 && (
+            <div className='space-y-2'>
+              <p className='text-sm'>
+                {t('Remove the listing before deleting this channel.')}
+              </p>
+              <Button
+                variant='outline'
+                size='sm'
+                render={<Link to='/wallet' search={{ tab: 'listings' }} />}
+              >
+                {t('Manage listing')}
+                <ArrowUpRight data-icon='inline-end' />
+              </Button>
+            </div>
+          )}
+        </div>
       )}
     </ConfirmDialog>
   )

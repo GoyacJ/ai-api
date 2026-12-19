@@ -1,0 +1,11 @@
+COMMAND bash scripts/package-marketplace-revocation.sh
+UTC 20261016T070619Z
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_ljlru0x_
+CURRENT BINARY SHA256 f02e0008e2f74d151dc0f6cd68e0dbc75ace6ca334f5903bbb379052ae882980 SQLite 3.53.4
+PASS dedicated Redis container package-revocation-fa730fab5c5f port=50656
+PASS migration ready port=50658
+PASS gateway-a ready port=50676
+PASS gateway-b ready port=50683
+RESULT FAIL API failed POST /api/user/marketplace/channels HTTP=200 {"message": "DNS resolution failed for upstream.example.invalid: lookup upstream.example.invalid: no such host", "success": false}
+CLEANUP dedicated Redis stopped rc=0
+CLEANUP owned gateway processes terminated; artifacts retained /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_ljlru0x_

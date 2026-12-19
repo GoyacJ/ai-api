@@ -24,7 +24,6 @@ describe('resolveMarketplaceStatusLimits', () => {
   test('reads every bound from a fully populated status payload', () => {
     const limits = resolveMarketplaceStatusLimits({
       marketplace_limits: {
-        allowed_channel_types: [1, 14, 43],
         max_listings_per_seller: 10,
         max_package_quota: 500000000000,
         max_package_duration_seconds: 7776000,
@@ -32,7 +31,6 @@ describe('resolveMarketplaceStatusLimits', () => {
       },
     })
 
-    expect(limits.allowedChannelTypes).toEqual([1, 14, 43])
     expect(limits.maxListingsPerSeller).toBe(10)
     expect(limits.maxPackageQuota).toBe(500000000000)
     expect(limits.maxPackageDurationSeconds).toBe(7776000)
@@ -42,7 +40,6 @@ describe('resolveMarketplaceStatusLimits', () => {
   test('returns no bounds when the field is absent so older backends do not constrain the form', () => {
     const limits = resolveMarketplaceStatusLimits({ marketplace_enabled: true })
 
-    expect(limits.allowedChannelTypes).toBeNull()
     expect(limits.maxPackageQuota).toBeNull()
     expect(limits.maxPackageDurationSeconds).toBeNull()
     expect(limits.feeRate).toBeNull()
@@ -61,7 +58,7 @@ describe('resolveMarketplaceStatusLimits', () => {
         status as Record<string, unknown> | null | undefined
       )
       expect(limits.maxPackageQuota).toBeNull()
-      expect(limits.allowedChannelTypes).toBeNull()
+      expect(limits.maxListingsPerSeller).toBeNull()
     }
   })
 
@@ -77,24 +74,6 @@ describe('resolveMarketplaceStatusLimits', () => {
     expect(limits.maxPackageQuota).toBe(1000)
     expect(limits.maxPackageDurationSeconds).toBe(600)
     expect(limits.feeRate).toBe(0.25)
-  })
-
-  test('ignores an empty or wholly non-numeric channel type list rather than blocking every type', () => {
-    for (const accepted of [[], ['1', 'x'], [null], ['x']]) {
-      expect(
-        resolveMarketplaceStatusLimits({
-          marketplace_limits: { allowed_channel_types: accepted },
-        }).allowedChannelTypes
-      ).toBeNull()
-    }
-  })
-
-  test('keeps only the numeric entries of a partially malformed channel type list', () => {
-    expect(
-      resolveMarketplaceStatusLimits({
-        marketplace_limits: { allowed_channel_types: [1, 'x', 43] },
-      }).allowedChannelTypes
-    ).toEqual([1, 43])
   })
 
   test('keeps an explicitly zero bound instead of treating it as unset', () => {

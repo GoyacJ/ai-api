@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,15 +32,24 @@ func respondMarketplaceNotFound(c *gin.Context) {
 }
 
 // marketplaceChannelResponse 是卖家渠道的响应结构，任何情况下都不含 Key 原文（8.2）。
+type marketplaceChannelModelImpact struct {
+	ListingId     int      `json:"listing_id"`
+	RemovedModels []string `json:"removed_models"`
+	StatusBefore  string   `json:"status_before"`
+	StatusAfter   string   `json:"status_after"`
+	AutoPaused    bool     `json:"auto_paused"`
+}
+
 type marketplaceChannelResponse struct {
-	Id         int    `json:"id"`
-	Type       int    `json:"type"`
-	Name       string `json:"name"`
-	Models     string `json:"models"`
-	Group      string `json:"group"`
-	Status     int    `json:"status"`
-	KeyMasked  string `json:"key_masked"`
-	TrustLevel int    `json:"trust_level"`
+	Id            int                            `json:"id"`
+	Type          int                            `json:"type"`
+	Name          string                         `json:"name"`
+	Models        string                         `json:"models"`
+	Group         string                         `json:"group"`
+	Status        int                            `json:"status"`
+	KeyMasked     string                         `json:"key_masked"`
+	TrustLevel    int                            `json:"trust_level"`
+	ListingImpact *marketplaceChannelModelImpact `json:"listing_impact,omitempty"`
 	// BaseURL 是渠道实际使用的上游地址：official 模式为类型映射值，custom 模式
 	// 为卖家填写的地址。它不含密钥，可以回显给卖家本人。
 	BaseURL     string `json:"base_url"`
@@ -63,11 +73,19 @@ func buildMarketplaceChannelResponse(channel *model.Channel, listingId int) mark
 	}
 }
 
+// GetMarketplaceSellableEndpoints 返回各套餐模式可售的端点清单与不可售原因。
+//
+// 发布与购买页面据此明确展示「能买什么、哪个模式不能卖什么」，与服务端在
+// 发布校验和每次 relay 前使用的规则同源（见 service.MarketplaceEndpointEligibilityFor）。
+func GetMarketplaceSellableEndpoints(c *gin.Context) {
+	common.ApiSuccess(c, gin.H{"endpoints": service.MarketplaceEndpointEligibilityFor()})
+}
+
 // GetMarketplaceSellerChannels 返回当前卖家的渠道列表。
 func GetMarketplaceSellerChannels(c *gin.Context) {
 	sellerId := marketplaceSellerId(c)
 	var channels []*model.Channel
-	if err := model.DB.Where("owner_user_id = ?", sellerId).Order("id DESC").Find(&channels).Error; err != nil {
+	if err := model.ApplyChannelResourceScopeFilter(model.DB, model.ChannelResourceScopePersonal).Where("owner_user_id = ?", sellerId).Order("id DESC").Find(&channels).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -165,6 +183,7 @@ func UpdateMarketplaceSellerChannel(c *gin.Context) {
 		return
 	}
 	updates := map[string]any{}
+	modelsUpdated := false
 	if _, ok := requestData["key"]; ok {
 		if strings.TrimSpace(request.Key) == "" {
 			common.ApiErrorMsg(c, "渠道密钥不能为空")
@@ -182,66 +201,142 @@ func UpdateMarketplaceSellerChannel(c *gin.Context) {
 			return
 		}
 		updates["models"] = models
+		modelsUpdated = true
 	}
 	if len(updates) == 0 {
 		common.ApiSuccess(c, buildMarketplaceChannelResponse(channel, 0))
 		return
 	}
-	if err := model.DB.Model(&model.Channel{}).Where("id = ? AND owner_user_id = ?", channelId, sellerId).
-		Updates(updates).Error; err != nil {
+
+	var updated *model.Channel
+	var listingId int
+	var impact *marketplaceChannelModelImpact
+	err = model.DB.Transaction(func(tx *gorm.DB) error {
+		var listing model.MarketplaceListing
+		err := tx.Where("channel_id = ? AND seller_id = ?", channelId, sellerId).First(&listing).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		hasListing := err == nil
+		if hasListing {
+			lockedListing, err := model.LockMarketplaceListing(tx, listing.Id)
+			if err != nil {
+				return err
+			}
+			listing = *lockedListing
+			listingId = listing.Id
+			if _, err := service.LockMarketplaceListingFulfillmentState(tx, listing.Id); err != nil {
+				return err
+			}
+		}
+		locked, err := model.LockPackageChannel(tx, channelId)
+		if err != nil {
+			return err
+		}
+		current := *locked
+		if current.OwnerUserId != sellerId || !current.IsPersonal() {
+			return gorm.ErrRecordNotFound
+		}
+		candidate := current
+		if models, ok := updates["models"].(string); ok {
+			candidate.Models = models
+		}
+		if err := validateChannelEntitlementChanges(tx, &candidate, &current, updates); err != nil {
+			return err
+		}
+
+		if err := tx.Model(&model.Channel{}).Where("id = ? AND owner_user_id = ?", channelId, sellerId).Updates(updates).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("id = ? AND owner_user_id = ?", channelId, sellerId).First(&current).Error; err != nil {
+			return err
+		}
+		autoPaused := false
+		if hasListing && modelsUpdated {
+			impact, err = syncMarketplaceListingModels(tx, &listing, &current)
+			if err != nil {
+				return err
+			}
+			if impact != nil && impact.AutoPaused {
+				if err := service.DeactivateMarketplaceListingInTx(tx, &listing, &current, constant.MarketplaceListingStatusPaused); err != nil {
+					return err
+				}
+				current.Status = common.ChannelStatusManuallyDisabled
+				autoPaused = true
+			}
+		}
+		if modelsUpdated && !autoPaused {
+			if err := current.UpdateAbilities(tx); err != nil {
+				return err
+			}
+		}
+		updated = &current
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			respondMarketplaceNotFound(c)
+			return
+		}
 		common.ApiError(c, err)
 		return
 	}
-	updated, err := service.GetMarketplaceChannelForSeller(channelId, sellerId)
-	if err != nil {
-		respondMarketplaceNotFound(c)
-		return
-	}
 	model.CacheUpdateChannel(updated)
-	if listing, _ := model.GetMarketplaceListingByChannelId(channelId); listing != nil {
-		if err := syncMarketplaceListingModels(listing, updated); err != nil {
-			common.SysError("failed to sync marketplace listing models: " + err.Error())
-		}
+	if listingId > 0 {
+		service.RefreshChannelRouting(updated.Id, false)
+		service.InvalidateMarketplaceListingFulfillmentCaches(listingId)
 	}
-	common.ApiSuccess(c, buildMarketplaceChannelResponse(updated, 0))
+	response := buildMarketplaceChannelResponse(updated, listingId)
+	response.ListingImpact = impact
+	common.ApiSuccess(c, response)
 }
 
-// syncMarketplaceListingModels 保持挂单模型价格表与渠道模型列表一致：
-// 新增模型没有价格时不允许上线，因此这里只收紧到两者交集。
-func syncMarketplaceListingModels(listing *model.MarketplaceListing, channel *model.Channel) error {
+// syncMarketplaceListingModels intersects listing prices with the channel model set.
+// Added channel models are intentionally not added because they have no seller price.
+func syncMarketplaceListingModels(tx *gorm.DB, listing *model.MarketplaceListing, channel *model.Channel) (*marketplaceChannelModelImpact, error) {
 	prices, err := model.ParseListingModels(listing.Models)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	available := make(map[string]struct{})
 	for _, name := range channel.GetModels() {
 		available[strings.TrimSpace(name)] = struct{}{}
 	}
 	kept := make([]model.MarketplaceModelPrice, 0, len(prices))
+	removed := make([]string, 0)
 	for _, price := range prices {
 		if _, ok := available[price.Model]; ok {
 			kept = append(kept, price)
+			continue
 		}
+		removed = append(removed, price.Model)
 	}
-	if len(kept) == len(prices) {
-		return nil
+	if len(removed) == 0 {
+		return nil, nil
 	}
 	encoded, err := common.Marshal(kept)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	status := listing.Status
-	if len(kept) == 0 && status == constant.MarketplaceListingStatusActive {
-		// 渠道已经没有任何有价格的模型，挂单不能再接单。
-		status = constant.MarketplaceListingStatusPaused
+	autoPaused := len(kept) == 0 && listing.Status == constant.MarketplaceListingStatusActive
+	updates := map[string]any{
+		"models":       string(encoded),
+		"updated_time": common.GetTimestamp(),
 	}
-	return model.DB.Model(&model.MarketplaceListing{}).Where("id = ?", listing.Id).
-		Updates(map[string]any{
-			"models":       string(encoded),
-			"status":       status,
-			"paused_time":  common.GetTimestamp(),
-			"updated_time": common.GetTimestamp(),
-		}).Error
+	statusAfter := listing.Status
+	if autoPaused {
+		statusAfter = constant.MarketplaceListingStatusPaused
+	}
+	if err := tx.Model(&model.MarketplaceListing{}).Where("id = ?", listing.Id).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	return &marketplaceChannelModelImpact{
+		ListingId:     listing.Id,
+		RemovedModels: removed,
+		StatusBefore:  listing.Status,
+		StatusAfter:   statusAfter,
+		AutoPaused:    autoPaused,
+	}, nil
 }
 
 // DeleteMarketplaceSellerChannel 仅在没有关联挂单时允许删除。
@@ -294,6 +389,10 @@ func TestMarketplaceSellerChannel(c *gin.Context) {
 	}
 	models := channel.GetModels()
 	if requested := strings.TrimSpace(c.Query("model")); requested != "" {
+		if !slices.Contains(models, requested) {
+			common.ApiErrorMsg(c, "模型不在渠道模型列表中")
+			return
+		}
 		models = []string{requested}
 	}
 	results := make(map[string]string, len(models))
@@ -301,11 +400,18 @@ func TestMarketplaceSellerChannel(c *gin.Context) {
 	for _, modelName := range models {
 		result := testChannel(c.Request.Context(), channel, sellerId, modelName, c.Query("endpoint_type"), false)
 		message := "ok"
-		if result.localErr != nil {
-			message = result.localErr.Error()
-			allOK = false
-		} else if result.newAPIError != nil {
-			message = result.newAPIError.Error()
+		testErr := result.localErr
+		if testErr == nil {
+			testErr = result.newAPIError
+		}
+		if testErr != nil {
+			for _, key := range channel.GetKeys() {
+				testErr = sanitizeFetchModelsError(testErr, key)
+			}
+			if channel.TrustLevel == constant.ChannelTrustLevelCustom {
+				testErr = sanitizeAdvancedCustomRequestError(testErr, "", channel.GetBaseURL())
+			}
+			message = testErr.Error()
 			allOK = false
 		}
 		results[modelName] = message
@@ -328,6 +434,41 @@ func FetchMarketplaceSellerChannelModels(c *gin.Context) {
 		respondMarketplaceNotFound(c)
 		return
 	}
+	fetchMarketplaceSellerChannelModels(c, channel)
+}
+
+// FetchMarketplaceSellerChannelDraftModels fetches models using unsaved seller
+// configuration. Custom upstream addresses are validated and routed through
+// the marketplace SSRF-restricted client before any outbound request.
+func FetchMarketplaceSellerChannelDraftModels(c *gin.Context) {
+	request, requestData, err := readMarketplaceChannelRequest(c, service.MarketplaceChannelModelFetchFields)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if strings.TrimSpace(request.Key) == "" {
+		common.ApiErrorMsg(c, "渠道密钥不能为空")
+		return
+	}
+	if request.Type == 0 {
+		common.ApiErrorMsg(c, "渠道类型不能为空")
+		return
+	}
+	if err := service.ValidateMarketplaceChannelInput(service.MarketplaceChannelInput{
+		Type: request.Type, Key: request.Key, Models: "draft-model-probe",
+		Name: "model probe", BaseURL: request.BaseURL, UpstreamMode: request.UpstreamMode,
+	}, requestData); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	channel := service.BuildMarketplaceChannel(marketplaceSellerId(c), service.MarketplaceChannelInput{
+		Type: request.Type, Key: request.Key, Models: "draft-model-probe",
+		Name: "model probe", BaseURL: request.BaseURL, UpstreamMode: request.UpstreamMode,
+	})
+	fetchMarketplaceSellerChannelModels(c, channel)
+}
+
+func fetchMarketplaceSellerChannelModels(c *gin.Context, channel *model.Channel) {
 	models, err := fetchChannelUpstreamModelIDs(channel)
 	if err != nil {
 		key, _, _ := channel.GetNextEnabledKey()
@@ -349,6 +490,8 @@ type marketplaceListingRequest struct {
 	UpstreamMode string                        `json:"upstream_mode"`
 	Models       []model.MarketplaceModelPrice `json:"models"`
 	Packages     []model.MarketplacePackage    `json:"packages"`
+	// Endpoints 是卖家声明出售的端点键。留空表示按默认文本端点解释。
+	Endpoints []string `json:"endpoints"`
 }
 
 // marketplaceListingUpstreamMode 由渠道信任级别推导挂单的上游模式。挂单模式不允许
@@ -371,12 +514,16 @@ type marketplaceListingResponse struct {
 	UpstreamMode string                        `json:"upstream_mode"`
 	Models       []model.MarketplaceModelPrice `json:"models"`
 	Packages     []model.MarketplacePackage    `json:"packages"`
-	Status       string                        `json:"status"`
-	RiskLabel    string                        `json:"risk_label"`
-	Stats        model.MarketplaceListingStats `json:"stats"`
-	FeeRate      float64                       `json:"fee_rate"`
-	CreatedTime  int64                         `json:"created_time"`
-	UpdatedTime  int64                         `json:"updated_time"`
+	// DeclaredEndpoints 是卖家为该挂单声明出售的端点键。它与公开挂单响应里的
+	// Endpoints（资格清单，含可用套餐模式）是两个不同的概念，因此用不同字段名，
+	// 避免编辑表单把资格清单误当成声明写回。
+	DeclaredEndpoints []string                      `json:"declared_endpoints"`
+	Status            string                        `json:"status"`
+	RiskLabel         string                        `json:"risk_label"`
+	Stats             model.MarketplaceListingStats `json:"stats"`
+	FeeRate           float64                       `json:"fee_rate"`
+	CreatedTime       int64                         `json:"created_time"`
+	UpdatedTime       int64                         `json:"updated_time"`
 }
 
 func buildMarketplaceListingResponse(listing *model.MarketplaceListing) (marketplaceListingResponse, error) {
@@ -398,11 +545,14 @@ func buildMarketplaceListingResponse(listing *model.MarketplaceListing) (marketp
 		RiskLabel:    marketplaceRiskLabel(listing),
 		Stats:        model.ParseListingStats(listing.Stats),
 		Models:       models,
-		Packages:     packages,
-		Status:       listing.Status,
-		FeeRate:      listing.FeeRate,
-		CreatedTime:  listing.CreatedTime,
-		UpdatedTime:  listing.UpdatedTime,
+		// 未声明时回填默认文本端点，使编辑表单展示的正是当前生效的范围。
+		DeclaredEndpoints: model.ResolveListingEndpoints(listing),
+		// 历史套餐在读取时补上显式 mode，卖家端与公开接口看到的是同一份契约。
+		Packages:    model.ResolveListingPackageModes(packages),
+		Status:      listing.Status,
+		FeeRate:     listing.FeeRate,
+		CreatedTime: listing.CreatedTime,
+		UpdatedTime: listing.UpdatedTime,
 	}, nil
 }
 
@@ -492,6 +642,11 @@ func CreateMarketplaceSellerListing(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	endpointsJSON, err := service.NormalizeMarketplaceListingEndpoints(request.Endpoints)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	listing := &model.MarketplaceListing{
 		SellerId:     sellerId,
 		ChannelId:    channel.Id,
@@ -500,6 +655,7 @@ func CreateMarketplaceSellerListing(c *gin.Context) {
 		UpstreamMode: marketplaceListingUpstreamMode(channel),
 		Models:       modelsJSON,
 		Packages:     packagesJSON,
+		Endpoints:    endpointsJSON,
 		Status:       constant.MarketplaceListingStatusDraft,
 		FeeRate:      marketplace_setting.GetMarketplaceSetting().FeeRate,
 		CreatedTime:  common.GetTimestamp(),
@@ -574,9 +730,15 @@ func UpdateMarketplaceSellerListing(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	endpointsJSON, err := service.NormalizeMarketplaceListingEndpoints(request.Endpoints)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	updates := map[string]any{
 		"models":       modelsJSON,
 		"packages":     packagesJSON,
+		"endpoints":    endpointsJSON,
 		"updated_time": common.GetTimestamp(),
 	}
 	if listing.Status == constant.MarketplaceListingStatusDraft {
@@ -664,7 +826,7 @@ func PublishMarketplaceSellerListing(c *gin.Context) {
 			common.ApiErrorMsg(c, "账户注册时长不足，暂不能发布自定义上游挂单")
 			return
 		}
-		if strings.TrimSpace(seller.Email) == "" {
+		if settings.CustomSellerRequireEmail && strings.TrimSpace(seller.Email) == "" {
 			common.ApiErrorMsg(c, "发布自定义上游挂单需要先绑定邮箱")
 			return
 		}
@@ -695,16 +857,33 @@ func PublishMarketplaceSellerListing(c *gin.Context) {
 			return
 		}
 	}
-	// 发布前必须逐个模型测试通过。
-	for _, price := range prices {
-		result := testChannel(c.Request.Context(), channel, sellerId, price.Model, "", false)
-		if result.localErr != nil {
-			common.ApiErrorMsg(c, "模型 "+price.Model+" 测试失败: "+result.localErr.Error())
+	// 发布前必须逐个模型、逐个可售端点测试通过。
+	//
+	// 只测默认端点的旧实现无法证明「买家能调用什么」：一个只支持 chat 的渠道可能
+	// 在 responses 上失败，而买家购买后才会发现。这里对该渠道在各套餐模式下承诺的
+	// 每个端点都探一次，探测结果就是发布资格，购买时冻结的也是同一份清单。
+	sellableEndpoints := selectProbeEndpoints(channel, listing)
+	if len(sellableEndpoints) == 0 {
+		common.ApiErrorMsg(c, "该挂单没有声明任何可售端点")
+		return
+	}
+	for _, endpoint := range sellableEndpoints {
+		endpointType := service.MarketplaceProbeEndpointType(endpoint)
+		if endpointType == "" {
+			// 没有对应探测方式的端点不允许进入可售清单，否则等于把它当作已验证。
+			common.ApiErrorMsg(c, "端点 "+endpoint+" 无法验证，不能发布")
 			return
 		}
-		if result.newAPIError != nil {
-			common.ApiErrorMsg(c, "模型 "+price.Model+" 测试失败: "+result.newAPIError.Error())
-			return
+		for _, price := range prices {
+			result := testChannel(c.Request.Context(), channel, sellerId, price.Model, endpointType, false)
+			if result.localErr != nil {
+				common.ApiErrorMsg(c, "端点 "+endpoint+" 模型 "+price.Model+" 测试失败: "+result.localErr.Error())
+				return
+			}
+			if result.newAPIError != nil {
+				common.ApiErrorMsg(c, "端点 "+endpoint+" 模型 "+price.Model+" 测试失败: "+result.newAPIError.Error())
+				return
+			}
 		}
 	}
 	if err := service.ActivateMarketplaceListing(listing, channel); err != nil {
@@ -821,4 +1000,20 @@ func DeleteMarketplaceSellerListing(c *gin.Context) {
 		Content:   fmt.Sprintf("listing=%d title=%s", listing.Id, listing.Title),
 	})
 	common.ApiSuccess(c, gin.H{"id": listing.Id})
+}
+
+// selectProbeEndpoints 返回该挂单需要逐端点探测的清单：卖家声明的端点，或在未
+// 声明时取渠道的文本候选端点。
+//
+// 只探测「卖家声称要卖的端点」。把渠道类型理论上的候选全集都探一遍是错的：一个
+// 渠道通常只实现了少数端点，对未实现端点探测必然失败，发布会被无理由拒绝；而且
+// 那会把卖家从未打算出售的端点写进可售范围。声明制让发布资格等于「卖家声明 +
+// 探测通过」，购买时冻结的也是这份交集。
+func selectProbeEndpoints(channel *model.Channel, listing *model.MarketplaceListing) []string {
+	declared, hasDeclared := model.ParseListingEndpoints(listing)
+	if !hasDeclared {
+		// 历史挂单没有声明：按渠道实际支持的文本端点取候选。
+		return service.MarketplaceTextEndpointCandidates(channel)
+	}
+	return declared
 }

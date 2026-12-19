@@ -40,20 +40,18 @@ func RequestMarketplaceOrderRefund(c *gin.Context) {
 		common.ApiErrorMsg(c, "订单已结束，无法退款")
 		return
 	}
-	listing, err := model.GetMarketplaceListingById(order.ListingId)
-	if err != nil {
-		respondMarketplaceNotFound(c)
-		return
+	if order.SnapshotVersion == 0 {
+		listing, err := model.GetMarketplaceListingById(order.ListingId)
+		if err != nil {
+			respondMarketplaceNotFound(c)
+			return
+		}
+		if listing.Status != constant.MarketplaceListingStatusPaused && listing.Status != constant.MarketplaceListingStatusBanned && listing.Status != constant.MarketplaceListingStatusDisputed {
+			common.ApiErrorT(c, "Package is still serving; a refund is not available")
+			return
+		}
 	}
-	// 只有卖家侧出问题（挂单下架/封禁/被投诉）才允许买家主动退款，
-	// 否则买家可以在用完额度后反悔。
-	if listing.Status != constant.MarketplaceListingStatusPaused &&
-		listing.Status != constant.MarketplaceListingStatusBanned &&
-		listing.Status != constant.MarketplaceListingStatusDisputed {
-		common.ApiErrorMsg(c, "挂单仍在正常服务，暂不支持退款")
-		return
-	}
-	outcome, err := service.RefundMarketplaceOrder(orderId)
+	outcome, err := service.RefundMarketplaceOrderForBuyer(orderId, buyerId)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -269,13 +267,18 @@ func AdminRefundMarketplaceOrder(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// 回滚损坏的订单（旧版进程写下的 total_quota=0）由 RefundMarketplaceOrder
+	// 自身识别并整额退还：它必须在订单被置为终态之前判定，否则订单会被「零退款
+	// 地关闭」，买家的钱永久取不回来。这里只负责把它记进审计。
 	model.RecordAuditLog(c, model.AuditLog{
 		UserId:    c.GetInt("id"),
 		Username:  c.GetString("username"),
 		ActorRole: c.GetInt("role"),
 		Category:  model.AuditCategoryOperation,
 		Action:    "marketplace.order.admin_refund",
-		Content:   "order=" + strconv.Itoa(orderId) + " refund=" + strconv.FormatInt(outcome.RefundQuota, 10),
+		Content: "order=" + strconv.Itoa(orderId) +
+			" refund=" + strconv.FormatInt(outcome.RefundQuota, 10) +
+			" rollback_recovery=" + strconv.FormatBool(outcome.RollbackRecovered),
 	})
 	common.ApiSuccess(c, gin.H{
 		"order_id":     orderId,
@@ -427,18 +430,24 @@ func GetAdminMarketplaceSettings(c *gin.Context) {
 
 // marketplaceSettingsRequest 是配置更新请求体；nil 字段表示不修改。
 type marketplaceSettingsRequest struct {
-	Enabled                    *bool    `json:"enabled"`
-	FeeRate                    *float64 `json:"fee_rate"`
-	AllowedChannelTypes        []int    `json:"allowed_channel_types"`
-	PauseRefundAfterSeconds    *int64   `json:"pause_refund_after_seconds"`
-	MaxListingsPerSeller       *int     `json:"max_listings_per_seller"`
-	MaxPackageDurationSeconds  *int64   `json:"max_package_duration_seconds"`
-	MaxPackageQuota            *int64   `json:"max_package_quota"`
-	CustomEnabled              *bool    `json:"custom_enabled"`
-	CustomHoldSeconds          *int64   `json:"custom_hold_seconds"`
-	CustomRequireReview        *bool    `json:"custom_require_review"`
-	CustomSellerMinAccountAge  *int64   `json:"custom_seller_min_account_age_seconds"`
-	CustomProbeIntervalSeconds *int64   `json:"custom_probe_interval_seconds"`
+	Enabled                   *bool    `json:"enabled"`
+	PurchasesEnabled          *bool    `json:"purchases_enabled"`
+	FeeRate                   *float64 `json:"fee_rate"`
+	PauseRefundAfterSeconds   *int64   `json:"pause_refund_after_seconds"`
+	MaxListingsPerSeller      *int     `json:"max_listings_per_seller"`
+	MaxPackageDurationSeconds *int64   `json:"max_package_duration_seconds"`
+	MaxPackageQuota           *int64   `json:"max_package_quota"`
+	MaxPackageTokens          *int64   `json:"max_package_tokens"`
+	// MaxPackageRequestsPerMinute / MaxPackageMaxConcurrency 约束 time 套餐的
+	// 每订单限速与并发上限。
+	MaxPackageRequestsPerMinute *int   `json:"max_package_requests_per_minute"`
+	MaxPackageMaxConcurrency    *int   `json:"max_package_max_concurrency"`
+	CustomEnabled               *bool  `json:"custom_enabled"`
+	CustomHoldSeconds           *int64 `json:"custom_hold_seconds"`
+	CustomRequireReview         *bool  `json:"custom_require_review"`
+	CustomSellerRequireEmail    *bool  `json:"custom_seller_require_email"`
+	CustomSellerMinAccountAge   *int64 `json:"custom_seller_min_account_age_seconds"`
+	CustomProbeIntervalSeconds  *int64 `json:"custom_probe_interval_seconds"`
 	// CustomChannelUsageDeviationThreshold 见 setting/marketplace_setting（C2）。
 	CustomChannelUsageDeviationThreshold *float64 `json:"custom_channel_usage_deviation_threshold"`
 	CustomChannelQPSLimit                *int     `json:"custom_channel_qps_limit"`
@@ -456,15 +465,19 @@ func UpdateAdminMarketplaceSettings(c *gin.Context) {
 	}
 	if err := service.UpdateMarketplaceSettings(service.MarketplaceSettingsUpdate{
 		Enabled:                              request.Enabled,
+		PurchasesEnabled:                     request.PurchasesEnabled,
 		FeeRate:                              request.FeeRate,
-		AllowedChannelTypes:                  request.AllowedChannelTypes,
 		PauseRefundAfterSeconds:              request.PauseRefundAfterSeconds,
 		MaxListingsPerSeller:                 request.MaxListingsPerSeller,
 		MaxPackageDurationSeconds:            request.MaxPackageDurationSeconds,
 		MaxPackageQuota:                      request.MaxPackageQuota,
+		MaxPackageTokens:                     request.MaxPackageTokens,
+		MaxPackageRequestsPerMinute:          request.MaxPackageRequestsPerMinute,
+		MaxPackageMaxConcurrency:             request.MaxPackageMaxConcurrency,
 		CustomEnabled:                        request.CustomEnabled,
 		CustomHoldSeconds:                    request.CustomHoldSeconds,
 		CustomRequireReview:                  request.CustomRequireReview,
+		CustomSellerRequireEmail:             request.CustomSellerRequireEmail,
 		CustomSellerMinAccountAge:            request.CustomSellerMinAccountAge,
 		CustomProbeIntervalSeconds:           request.CustomProbeIntervalSeconds,
 		CustomChannelUsageDeviationThreshold: request.CustomChannelUsageDeviationThreshold,
@@ -490,15 +503,19 @@ func marketplaceSettingsResponse() gin.H {
 	settings := marketplace_setting.GetMarketplaceSetting()
 	return gin.H{
 		"enabled":                                  settings.Enabled,
+		"purchases_enabled":                        settings.PurchasesEnabled,
 		"fee_rate":                                 settings.FeeRate,
-		"allowed_channel_types":                    settings.AllowedChannelTypes,
 		"pause_refund_after_seconds":               settings.PauseRefundAfterSeconds,
 		"max_listings_per_seller":                  settings.MaxListingsPerSeller,
 		"max_package_duration_seconds":             settings.MaxPackageDurationSeconds,
 		"max_package_quota":                        settings.MaxPackageQuota,
+		"max_package_tokens":                       settings.MaxPackageTokens,
+		"max_package_requests_per_minute":          settings.MaxPackageRequestsPerMinute,
+		"max_package_max_concurrency":              settings.MaxPackageMaxConcurrency,
 		"custom_enabled":                           settings.CustomEnabled,
 		"custom_hold_seconds":                      settings.CustomHoldSeconds,
 		"custom_require_review":                    settings.CustomRequireReview,
+		"custom_seller_require_email":              settings.CustomSellerRequireEmail,
 		"custom_seller_min_account_age_seconds":    settings.CustomSellerMinAccountAge,
 		"custom_probe_interval_seconds":            settings.CustomProbeIntervalSeconds,
 		"custom_channel_usage_deviation_threshold": settings.CustomChannelUsageDeviationThreshold,

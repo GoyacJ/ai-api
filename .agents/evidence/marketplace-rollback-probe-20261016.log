@@ -1,0 +1,29 @@
+Marketplace rollback probe
+Date: 2026-10-16 local time
+
+Target application
+Source commit: 80c895607f56096a0144e103ffe7f8b68e777887 (HEAD before the worktree remediation changes)
+Binary SHA-256: a01dfafeb9a808106d81cffc6d8b4417df695cd3cb55b34a77ecf9625e761dbf
+The source archive was built in an isolated temporary directory. The current web/dist was copied only to satisfy the Go embed; this probe concerns backend startup and database compatibility.
+
+Procedure and result
+PASS: copied the upgraded SQLite database from the three-engine migration gate to a separate backup and restored clone.
+PASS: started the HEAD binary against the restored clone with SQL_DSN empty and SQLITE_PATH pointing to the clone.
+PASS: GET /api/status returned HTTP 200.
+PASS: before/after counts were unchanged: users=3, channels=1, tokens=1, listings=0, orders=0, ledger=0. The upgraded marketplace mode column remained present.
+
+Limit
+This is only a startup and empty-market database probe. The restored clone had no marketplace listing or orders, so it does not verify any purchase, relay, billing, refund, or three-mode rollback semantics.
+The target commit's MarketplaceOrder model contains only the quota fields; it has no package Mode, token balance, or served-time fields. It cannot safely serve active tokens/time orders. The current build's rollback-risk detector warns on those orders, but it does not make the old binary compatible.
+
+Overall rollback gate: NOT PASSED. A real three-mode rehearsal still needs an approved compatibility target or a safe operational sequence that leaves active tokens/time purchases on a compatible server until they are drained/refunded.
+
+Synthetic three-mode compatibility probe
+PASS: copied the upgraded SQLite database to an isolated temporary database, inserted one synthetic active listing and quota/tokens/time orders, and started the same HEAD binary against it.
+PASS: GET /api/status returned HTTP 200; GET /api/marketplace/listings returned the active listing.
+Observed old-version package projection (synthetic data only): quota returned quota=5000; tokens returned quota=0 and no mode/total_tokens; time returned quota=0, duration_seconds=3600, and no mode. This confirms the old public API exposes token/time packages through legacy quota fields and cannot preserve their purchase semantics.
+The temporary database and process were isolated from user data and removed after the probe. This does not verify authenticated order access, relay, settlement, refund, or safe service of active orders. Overall rollback gate remains NOT PASSED.
+
+Logical regression checks
+PASS: env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN GOWORK=off go test -p 1 -v ./model -run '^TestDetectMarketplaceRollbackRisk$' -count=1
+PASS: env -u TEST_MYSQL_DSN -u TEST_POSTGRES_DSN GOWORK=off go test -p 1 -v ./service -run '^TestRollbackRehearsalKeepsExistingPurchasesUsable$' -count=1

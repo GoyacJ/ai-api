@@ -75,7 +75,13 @@ type ChannelMeta struct {
 	SupportStreamOptions bool // 是否支持流式选项
 	// ChannelTrustLevel 是渠道信任级别（0 平台 / 1 official / 2 custom）。custom
 	// 渠道的 base_url 由卖家提供，出站必须走 SSRF 防护客户端（C1）。
-	ChannelTrustLevel int
+	ChannelTrustLevel    int
+	ChannelOwnerUserID   int
+	ChannelResourceScope string
+}
+
+func (meta *ChannelMeta) IsPersonalChannel() bool {
+	return meta != nil && (meta.ChannelResourceScope == "personal" || meta.ChannelResourceScope == "" && meta.ChannelOwnerUserID > 0)
 }
 
 type TokenCountMeta struct {
@@ -180,6 +186,32 @@ type RelayInfo struct {
 	// per 1M tokens used for this request, surfaced on the consume log.
 	MarketplaceInputPrice  float64
 	MarketplaceOutputPrice float64
+	// MarketplaceMode is the purchased package mode of the funding order. It
+	// decides which quantity the request consumes: a quota order consumes its
+	// amount balance, a tokens order consumes its token balance, and a time
+	// order consumes only its validity period.
+	MarketplaceMode string
+	// MarketplacePreConsumedTokens is the token upper bound reserved on a tokens
+	// order before the upstream call. It is the quantity the settlement adjusts,
+	// in place of the quota estimate used by the other modes.
+	MarketplacePreConsumedTokens int
+	// MarketplaceActualTokens is the normalized token count this request actually
+	// consumed (input + output, after the custom-upstream local-count rule). It is
+	// the quantity a tokens order settles against; it is deliberately separate
+	// from the quota figure, because the two are different units and using the
+	// quota value here would charge a buyer tokens equal to a money amount.
+	MarketplaceActualTokens int
+
+	// Versioned package pricing is request-scoped and never resolved from global
+	// Options. Maps contain the complete effective/configured personal snapshot.
+	MarketplaceSnapshotVersion int
+	MarketplacePlanId          int
+	MarketplaceQuotaPerUnit    float64
+	MarketplacePriceRatio      float64
+	MarketplacePricingValues   map[string]any
+	MarketplaceConfigured      map[string]any
+	MarketplaceAudioInputPrice *float64
+	MarketplaceProviderKey     string
 
 	// QuotaClamp is set (non-nil) when a quota conversion saturated at the
 	// supported single-request bound (or NaN fallback) while computing this request's charge.
@@ -316,6 +348,8 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 		IsModelMapped:        false,
 		SupportStreamOptions: false,
 		ChannelTrustLevel:    common.GetContextKeyInt(c, constant.ContextKeyChannelTrustLevel),
+		ChannelOwnerUserID:   common.GetContextKeyInt(c, constant.ContextKeyChannelOwnerID),
+		ChannelResourceScope: common.GetContextKeyString(c, constant.ContextKeyChannelResourceScope),
 	}
 
 	if channelType == constant.ChannelTypeAzure {
@@ -688,6 +722,8 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 	// The marketplace billing branch is keyed off the order id that TokenAuth
 	// resolved and stored on the request context.
 	info.MarketplaceOrderId = common.GetContextKeyInt(c, constant.ContextKeyMarketplaceOrderId)
+	// 套餐模式随鉴权阶段一起发布，使端点资格校验在定价之前就能判断量纲。
+	info.MarketplaceMode = common.GetContextKeyString(c, constant.ContextKeyMarketplaceMode)
 
 	return info
 }

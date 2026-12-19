@@ -51,6 +51,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -58,15 +59,19 @@ import {
 } from '@/lib/admin-permissions'
 import { useAuthStore } from '@/stores/auth-store'
 
-import {
-  handleDeleteAllDisabled,
-  handleFixAbilities,
-  handleTestAllChannels,
-  handleUpdateAllBalances,
-} from '../lib'
 import { useChannels } from './channels-provider'
 
 export function ChannelsPrimaryButtons() {
+  const {
+    actions: {
+      handleTestAllChannels,
+      handleUpdateAllBalances,
+      handleDeleteAllDisabled,
+      handleFixAbilities,
+    },
+    owned,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const {
     setOpen,
@@ -84,11 +89,13 @@ export function ChannelsPrimaryButtons() {
   const [showConsistencyDialog, setShowConsistencyDialog] = useState(false)
   const [isRepairingConsistency, setIsRepairingConsistency] = useState(false)
   const currentUser = useAuthStore((s) => s.auth.user)
-  const canEditSensitive = hasPermission(
-    currentUser,
-    ADMIN_PERMISSION_RESOURCES.CHANNEL,
-    ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
-  )
+  const canEditSensitive =
+    owned ||
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+    )
 
   const handleTagModeToggle = (checked: boolean) => {
     localStorage.setItem('enable-tag-mode', String(checked))

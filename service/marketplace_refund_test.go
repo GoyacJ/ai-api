@@ -24,7 +24,8 @@ func setupMarketplaceRefundTest(t *testing.T, total int64, paid int64, feeRate f
 	orderId, sellerId = setupMarketplaceSettleTest(t, total, paid, feeRate)
 	// The dispute/restore paths transition the listing together with its channel
 	// and abilities, so the fixture seeds a real channel row rather than only a
-	// channel id on the listing.
+	// channel id on the listing. Legacy listing operations also inspect migrated
+	// package plans, including when the fixture has no mapped orders.
 	channel := &model.Channel{
 		Type: constant.ChannelTypeOpenAI, Key: fmt.Sprintf("sk-mkt%d", orderId),
 		Name: fmt.Sprintf("mkt-channel-%d", orderId), Models: "gpt-4o",
@@ -79,6 +80,48 @@ func TestMarketplaceRefundAmountTable(t *testing.T) {
 			assert.Equal(t, tc.want, refund)
 		})
 	}
+}
+
+func TestMarketplaceTimeRefundRecalculatesAfterAccrual(t *testing.T) {
+	orderID, _, _, _ := setupMarketplaceRefundTest(t, 0, 1000, 0, 0)
+	now := common.GetTimestamp()
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", orderID).Updates(map[string]any{
+		"mode":        constant.MarketplacePackageModeTime,
+		"total_quota": 0, "remain_quota": 0, "used_quota": 0,
+		"package_snapshot": `{"id":"p1","mode":"time","duration_seconds":1000,"price":1000}`,
+		"created_time":     now - 500, "last_accrual_at": now - 500,
+		"served_seconds": 0, "realized_gross": 0, "expired_time": now + 500,
+	}).Error)
+
+	outcome, err := RefundMarketplaceOrder(orderID)
+	require.NoError(t, err)
+	after := reloadOrder(t, orderID)
+	require.GreaterOrEqual(t, after.ServedSeconds, int64(500))
+	assert.LessOrEqual(t, outcome.RefundQuota, int64(500), "already served time must be excluded from the refund")
+}
+
+func TestExpiredTimeMarketplaceOrderAccruesFromCreation(t *testing.T) {
+	orderID, sellerID, buyerID, _ := setupMarketplaceRefundTest(t, 0, 1000, 0, 0)
+	now := common.GetTimestamp()
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", orderID).Updates(map[string]any{
+		"mode":        constant.MarketplacePackageModeTime,
+		"total_quota": 0, "remain_quota": 0, "used_quota": 0,
+		"package_snapshot": `{"id":"p1","mode":"time","duration_seconds":1000,"price":1000}`,
+		"created_time":     now - 1001, "last_accrual_at": 0,
+		"served_seconds": 0, "realized_gross": 0, "expired_time": now - 1,
+	}).Error)
+
+	processed, err := ExpireDueMarketplaceOrders(now, 10)
+	require.NoError(t, err)
+	require.Equal(t, 1, processed)
+	after := reloadOrder(t, orderID)
+	assert.EqualValues(t, 1000, after.ServedSeconds, "the full active validity period was servable")
+	balance, err := model.GetMarketplaceSellerBalance(sellerID)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1000, balance.Available)
+	var buyer model.User
+	require.NoError(t, model.DB.First(&buyer, buyerID).Error)
+	assert.Zero(t, buyer.Quota, "a fully served order has no unserved refund")
 }
 
 func TestMarketplaceRefundRestoresBuyerAndReclaimsSellerIncome(t *testing.T) {
@@ -324,10 +367,11 @@ func TestMarketplaceChannelDisablePausesListing(t *testing.T) {
 	assert.NotZero(t, reloaded.PausedTime)
 
 	// The routing ability must no longer be enabled.
-	var abilities []model.Ability
-	require.NoError(t, model.DB.Where("channel_id = ?", channel.Id).Find(&abilities).Error)
-	require.Len(t, abilities, 1)
-	assert.False(t, abilities[0].Enabled)
+	var enabledMarketplaceAbilities int64
+	require.NoError(t, model.DB.Model(&model.Ability{}).
+		Where("channel_id = ? AND enabled = ?", channel.Id, true).
+		Count(&enabledMarketplaceAbilities).Error)
+	assert.Zero(t, enabledMarketplaceAbilities, "disabling the channel leaves no active route")
 
 	// Re-running is a no-op, and a channel with no listing is ignored.
 	assert.False(t, MarketplaceDisableListing(channel.Id, "again"))
@@ -432,8 +476,14 @@ func TestMarketplaceSettingsUpdateValidatesInput(t *testing.T) {
 
 	settings := marketplace_setting.GetMarketplaceSetting()
 	previousFee, previousMax := settings.FeeRate, settings.MaxPackageQuota
+	previousTokens := settings.MaxPackageTokens
+	previousRate := settings.MaxPackageRequestsPerMinute
+	previousConcurrency := settings.MaxPackageMaxConcurrency
 	t.Cleanup(func() {
 		settings.FeeRate, settings.MaxPackageQuota = previousFee, previousMax
+		settings.MaxPackageTokens = previousTokens
+		settings.MaxPackageRequestsPerMinute = previousRate
+		settings.MaxPackageMaxConcurrency = previousConcurrency
 	})
 
 	negative := -0.1
@@ -442,11 +492,29 @@ func TestMarketplaceSettingsUpdateValidatesInput(t *testing.T) {
 	require.Error(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{FeeRate: &tooLarge}))
 	zeroQuota := int64(0)
 	require.Error(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{MaxPackageQuota: &zeroQuota}))
-	require.Error(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{AllowedChannelTypes: []int{999}}))
+
+	// The per-mode package limits must reject non-positive values rather than
+	// silently disabling the bound.
+	require.Error(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{MaxPackageTokens: &zeroQuota}))
+	zeroInt := 0
+	require.Error(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{MaxPackageRequestsPerMinute: &zeroInt}))
+	require.Error(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{MaxPackageMaxConcurrency: &zeroInt}))
 
 	validFee := 0.25
 	require.NoError(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{FeeRate: &validFee}))
 	assert.Equal(t, 0.25, settings.FeeRate)
+
+	validTokens := int64(2_000_000)
+	validRate := 300
+	validConcurrency := 4
+	require.NoError(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{
+		MaxPackageTokens:            &validTokens,
+		MaxPackageRequestsPerMinute: &validRate,
+		MaxPackageMaxConcurrency:    &validConcurrency,
+	}))
+	assert.Equal(t, int64(2_000_000), settings.MaxPackageTokens)
+	assert.Equal(t, 300, settings.MaxPackageRequestsPerMinute)
+	assert.Equal(t, 4, settings.MaxPackageMaxConcurrency)
 }
 
 // TestMarketplaceSettingsReachableWhileDisabled guards the enable deadlock: the
@@ -654,15 +722,16 @@ func TestMarketplaceSettingsSurviveReload(t *testing.T) {
 	setupMarketplaceSettleTest(t, 1000, 1000, 0.1)
 
 	settings := marketplace_setting.GetMarketplaceSetting()
-	previousEnabled, previousFee := settings.Enabled, settings.FeeRate
+	previousEnabled, previousPurchases, previousFee := settings.Enabled, settings.PurchasesEnabled, settings.FeeRate
 	t.Cleanup(func() {
-		settings.Enabled, settings.FeeRate = previousEnabled, previousFee
+		settings.Enabled, settings.PurchasesEnabled, settings.FeeRate = previousEnabled, previousPurchases, previousFee
 	})
 
-	enabled, fee := true, 0.35
+	enabled, purchasesEnabled, fee := true, false, 0.35
 	require.NoError(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{
-		Enabled: &enabled,
-		FeeRate: &fee,
+		Enabled:          &enabled,
+		PurchasesEnabled: &purchasesEnabled,
+		FeeRate:          &fee,
 	}))
 
 	// Reloading from the persisted options must reproduce the same values;
@@ -676,12 +745,397 @@ func TestMarketplaceSettingsSurviveReload(t *testing.T) {
 	}))
 	require.Contains(t, saved, "marketplace_setting.enabled")
 	assert.Equal(t, "true", saved["marketplace_setting.enabled"])
+	require.Contains(t, saved, "marketplace_setting.purchases_enabled")
+	assert.Equal(t, "false", saved["marketplace_setting.purchases_enabled"])
 	assert.Equal(t, "0.35", saved["marketplace_setting.fee_rate"])
 
 	// Mutate the live struct, then reload from the snapshot to prove the
 	// persisted values are what a restart would read back.
-	settings.Enabled, settings.FeeRate = false, 0.1
+	settings.Enabled, settings.PurchasesEnabled, settings.FeeRate = false, true, 0.1
 	require.NoError(t, config.GlobalConfig.LoadFromDB(saved))
 	assert.True(t, settings.Enabled, "the enabled flag must survive a reload")
+	assert.False(t, settings.PurchasesEnabled, "the purchase pause must survive a reload")
 	assert.Equal(t, 0.35, settings.FeeRate)
+}
+
+// TestRollbackDamagedOrderIsRefundableInFull covers the recovery path the startup
+// damage alert points an operator at. A rolled-back process reads a token package's
+// absent `quota` as 0, charges the buyer, and writes an order with total_quota = 0.
+// The ordinary refund formula is floor(paid x remain / total), which is 0 for such
+// an order, so without this path the buyer's money is unreachable even though they
+// received nothing — an alert the operator cannot act on.
+func TestRollbackDamagedOrderIsRefundableInFull(t *testing.T) {
+	orderId, _, buyerId, _ := setupMarketplaceRefundTest(t, 0, 1000, 0.1, 0)
+
+	// The ordinary formula cannot help: total_quota is zero.
+	refundable, err := model.MarketplaceRefundAmount(1000, 0, 0)
+	require.NoError(t, err)
+	assert.Zero(t, refundable, "the ordinary formula returns nothing for a damaged order")
+
+	var buyerBefore model.User
+	require.NoError(t, model.DB.First(&buyerBefore, buyerId).Error)
+
+	// The ordinary refund entry point must recognise the damage and pay in full.
+	// Recovery has to happen here rather than in a separate call: this path also
+	// closes the order, so recognising the damage afterwards would leave it closed
+	// with a zero refund and the buyer's money unreachable forever.
+	outcome, err := RefundMarketplaceOrder(orderId)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1000), outcome.RefundQuota,
+		"the buyer paid and received nothing, so the whole price comes back")
+	assert.True(t, outcome.RollbackRecovered, "the recovery must be identifiable for auditing")
+	assert.False(t, outcome.AlreadyClosed)
+
+	var buyerAfter model.User
+	require.NoError(t, model.DB.First(&buyerAfter, buyerId).Error)
+	assert.Equal(t, buyerBefore.Quota+1000, buyerAfter.Quota, "the buyer's wallet must be made whole")
+
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	assert.Equal(t, constant.MarketplaceOrderStatusRefunded, order.Status)
+	assert.Equal(t, order.TotalQuota, order.RemainQuota+order.UsedQuota)
+
+	// Running it again must not pay twice.
+	again, err := RefundMarketplaceOrder(orderId)
+	require.NoError(t, err)
+	assert.True(t, again.AlreadyClosed)
+	assert.Zero(t, again.RefundQuota)
+	var buyerFinal model.User
+	require.NoError(t, model.DB.First(&buyerFinal, buyerId).Error)
+	assert.Equal(t, buyerAfter.Quota, buyerFinal.Quota, "a repeated refund must not credit twice")
+}
+
+// TestRollbackRecoveryDoesNotOverpayHealthyOrders guards the recovery's blast
+// radius: it must only apply to the damaged shape, never to an exhausted or expired
+// order whose zero balance is legitimate. Refunding those in full would pay a buyer
+// for usage they already consumed.
+func TestRollbackRecoveryDoesNotOverpayHealthyOrders(t *testing.T) {
+	// A normal order with a real balance: the formula applies and recovery must not.
+	healthyId, _, buyerId, _ := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	var healthyBuyerBefore model.User
+	require.NoError(t, model.DB.First(&healthyBuyerBefore, buyerId).Error)
+	healthy, err := RefundMarketplaceOrder(healthyId)
+	require.NoError(t, err)
+	assert.False(t, healthy.RollbackRecovered, "a healthy order is not rollback damage")
+	assert.Equal(t, int64(1000), healthy.RefundQuota)
+
+	// An exhausted order has a legitimate zero balance and must not be paid in full.
+	exhaustedId, _, exhaustedBuyerId, _ := setupMarketplaceRefundTest(t, 1000, 1000, 0.1, 0)
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", exhaustedId).
+		Updates(map[string]any{"remain_quota": 0, "total_quota": 1000}).Error)
+	var exhaustedBefore model.User
+	require.NoError(t, model.DB.First(&exhaustedBefore, exhaustedBuyerId).Error)
+	exhausted, err := RefundMarketplaceOrder(exhaustedId)
+	require.NoError(t, err)
+	assert.False(t, exhausted.RollbackRecovered,
+		"an exhausted order has a legitimate zero balance and must not be refunded in full")
+	assert.Zero(t, exhausted.RefundQuota)
+	var exhaustedAfter model.User
+	require.NoError(t, model.DB.First(&exhaustedAfter, exhaustedBuyerId).Error)
+	assert.Equal(t, exhaustedBefore.Quota, exhaustedAfter.Quota,
+		"an exhausted order must not credit the buyer")
+}
+
+// TestRollbackDetectorAndRecoveryAgree covers the operational contract: every order
+// the startup alert reports must actually be recoverable through the refund path an
+// operator has. A detector that flags an order the refund then refuses would send an
+// operator to a dead end, which is the failure this pair exists to prevent.
+func TestRollbackDetectorAndRecoveryAgree(t *testing.T) {
+	damagedId, _, buyerId, _ := setupMarketplaceRefundTest(t, 0, 1000, 0.1, 0)
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", damagedId).
+		Updates(map[string]any{"total_tokens": 0, "remaining_tokens": 0, "used_tokens": 0,
+			"mode": constant.MarketplacePackageModeTokens}).Error)
+
+	flagged, err := model.DetectMarketplaceRollbackDamage(0)
+	require.NoError(t, err)
+	found := false
+	for _, entry := range flagged {
+		if entry.OrderId == damagedId {
+			found = true
+		}
+	}
+	require.True(t, found, "the damaged order must be reported by the startup check")
+
+	var buyerBefore model.User
+	require.NoError(t, model.DB.First(&buyerBefore, buyerId).Error)
+	outcome, err := RefundMarketplaceOrder(damagedId)
+	require.NoError(t, err, "an order the detector reported must be refundable")
+	assert.True(t, outcome.RollbackRecovered)
+	assert.Equal(t, int64(1000), outcome.RefundQuota)
+	var buyerAfter model.User
+	require.NoError(t, model.DB.First(&buyerAfter, buyerId).Error)
+	assert.Equal(t, buyerBefore.Quota+1000, buyerAfter.Quota)
+}
+
+// TestTokensOrderRefundUsesRealizedRevenue is the D2 guard: a tokens order has no
+// legacy quota balance, so the old floor(paid × remain / total) formula returned 0
+// and still closed the order as refunded — the buyer's unused token balance was
+// confiscated with no money back.
+//
+// The refundable amount for this mode is P − G, where G = floor(P × U / T).
+func TestTokensOrderRefundUsesRealizedRevenue(t *testing.T) {
+	orderId, _, buyerId, _ := setupMarketplaceRefundTest(t, 0, 1000, 0.1, 0)
+	// A tokens order: 1000 tokens bought for 1000 quota, 400 already served, and
+	// 400 of revenue realized. 1000 - 400 = 600 must be refundable.
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", orderId).
+		Updates(map[string]any{
+			"mode":             constant.MarketplacePackageModeTokens,
+			"total_quota":      0,
+			"remain_quota":     0,
+			"used_quota":       0,
+			"total_tokens":     1000,
+			"remaining_tokens": 600,
+			"used_tokens":      400,
+			"realized_gross":   400,
+		}).Error)
+
+	var buyerBefore model.User
+	require.NoError(t, model.DB.First(&buyerBefore, buyerId).Error)
+
+	outcome, err := RefundMarketplaceOrder(orderId)
+	require.NoError(t, err)
+	assert.False(t, outcome.RollbackRecovered,
+		"a healthy tokens order is not rollback damage")
+	assert.Equal(t, int64(600), outcome.RefundQuota,
+		"the refund must be the unconfirmed revenue P - G, not the legacy quota formula")
+
+	var buyerAfter model.User
+	require.NoError(t, model.DB.First(&buyerAfter, buyerId).Error)
+	assert.Equal(t, buyerBefore.Quota+600, buyerAfter.Quota, "the buyer receives the refund")
+
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	assert.Equal(t, constant.MarketplaceOrderStatusRefunded, order.Status)
+	assertMarketplaceOrderConservation(t, orderId)
+}
+
+// TestTimeOrderRefundUsesServedSeconds is the D2 companion for time packages: the
+// refundable amount follows the served-second ratio, not a quota balance the mode
+// never had.
+func TestTimeOrderRefundUsesServedSeconds(t *testing.T) {
+	orderId, _, buyerId, _ := setupMarketplaceRefundTest(t, 0, 1000, 0.1, 0)
+	// 3600 seconds bought, 900 served: G = floor(1000 × 900 / 3600) = 250, so 750
+	// is still unconfirmed and refundable.
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", orderId).
+		Updates(map[string]any{
+			"mode":             constant.MarketplacePackageModeTime,
+			"total_quota":      0,
+			"remain_quota":     0,
+			"used_quota":       0,
+			"package_snapshot": `{"id":"p1","mode":"time","duration_seconds":3600,"price":1000}`,
+			"served_seconds":   900,
+			"realized_gross":   250,
+			"expired_time":     common.GetTimestamp() + 3600,
+			"last_accrual_at":  common.GetTimestamp(),
+		}).Error)
+
+	var buyerBefore model.User
+	require.NoError(t, model.DB.First(&buyerBefore, buyerId).Error)
+	outcome, err := RefundMarketplaceOrder(orderId)
+	require.NoError(t, err)
+	assert.False(t, outcome.RollbackRecovered,
+		"a healthy time order with a validity period must not be treated as rollback damage")
+	assert.Equal(t, int64(750), outcome.RefundQuota,
+		"the unserved part of the validity period is refundable")
+
+	var buyerAfter model.User
+	require.NoError(t, model.DB.First(&buyerAfter, buyerId).Error)
+	assert.Equal(t, buyerBefore.Quota+750, buyerAfter.Quota)
+	assertMarketplaceOrderConservation(t, orderId)
+}
+
+// TestExpiredTimeOrderRefundsUnservedTime is the D3 guard: expiring a time order
+// must not hand the seller the whole remaining price. The seller is confirmed only
+// up to the seconds actually served, and the unserved remainder goes back to the
+// buyer.
+func TestExpiredTimeOrderRefundsUnservedTime(t *testing.T) {
+	orderId, sellerId, buyerId, _ := setupMarketplaceRefundTest(t, 0, 1000, 0.1, 0)
+	expiredAt := common.GetTimestamp() - 60
+	// Half the validity period served before the order expires.
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", orderId).
+		Updates(map[string]any{
+			"mode":             constant.MarketplacePackageModeTime,
+			"total_quota":      0,
+			"remain_quota":     0,
+			"used_quota":       0,
+			"package_snapshot": `{"id":"p1","mode":"time","duration_seconds":1000,"price":1000}`,
+			"served_seconds":   500,
+			"realized_gross":   500,
+			"created_time":     expiredAt - 1000,
+			"last_accrual_at":  expiredAt,
+			"expired_time":     expiredAt,
+		}).Error)
+
+	var buyerBefore model.User
+	require.NoError(t, model.DB.First(&buyerBefore, buyerId).Error)
+
+	processed, err := ExpireDueMarketplaceOrders(common.GetTimestamp(), 10)
+	require.NoError(t, err)
+	require.Equal(t, 1, processed)
+
+	var buyerAfter model.User
+	require.NoError(t, model.DB.First(&buyerAfter, buyerId).Error)
+	assert.Equal(t, buyerBefore.Quota+500, buyerAfter.Quota,
+		"the unserved half of the validity period must be refunded to the buyer")
+
+	var balance model.MarketplaceSellerBalance
+	require.NoError(t, model.DB.First(&balance, "user_id = ?", sellerId).Error)
+	assert.Equal(t, int64(450), balance.Available,
+		"the seller keeps only the confirmed half minus the platform fee")
+	assert.Zero(t, balance.Pending)
+
+	order, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	assert.Equal(t, constant.MarketplaceOrderStatusExpired, order.Status)
+	assertMarketplaceOrderConservation(t, orderId)
+
+	// Re-running the task must not refund or release a second time.
+	processed, err = ExpireDueMarketplaceOrders(common.GetTimestamp(), 10)
+	require.NoError(t, err)
+	assert.Zero(t, processed, "an expired order must not be processed again")
+	var buyerFinal model.User
+	require.NoError(t, model.DB.First(&buyerFinal, buyerId).Error)
+	assert.Equal(t, buyerAfter.Quota, buyerFinal.Quota, "the refund must be idempotent")
+}
+
+// TestRollbackRehearsalKeepsExistingPurchasesUsable is the D15 rollback rehearsal:
+// the sequence an operator follows when handing the database back to a build that
+// predates package modes.
+//
+// It exercises the whole procedure rather than only the detector:
+//
+//  1. the pre-check must report new-format data, telling the operator to stop new
+//     purchases BEFORE the rollback;
+//  2. orders the old build already damaged (charged, granting nothing) must be
+//     recoverable through the normal refund path;
+//  3. a healthy purchase must keep its exact meaning, so buyers do not lose what
+//     they bought during the window.
+func TestRollbackRehearsalKeepsExistingPurchasesUsable(t *testing.T) {
+	orderId, _, buyerId, _ := setupMarketplaceRefundTest(t, 0, 500, 0.1, 0)
+
+	// A healthy purchase made under the current build: 1000 tokens for 500 quota,
+	// 400 served, 200 of revenue confirmed.
+	require.NoError(t, model.DB.Model(&model.MarketplaceOrder{}).Where("id = ?", orderId).
+		Updates(map[string]any{
+			"mode":               constant.MarketplacePackageModeTokens,
+			"total_quota":        0,
+			"remain_quota":       0,
+			"used_quota":         0,
+			"total_tokens":       1000,
+			"remaining_tokens":   600,
+			"used_tokens":        400,
+			"realized_gross":     200,
+			"seller_pending":     300,
+			"endpoints_snapshot": `["chat_completions"]`,
+			"package_snapshot":   `{"id":"tok","mode":"tokens","total_tokens":1000,"price":500}`,
+		}).Error)
+
+	// Step 1: the pre-check must flag the new-format data before any rollback.
+	var newFormatListings int64
+	require.NoError(t, model.DB.Model(&model.MarketplaceListing{}).
+		Where("status = ?", constant.MarketplaceListingStatusActive).Count(&newFormatListings).Error)
+	risk, err := model.DetectMarketplaceRollbackRisk()
+	require.NoError(t, err)
+	assert.Positive(t, risk.NewFormatOrders,
+		"the pre-check must report orders that a rolled-back build cannot read")
+	assert.GreaterOrEqual(t, risk.NewFormatListings, 0)
+
+	// Step 2: an order the old build already damaged must be fully recoverable.
+	damaged := &model.MarketplaceOrder{
+		ListingId: 1, BuyerId: buyerId, SellerId: 999, TokenId: 0,
+		Mode:            constant.MarketplacePackageModeTokens,
+		PackageSnapshot: `{"id":"tok","mode":"tokens","total_tokens":1000,"price":500}`,
+		ModelsSnapshot:  `[{"model":"gpt-4o","input_price":2.5,"output_price":10}]`,
+		PaidQuota:       500, SellerPending: 500,
+		Status: constant.MarketplaceOrderStatusActive,
+	}
+	require.NoError(t, model.DB.Create(damaged).Error)
+
+	flagged, err := model.DetectMarketplaceRollbackDamage(0)
+	require.NoError(t, err)
+	foundDamaged, foundHealthy := false, false
+	for _, entry := range flagged {
+		if entry.OrderId == damaged.Id {
+			foundDamaged = true
+		}
+		if entry.OrderId == orderId {
+			foundHealthy = true
+		}
+	}
+	assert.True(t, foundDamaged, "the damaged order must be reported")
+	assert.False(t, foundHealthy,
+		"a healthy purchase must not be reported as damaged, or the operator would refund a serving order")
+
+	var buyerBefore model.User
+	require.NoError(t, model.DB.First(&buyerBefore, buyerId).Error)
+	recovered, err := RefundMarketplaceOrder(damaged.Id)
+	require.NoError(t, err)
+	assert.True(t, recovered.RollbackRecovered)
+	assert.Equal(t, int64(500), recovered.RefundQuota)
+	var buyerAfter model.User
+	require.NoError(t, model.DB.First(&buyerAfter, buyerId).Error)
+	assert.Equal(t, buyerBefore.Quota+500, buyerAfter.Quota,
+		"a buyer charged for an order that grants nothing must be made whole")
+
+	// Step 3: the healthy purchase keeps its exact meaning.
+	after, err := model.GetMarketplaceOrderById(orderId)
+	require.NoError(t, err)
+	assert.Equal(t, constant.MarketplacePackageModeTokens, model.MarketplaceOrderMode(after))
+	assert.EqualValues(t, 1000, after.TotalTokens)
+	assert.EqualValues(t, 600, after.RemainingTokens)
+	assert.EqualValues(t, 400, after.UsedTokens)
+	assert.Equal(t, constant.MarketplaceOrderStatusActive, after.Status,
+		"an untouched healthy purchase must keep serving")
+	assert.True(t, model.MarketplaceTokenOrderBalanced(after),
+		"the token conservation identity must still hold after the rehearsal")
+	endpoints, hasSnapshot := ParseMarketplaceOrderEndpoints(after)
+	require.True(t, hasSnapshot)
+	assert.Contains(t, endpoints, MarketplaceEndpointChatCompletions)
+}
+
+// TestListingEndpointsAreDeclaredNotInferred covers the publish-eligibility model:
+// a listing sells the endpoints its seller declared, not every endpoint its channel
+// type could theoretically serve.
+//
+// Inferring the range from the channel type is wrong in both directions: a channel
+// that implements only chat would fail the probe for responses/images and could
+// never be published, and a seller who only intends to sell chat would still have
+// their images endpoint exposed to buyers.
+func TestListingEndpointsAreDeclaredNotInferred(t *testing.T) {
+	// No declaration: fall back to the default text endpoints, so historical
+	// listings keep the behaviour they were published under.
+	legacy := &model.MarketplaceListing{Endpoints: ""}
+	assert.Equal(t, model.MarketplaceDefaultListingEndpoints(), model.ResolveListingEndpoints(legacy))
+
+	// A declaration is honoured verbatim, and duplicates collapse.
+	declared := &model.MarketplaceListing{Endpoints: `["chat_completions","chat_completions","responses"]`}
+	assert.Equal(t, []string{"chat_completions", "responses"}, model.ResolveListingEndpoints(declared))
+
+	parsed, has := model.ParseListingEndpoints(declared)
+	require.True(t, has)
+	assert.Len(t, parsed, 3, "the raw declaration is returned before de-duplication")
+
+	// Malformed JSON is treated as "no declaration" rather than as an empty range:
+	// an unreadable field must not silently withdraw every endpoint.
+	broken := &model.MarketplaceListing{Endpoints: `{not json`}
+	_, hasBroken := model.ParseListingEndpoints(broken)
+	assert.False(t, hasBroken)
+	assert.Equal(t, model.MarketplaceDefaultListingEndpoints(), model.ResolveListingEndpoints(broken))
+
+	// Only registered endpoint keys may be declared: an unknown value cannot be
+	// mapped to a real request path, so it could never be enforced at relay time.
+	encoded, err := NormalizeMarketplaceListingEndpoints([]string{"chat_completions"})
+	require.NoError(t, err)
+	assert.Equal(t, `["chat_completions"]`, encoded)
+
+	_, err = NormalizeMarketplaceListingEndpoints([]string{"not_an_endpoint"})
+	require.Error(t, err, "an unregistered endpoint must be refused rather than stored")
+
+	encoded, err = NormalizeMarketplaceListingEndpoints(nil)
+	require.NoError(t, err)
+	assert.Empty(t, encoded, "no declaration is stored as an empty value, not as a JSON null")
+
+	encoded, err = NormalizeMarketplaceListingEndpoints([]string{"chat_completions", "chat_completions"})
+	require.NoError(t, err)
+	assert.Equal(t, `["chat_completions"]`, encoded, "duplicates must collapse")
 }

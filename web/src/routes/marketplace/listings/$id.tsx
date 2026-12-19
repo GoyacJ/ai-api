@@ -18,20 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { MarketplaceListingDetailRoute } from '@/features/marketplace'
-import { getMarketplaceGateForGuard } from '@/features/marketplace/lib/marketplace-status'
-
+// A legacy listing could contain several plans; never guess a plan from its ID.
 export const Route = createFileRoute('/marketplace/listings/$id')({
-  beforeLoad: async ({ context }) => {
-    const gate = await getMarketplaceGateForGuard(context.queryClient)
-    if (gate === 'disabled') {
-      throw redirect({ to: '/' })
-    }
+  beforeLoad: () => {
+    throw redirect({ to: '/marketplace', replace: true })
   },
-  component: MarketplaceListingDetailPage,
 })
-
-function MarketplaceListingDetailPage() {
-  const params = Route.useParams()
-  return <MarketplaceListingDetailRoute listingId={Number(params.id)} />
-}

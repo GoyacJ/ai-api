@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { DataTablePage, useDataTable } from '@/components/data-table'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getAdminPlans } from '../api'
 import { useSubscriptionsColumns } from './subscriptions-columns'
@@ -30,15 +31,16 @@ import { useSubscriptions } from './subscriptions-provider'
 export function SubscriptionsTable() {
   const { t } = useTranslation()
   const columns = useSubscriptionsColumns()
+  const userId = useAuthStore((state) => state.auth.user?.id)
   const { refreshTrigger } = useSubscriptions()
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-subscription-plans', refreshTrigger],
+    queryKey: ['admin-subscription-plans', userId, refreshTrigger],
     queryFn: async () => {
       const result = requireServerSuccess(await getAdminPlans())
       return result.data || []
     },
-    placeholderData: (prev) => prev,
+    enabled: !!userId,
   })
 
   const plans = useMemo(() => data || [], [data])

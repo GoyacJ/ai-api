@@ -671,6 +671,14 @@ func (a *TaskAdaptor) hookFetcher(baseURL, proxy string) pluginruntime.Fetcher {
 			return pluginruntime.FetchResponse{}, err
 		}
 		client, err := service.GetHttpClientWithProxySettings(proxy, a.channelSetting())
+		// Self-use only: a marketplace task runs with the seller's channel but
+		// serves a buyer's order, so it stays on the platform client and never
+		// inherits the owner's private-network access.
+		if a.info != nil && a.info.HasChannelMeta() && a.info.IsPersonalChannel() && a.info.MarketplaceOrderId == 0 {
+			settings := a.channelSetting()
+			settings.Proxy = proxy
+			client, err = service.GetOwnedChannelHTTPClient(settings)
+		}
 		if err != nil {
 			return pluginruntime.FetchResponse{}, err
 		}
@@ -739,6 +747,12 @@ func (a *TaskAdaptor) doFetchDescriptor(baseURL, proxy string, descriptor reques
 		req.Header.Set(name, value)
 	}
 	client, err := service.GetHttpClientWithProxySettings(proxy, a.channelSetting())
+	// Self-use only, for the same reason as the streaming path above.
+	if a.info != nil && a.info.HasChannelMeta() && a.info.IsPersonalChannel() && a.info.MarketplaceOrderId == 0 {
+		settings := a.channelSetting()
+		settings.Proxy = proxy
+		client, err = service.GetOwnedChannelHTTPClient(settings)
+	}
 	if err != nil {
 		return nil, err
 	}

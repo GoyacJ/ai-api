@@ -53,6 +53,14 @@ func accessTokenEdit(description string) authz.ActionDefinition {
 // Casbin permission. Casbin resources come from authz.Catalog() at runtime and
 // must never be duplicated here.
 var accessTokenStaticResources = []AccessTokenResource{
+	{Resource: "model_pricing_self", LabelKey: "Model pricing", group: AccessTokenGroupPersonal, minRole: common.RoleCommonUser, Actions: []authz.ActionDefinition{
+		accessTokenView("View and preview your model pricing."),
+		accessTokenEdit("Manage your model pricing."),
+	}},
+	{Resource: "channel_self", LabelKey: "My Channels", group: AccessTokenGroupPersonal, minRole: common.RoleCommonUser, Actions: []authz.ActionDefinition{
+		accessTokenView("View your channels and their configuration."),
+		accessTokenEdit("Create, edit, test, and delete your channels."),
+	}},
 	{Resource: "marketplace_self", LabelKey: "Token Marketplace", group: AccessTokenGroupPersonal, minRole: common.RoleCommonUser, Actions: []authz.ActionDefinition{
 		accessTokenView("View your marketplace channels, listings, orders, and balance."),
 		accessTokenEdit("Manage your marketplace channels and listings, purchase and refund orders, and withdraw your balance."),
@@ -222,6 +230,7 @@ func AccessTokenScopeGranted(scopes []string, scope string) bool {
 // obtain it; scopes missing from this table are denied too.
 var accessTokenVerificationScopes = map[string]string{
 	VerificationScopeChannelKeyRead:        AccessTokenScopeOf(authz.ChannelSecretView),
+	VerificationScopeOwnedChannelKeyRead:   "channel_self:write",
 	VerificationScopeAdminUserCreate:       "user:write",
 	VerificationScopeAdminUserUpdate:       "user:write",
 	VerificationScopeAdminUserDelete:       "user:write",

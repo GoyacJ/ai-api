@@ -99,13 +99,15 @@ type responsesWSSession struct {
 	workers        sync.WaitGroup
 	closeOnce      sync.Once
 
-	clientWriteMu sync.Mutex
-	targetWriteMu sync.Mutex
-	connectionMu  sync.Mutex
-	target        *websocket.Conn
-	unregister    func()
-	stateMu       sync.Mutex
-	current       *responsesWSCallState
+	clientWriteMu            sync.Mutex
+	targetWriteMu            sync.Mutex
+	connectionMu             sync.Mutex
+	target                   *websocket.Conn
+	unregister               func()
+	stateMu                  sync.Mutex
+	current                  *responsesWSCallState
+	orderLease               *service.OrderLease
+	marketplaceTokenDeadline *time.Timer
 
 	// These fields belong to the serial request worker and describe the actual
 	// established connection. Per-request token/user data is never stored here.
@@ -136,6 +138,12 @@ func ResponsesWebSocketHelper(c *gin.Context, client *websocket.Conn, runner Res
 		// Gorilla already answered a client close frame, so this tells the upstream.
 		s.shutdown(websocket.CloseNormalClosure, "")
 		s.workers.Wait()
+		if s.orderLease != nil {
+			s.orderLease.Release()
+		}
+		if s.marketplaceTokenDeadline != nil {
+			s.marketplaceTokenDeadline.Stop()
+		}
 	}()
 
 	for {
@@ -241,6 +249,17 @@ func finishResponsesWSAccumulator(info *relaycommon.RelayInfo, accumulator *serv
 	return usage
 }
 
+func (s *responsesWSSession) startMarketplaceTokenDeadline(info *relaycommon.RelayInfo) {
+	if s == nil || info == nil || info.MarketplaceOrderId == 0 ||
+		info.MarketplaceMode != appconstant.MarketplacePackageModeTokens || s.marketplaceTokenDeadline != nil {
+		return
+	}
+	s.marketplaceTokenDeadline = time.AfterFunc(
+		time.Duration(appmodel.MarketplaceTokenRequestMaxSeconds)*time.Second,
+		func() { s.shutdown(websocket.ClosePolicyViolation, "marketplace request deadline exceeded") },
+	)
+}
+
 func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState, create responsesWSCreateRequest) (apiErr *types.NewAPIError) {
 	policy := service.RequestPolicy(c)
 	modelName := create.Request.Model
@@ -272,11 +291,23 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 	if apiErr = checkResponsesWSModelAccess(c, modelName); apiErr != nil {
 		return apiErr
 	}
+	if orderID := common.GetContextKeyInt(c, appconstant.ContextKeyMarketplaceOrderId); orderID > 0 {
+		state, err := service.GetMarketplaceOrderState(orderID)
+		if err != nil || !service.MarketplaceOrderUsable(state, common.GetTimestamp()) || state.SubscriptionPlanId > 0 && !service.PackageOrderCurrentlyServing(state) {
+			return newResponsesWSInvalidRequestError(errors.New(i18n.T(c, i18n.MsgTokenStatusUnavailable)))
+		}
+		if err := service.ValidatePackageRequest(orderID, modelName, c.Request.URL.Path); err != nil {
+			return newResponsesWSInvalidRequestError(errors.New(i18n.T(c, i18n.MsgDistributorTokenModelForbidden)))
+		}
+	}
 	common.SetContextKey(c, appconstant.ContextKeyOriginalModel, modelName)
 	common.SetContextKey(c, appconstant.ContextKeyRequestStartTime, time.Now())
 	service.GetChannelConstraints(c).AddFilter(appdto.ChannelFilter{Kind: appdto.FilterRequestPath, RequestPath: c.Request.URL.Path})
 
 	if s.lockedChannelID != 0 {
+		if apiErr = service.CheckMarketplaceOrderRate(c, common.GetContextKeyInt(c, appconstant.ContextKeyMarketplaceOrderId)); apiErr != nil {
+			return apiErr
+		}
 		if apiErr = s.restoreConnectionContext(c, modelName); apiErr != nil {
 			return apiErr
 		}
@@ -287,6 +318,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 			return apiErr
 		}
 		billingPrepared = true
+		s.startMarketplaceTokenDeadline(info)
 		var payload []byte
 		payload, apiErr = buildResponsesWSCreatePayload(c, info, create.Request, create.Generate, create.StreamID)
 		if apiErr != nil {
@@ -297,6 +329,18 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 			return types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
 		}
 	} else {
+		// 订单级速率/并发准入：与 HTTP 文本路径一样，在进入上游之前执行，且只
+		// 占用一次槽位（它约束的是买家的这一张订单，与重试次数无关）。WebSocket
+		// 会话是长连接，槽位在整个会话期间持有；进程崩溃时由租约 TTL 回收。
+		orderLease, orderLimitErr := service.AdmitMarketplaceOrderRequest(c, common.GetContextKeyInt(c, appconstant.ContextKeyMarketplaceOrderId))
+		if orderLimitErr != nil {
+			return orderLimitErr
+		}
+		s.orderLease = orderLease
+		orderLease.SetCancellation(func() {
+			s.shutdown(websocket.ClosePolicyViolation, "marketplace order is no longer usable")
+		})
+
 		retry := &service.RetryParam{Ctx: c, TokenGroup: common.GetContextKeyString(c, appconstant.ContextKeyUsingGroup), ModelName: modelName, RequestPath: c.Request.URL.Path, Retry: common.GetPointer(0)}
 		for ; retry.GetRetry() <= common.RetryTimes; retry.IncreaseRetry() {
 			var channel *appmodel.Channel
@@ -326,6 +370,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 					return apiErr
 				}
 				billingPrepared = true
+				s.startMarketplaceTokenDeadline(info)
 			} else {
 				info.PriceData.GroupRatioInfo = helper.HandleGroupRatio(c, info)
 				if apiErr = service.PrepareTieredBillingForSelectedGroup(c, info); apiErr != nil {

@@ -741,7 +741,7 @@ func AddChannel(c *gin.Context) {
 	// type-61 channel dedicated to it.
 	if addChannelRequest.Channel != nil &&
 		(addChannelRequest.Channel.Type == constant.ChannelTypeTaskPlugin || len(addChannelRequest.Channel.GetSetting().TaskPluginBindings()) > 0) &&
-		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.TaskPluginBind) {
+		!canManageChannel(c, authz.TaskPluginBind) {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": "task plugin channels require the task_plugin.bind permission",
@@ -758,6 +758,13 @@ func AddChannel(c *gin.Context) {
 		return
 	}
 
+	if channelOwnerID(c) > 0 {
+		addChannelRequest.Channel.Id = 0
+	}
+	if err := normalizeOwnedChannel(c, addChannelRequest.Channel, nil); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	addChannelRequest.Channel.CreatedTime = common.GetTimestamp()
 	keys := make([]string, 0)
 	switch addChannelRequest.Mode {
@@ -841,6 +848,9 @@ func AddChannel(c *gin.Context) {
 }
 
 func DeleteChannel(c *gin.Context) {
+	if !allowOwnedChannelDeletion(c) {
+		return
+	}
 	id, _ := strconv.Atoi(c.Param("id"))
 	channelName := ""
 	channelProxy := ""
@@ -981,7 +991,7 @@ func EditTagChannels(c *gin.Context) {
 		return
 	}
 	if (channelTag.ParamOverride != nil || channelTag.HeaderOverride != nil) &&
-		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSensitiveWrite) {
+		!canManageChannel(c, authz.ChannelSensitiveWrite) {
 		common.ApiErrorT(c, "Unauthorized, insufficient privileges")
 		return
 	}
@@ -1023,6 +1033,9 @@ type ChannelBatch struct {
 }
 
 func DeleteChannelBatch(c *gin.Context) {
+	if !allowOwnedChannelDeletion(c) {
+		return
+	}
 	channelBatch := ChannelBatch{}
 	err := c.ShouldBindJSON(&channelBatch)
 	if err != nil || len(channelBatch.Ids) == 0 {
@@ -1085,10 +1098,14 @@ func UpdateChannel(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	if c.GetBool("channel_management_personal") && strings.TrimSpace(channel.Group) != "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
 	clearChannelReadOnlyFields(&channel, requestData)
 
 	if channel.Type == constant.ChannelTypeTaskPlugin &&
-		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.TaskPluginBind) {
+		!canManageChannel(c, authz.TaskPluginBind) {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": "task plugin channels require the task_plugin.bind permission",
@@ -1109,6 +1126,10 @@ func UpdateChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if originChannel.IsPersonal() && strings.TrimSpace(channel.Group) != "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
 	originProxy := originChannel.GetSetting().Proxy
 	proxyChanged := false
 	_, settingProvided := requestData["setting"]
@@ -1122,7 +1143,7 @@ func UpdateChannel(c *gin.Context) {
 	// administrators without it can still edit the rest of a gateway channel.
 	if settingProvided &&
 		!slices.Equal(channel.GetSetting().TaskPluginBindings(), originChannel.GetSetting().TaskPluginBindings()) &&
-		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.TaskPluginBind) {
+		!canManageChannel(c, authz.TaskPluginBind) {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": "task plugin channels require the task_plugin.bind permission",
@@ -1134,7 +1155,7 @@ func UpdateChannel(c *gin.Context) {
 	channel.ChannelInfo = originChannel.ChannelInfo
 
 	if channelHasSensitiveChanges(&channel, originChannel, requestData) &&
-		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSensitiveWrite) {
+		!canManageChannel(c, authz.ChannelSensitiveWrite) {
 		common.ApiErrorT(c, "Unauthorized, insufficient privileges")
 		return
 	}
@@ -1157,7 +1178,7 @@ func UpdateChannel(c *gin.Context) {
 				if strings.HasPrefix(strings.TrimSpace(originChannel.Key), "[") {
 					// JSON数组格式
 					var arr []json.RawMessage
-					if err := json.Unmarshal([]byte(strings.TrimSpace(originChannel.Key)), &arr); err == nil {
+					if err := common.Unmarshal([]byte(strings.TrimSpace(originChannel.Key)), &arr); err == nil {
 						existingKeys = make([]string, len(arr))
 						for i, v := range arr {
 							existingKeys[i] = string(v)
@@ -1221,7 +1242,15 @@ func UpdateChannel(c *gin.Context) {
 			// 覆盖模式：直接使用新密钥（默认行为，不需要特殊处理）
 		}
 	}
-	err = channel.Update()
+	if err := normalizeOwnedChannel(c, &channel.Channel, originChannel); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if originChannel.IsPersonal() {
+		err = updateMarketplaceChannel(&channel, originChannel, requestData)
+	} else {
+		err = channel.Update()
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -1281,6 +1310,7 @@ func UpdateChannelStatus(c *gin.Context) {
 	if changed {
 		model.InitChannelCache()
 		if req.Status != common.ChannelStatusEnabled {
+			service.MarketplaceDisableListing(id, "manual channel disable")
 			closeActiveChannelWebSockets([]int{id})
 		}
 	}
@@ -1316,6 +1346,9 @@ func BatchUpdateChannelStatus(c *gin.Context) {
 		model.InitChannelCache()
 	}
 	if len(disabledIDs) > 0 {
+		for _, id := range disabledIDs {
+			service.MarketplaceDisableListing(id, "manual channel batch disable")
+		}
 		closeActiveChannelWebSockets(disabledIDs)
 	}
 	recordManageAudit(c, "channel.status_update_batch", map[string]any{
@@ -1462,6 +1495,17 @@ func FetchModels(c *gin.Context) {
 		}
 	}
 
+	if channelOwnerID(c) > 0 {
+		channel.OwnerUserId = channelOwnerID(c)
+		if c.GetBool("channel_management_personal") {
+			channel.ResourceScope = model.ChannelResourceScopePersonal
+		}
+		channel.TrustLevel = constant.ChannelTrustLevelCustom
+		if err := service.ValidateOwnedChannelBaseURL(channel.GetBaseURL()); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	models, err := fetchChannelUpstreamModelIDs(channel)
 	if err != nil {
 		common.ApiErrorT(c, "Failed to fetch models: {{error}}", map[string]any{"error": err.Error()})
@@ -1565,7 +1609,7 @@ func CopyChannel(c *gin.Context) {
 		return
 	}
 	if (origin.Type == constant.ChannelTypeTaskPlugin || len(origin.GetSetting().TaskPluginBindings()) > 0) &&
-		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.TaskPluginBind) {
+		!canManageChannel(c, authz.TaskPluginBind) {
 		c.JSON(http.StatusOK, gin.H{"success": false, "message": "task plugin channels require the task_plugin.bind permission"})
 		return
 	}
@@ -1589,6 +1633,19 @@ func CopyChannel(c *gin.Context) {
 	}
 
 	// insert
+	if channelOwnerID(c) > 0 {
+		clone.MarketplaceListingId = 0
+		if clone.IsPersonal() {
+			clone.Group = ""
+		}
+		if err := normalizeOwnedChannel(c, &clone, origin); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+	if clone.IsPersonal() {
+		clone.Group = ""
+	}
 	if err := clone.Insert(); err != nil {
 		common.SysError(common.LogText("failed to clone channel: %s", err.Error()))
 		common.ApiErrorT(c, "Failed to copy channel. Please try again later")
@@ -1655,7 +1712,7 @@ func ManageMultiKeys(c *gin.Context) {
 		return
 	}
 	if multiKeyActionRequiresSensitiveWrite(request.Action) &&
-		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSensitiveWrite) {
+		!canManageChannel(c, authz.ChannelSensitiveWrite) {
 		common.ApiErrorT(c, "Unauthorized, insufficient privileges")
 		return
 	}
@@ -2117,7 +2174,12 @@ func OllamaPullModel(c *gin.Context) {
 	}
 
 	key := strings.Split(channel.Key, "\n")[0]
-	err = ollama.PullOllamaModel(baseURL, key, req.ModelName)
+	client, err := resolveModelFetchHTTPClient(channel)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	err = ollama.PullOllamaModel(baseURL, key, req.ModelName, client)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
@@ -2189,21 +2251,26 @@ func OllamaPullModelStream(c *gin.Context) {
 
 	// 创建进度回调函数
 	progressCallback := func(progress ollama.OllamaPullResponse) {
-		data, _ := json.Marshal(progress)
+		data, _ := common.Marshal(progress)
 		fmt.Fprintf(c.Writer, "data: %s\n\n", string(data))
 		c.Writer.Flush()
 	}
 
 	// 执行拉取
-	err = ollama.PullOllamaModelStream(baseURL, key, req.ModelName, progressCallback)
+	client, err := resolveModelFetchHTTPClient(channel)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	err = ollama.PullOllamaModelStream(baseURL, key, req.ModelName, progressCallback, client)
 
 	if err != nil {
-		errorData, _ := json.Marshal(gin.H{
+		errorData, _ := common.Marshal(gin.H{
 			"error": err.Error(),
 		})
 		fmt.Fprintf(c.Writer, "data: %s\n\n", string(errorData))
 	} else {
-		successData, _ := json.Marshal(gin.H{
+		successData, _ := common.Marshal(gin.H{
 			"message": fmt.Sprintf("Model %s pulled successfully", req.ModelName),
 		})
 		fmt.Fprintf(c.Writer, "data: %s\n\n", string(successData))
@@ -2247,6 +2314,16 @@ func OllamaDeleteModel(c *gin.Context) {
 		return
 	}
 
+	unfinished, entitlementErr := model.ChannelHasUnfinishedEntitlements(nil, channel.Id)
+	if entitlementErr != nil {
+		common.ApiError(c, entitlementErr)
+		return
+	}
+	if unfinished {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+
 	// 检查是否是 Ollama 渠道
 	if channel.Type != constant.ChannelTypeOllama {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -2262,7 +2339,12 @@ func OllamaDeleteModel(c *gin.Context) {
 	}
 
 	key := strings.Split(channel.Key, "\n")[0]
-	err = ollama.DeleteOllamaModel(baseURL, key, req.ModelName)
+	client, err := resolveModelFetchHTTPClient(channel)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	err = ollama.DeleteOllamaModel(baseURL, key, req.ModelName, client)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
@@ -2311,7 +2393,12 @@ func OllamaVersion(c *gin.Context) {
 	}
 
 	key := strings.Split(channel.Key, "\n")[0]
-	version, err := ollama.FetchOllamaVersion(baseURL, key)
+	client, err := resolveModelFetchHTTPClient(channel)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	version, err := ollama.FetchOllamaVersion(baseURL, key, client)
 	if err != nil {
 		common.ApiErrorT(c, "Failed to fetch Ollama version: {{error}}", map[string]any{"error": err.Error()})
 		return

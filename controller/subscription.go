@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -35,7 +37,7 @@ func GetSubscriptionPlans(c *gin.Context) {
 	}
 
 	var plans []model.SubscriptionPlan
-	if err := model.DB.Where("enabled = ?", true).Order("sort_order desc, id desc").Find(&plans).Error; err != nil {
+	if err := model.PlatformSubscriptionPlans(model.DB).Where("enabled = ?", true).Order("sort_order desc, id desc").Find(&plans).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -119,7 +121,7 @@ func SubscriptionRequestBalancePay(c *gin.Context) {
 
 func AdminListSubscriptionPlans(c *gin.Context) {
 	var plans []model.SubscriptionPlan
-	if err := model.DB.Order("sort_order desc, id desc").Find(&plans).Error; err != nil {
+	if err := model.PlatformSubscriptionPlans(model.DB).Where("owner_user_id = ?", c.GetInt("id")).Order("sort_order desc, id desc").Find(&plans).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -148,6 +150,27 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 		return
 	}
 	req.Plan.Id = 0
+	req.Plan.OwnerUserId = c.GetInt("id")
+	req.Plan.ServiceScope = model.SubscriptionServicePlatform
+	req.Plan.ChannelId = 0
+	req.Plan.Version = 1
+	req.Plan.LegacyListingId = nil
+	req.Plan.LegacyPackageId = nil
+	req.Plan.LegacyPricing = ""
+	req.Plan.LegacyPriceQuota = nil
+	req.Plan.Models = ""
+	req.Plan.Endpoints = ""
+	req.Plan.Mode = constant.MarketplacePackageModeQuota
+	req.Plan.TotalTokens = 0
+	req.Plan.MaxRequestsPerMinute = 0
+	req.Plan.MaxConcurrency = 0
+	req.Plan.BillingMultiplier = 1
+	req.Plan.ReviewStatus = service.PackageReviewNone
+	req.Plan.ReviewFingerprint = ""
+	req.Plan.PublicationStatus = model.PlanPublicationDraft
+	req.Plan.FulfillmentStatus = model.PlanFulfillmentActive
+	req.Plan.FulfillmentStoppedAt = 0
+	req.Plan.FulfillmentSuspensionReason = ""
 	if strings.TrimSpace(req.Plan.Title) == "" {
 		common.ApiErrorT(c, "Subscription plan title cannot be empty")
 		return
@@ -220,6 +243,10 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	if id <= 0 {
 		common.ApiErrorT(c, "Invalid ID")
+		return
+	}
+	if _, err := model.RequireOwnedPlatformPlan(c.GetInt("id"), id); err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
 		return
 	}
 	var req AdminUpsertSubscriptionPlanRequest
@@ -307,7 +334,7 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 		if req.Plan.AllowWalletOverflow != nil {
 			updateMap["allow_wallet_overflow"] = *req.Plan.AllowWalletOverflow
 		}
-		if err := tx.Model(&model.SubscriptionPlan{}).Where("id = ?", id).Updates(updateMap).Error; err != nil {
+		if err := tx.Model(&model.SubscriptionPlan{}).Where("id = ? AND owner_user_id = ?", id, c.GetInt("id")).Updates(updateMap).Error; err != nil {
 			return err
 		}
 		return nil
@@ -334,12 +361,16 @@ func AdminUpdateSubscriptionPlanStatus(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid ID")
 		return
 	}
+	if _, err := model.RequireOwnedPlatformPlan(c.GetInt("id"), id); err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
+		return
+	}
 	var req AdminUpdateSubscriptionPlanStatusRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Enabled == nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	if err := model.DB.Model(&model.SubscriptionPlan{}).Where("id = ?", id).Update("enabled", *req.Enabled).Error; err != nil {
+	if err := model.DB.Model(&model.SubscriptionPlan{}).Where("id = ? AND owner_user_id = ?", id, c.GetInt("id")).Update("enabled", *req.Enabled).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -360,6 +391,10 @@ func AdminBindSubscription(c *gin.Context) {
 	var req AdminBindSubscriptionRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.UserId <= 0 || req.PlanId <= 0 {
 		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if _, err := model.RequireOwnedPlatformPlan(c.GetInt("id"), req.PlanId); err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
 		return
 	}
 	msg, err := model.AdminBindSubscription(req.UserId, req.PlanId, "")
@@ -390,7 +425,12 @@ func AdminListUserSubscriptions(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid user ID")
 		return
 	}
-	subs, err := model.GetAllUserSubscriptions(userId)
+	var ownedSubs []model.UserSubscription
+	err := model.DB.Where("user_id = ? AND plan_id IN (?)", userId, model.PlatformSubscriptionPlans(model.DB.Model(&model.SubscriptionPlan{})).Select("id").Where("owner_user_id = ?", c.GetInt("id"))).Order("end_time desc, id desc").Find(&ownedSubs).Error
+	subs := make([]model.SubscriptionSummary, 0, len(ownedSubs))
+	for _, sub := range ownedSubs {
+		subs = append(subs, model.SubscriptionSummary{Subscription: &sub})
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -443,6 +483,10 @@ func AdminCreateUserSubscription(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	if _, err := model.RequireOwnedPlatformPlan(c.GetInt("id"), req.PlanId); err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
+		return
+	}
 	msg, err := model.AdminBindSubscription(userId, req.PlanId, "")
 	if err != nil {
 		common.ApiError(c, err)
@@ -464,6 +508,10 @@ func AdminResetUserSubscriptionsByPlan(c *gin.Context) {
 	}
 	if req.PlanId <= 0 {
 		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if _, err := model.RequireOwnedPlatformPlan(c.GetInt("id"), req.PlanId); err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
 		return
 	}
 	advanceResetTime := resolveAdvanceResetTime(req.AdvanceResetTime)
@@ -495,6 +543,10 @@ func AdminResetPlanSubscriptions(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	if _, err := model.RequireOwnedPlatformPlan(c.GetInt("id"), planId); err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
+		return
+	}
 	advanceResetTime := resolveAdvanceResetTime(req.AdvanceResetTime)
 	result, err := model.AdminResetPlanSubscriptions(planId, advanceResetTime)
 	if err != nil {
@@ -521,6 +573,11 @@ func AdminInvalidateUserSubscription(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid subscription ID")
 		return
 	}
+	var target model.UserSubscription
+	if err := model.DB.Where("id = ? AND plan_id IN (?)", subId, model.PlatformSubscriptionPlans(model.DB.Model(&model.SubscriptionPlan{})).Select("id").Where("owner_user_id = ?", c.GetInt("id"))).First(&target).Error; err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
+		return
+	}
 	msg, err := model.AdminInvalidateUserSubscription(subId)
 	if err != nil {
 		common.ApiError(c, err)
@@ -534,6 +591,11 @@ func AdminDeleteUserSubscription(c *gin.Context) {
 	subId, _ := strconv.Atoi(c.Param("id"))
 	if subId <= 0 {
 		common.ApiErrorT(c, "Invalid subscription ID")
+		return
+	}
+	var target model.UserSubscription
+	if err := model.DB.Where("id = ? AND plan_id IN (?)", subId, model.PlatformSubscriptionPlans(model.DB.Model(&model.SubscriptionPlan{})).Select("id").Where("owner_user_id = ?", c.GetInt("id"))).First(&target).Error; err != nil {
+		common.ApiError(c, gorm.ErrRecordNotFound)
 		return
 	}
 	msg, err := model.AdminDeleteUserSubscription(subId)

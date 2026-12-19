@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Channels } from '@/features/channels'
+
 import {
   AdminDisputesPage,
   AdminListingsPage,
@@ -23,9 +25,6 @@ import {
 } from './components/admin/admin-pages'
 import { MarketplaceListingDetail } from './components/marketplace-listing-detail'
 import { MarketplacePublicListingsPage } from './components/marketplace-public-listings-page'
-import { SellerChannelsPage } from './components/seller/seller-channels-page'
-import { useMarketplaceChannelOptions } from './hooks/use-marketplace-channel-options'
-import { useChannelTypeLabel } from './hooks/use-marketplace-operator-limits'
 
 export function MarketplacePublicListingsRoute() {
   return <MarketplacePublicListingsPage />
@@ -36,15 +35,7 @@ export function MarketplaceListingDetailRoute(props: { listingId: number }) {
 }
 
 export function MarketplaceSellerChannelsRoute() {
-  const labelForType = useChannelTypeLabel()
-  const { channelTypeOptions, modelOptions } =
-    useMarketplaceChannelOptions(labelForType)
-  return (
-    <SellerChannelsPage
-      allowedChannelTypes={channelTypeOptions}
-      modelOptions={modelOptions}
-    />
-  )
+  return <Channels owned />
 }
 
 export function MarketplaceAdminListingsRoute() {

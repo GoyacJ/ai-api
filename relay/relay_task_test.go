@@ -439,6 +439,38 @@ func TestRelayTaskSubmitRejectsCustomMarketplaceChannel(t *testing.T) {
 	}
 }
 
+// TestRelayTaskSubmitRejectsTokensModeMarketplaceOrder covers the other half of the
+// task endpoint rule: a token package is metered in normalized tokens, and a task's
+// output is not a token count, so the order has no way to charge for the work. Left
+// open, a buyer could use a token package as an unmetered service. A time package is
+// the deliberate exception — its boundary is validity, not a meter — so it must NOT
+// be refused for this reason.
+func TestRelayTaskSubmitRejectsTokensModeMarketplaceOrder(t *testing.T) {
+	c, info := newTaskSubmitContext(t, "gpt-4o", "")
+	common.SetContextKey(c, constant.ContextKeyChannelTrustLevel, constant.ChannelTrustLevelOfficial)
+	common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeOpenAI)
+	info.MarketplaceOrderId = 11
+
+	info.MarketplaceMode = constant.MarketplacePackageModeTokens
+	result, taskErr := RelayTaskSubmit(c, info)
+	require.Nil(t, result, "a token-mode marketplace order must not submit a task")
+	require.NotNil(t, taskErr)
+	assert.Equal(t, "invalid_request", taskErr.Code)
+	assert.Equal(t, http.StatusBadRequest, taskErr.StatusCode)
+
+	// A quota-mode order is the legacy shape and is not refused by this rule.
+	c2, info2 := newTaskSubmitContext(t, "gpt-4o", "")
+	common.SetContextKey(c2, constant.ContextKeyChannelTrustLevel, constant.ChannelTrustLevelOfficial)
+	common.SetContextKey(c2, constant.ContextKeyChannelType, constant.ChannelTypeOpenAI)
+	info2.MarketplaceOrderId = 12
+	info2.MarketplaceMode = constant.MarketplacePackageModeQuota
+	_, quotaErr := RelayTaskSubmit(c2, info2)
+	if quotaErr != nil {
+		assert.NotEqual(t, "invalid_request", quotaErr.Code,
+			"a quota order is not refused by the token-meter rule")
+	}
+}
+
 // Issue #7478: task APIs answer 201 Created or 202 Accepted on submission.
 // Every 2xx must reach parseSubmitResponse; only other statuses are upstream
 // failures that keep the upstream status and body.

@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 )
 
 type CodexCredentialRefreshOptions struct {
@@ -62,7 +63,16 @@ func RefreshCodexChannelCredential(ctx context.Context, channelID int, opts Code
 	refreshCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	res, err := RefreshCodexOAuthTokenWithProxy(refreshCtx, oauthKey.RefreshToken, ch.GetSetting().Proxy)
+	var res *CodexOAuthTokenResult
+	if ch.IsPersonal() {
+		client, clientErr := GetOwnedChannelHTTPClient(dto.ChannelSettings{Proxy: ch.GetSetting().Proxy})
+		if clientErr != nil {
+			return nil, nil, clientErr
+		}
+		res, err = refreshCodexOAuthToken(refreshCtx, client, codexOAuthTokenURL, codexOAuthClientID, oauthKey.RefreshToken)
+	} else {
+		res, err = RefreshCodexOAuthTokenWithProxy(refreshCtx, oauthKey.RefreshToken, ch.GetSetting().Proxy)
+	}
 	if err != nil {
 		return nil, nil, err
 	}

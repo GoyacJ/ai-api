@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { api } from '@/lib/api'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 import type {
   ApiKey,
@@ -26,6 +27,8 @@ import type {
   SearchApiKeysParams,
   ApiKeyFormData,
   TokenAutoGroupsConfig,
+  TokenOwnedChannel,
+  TokenOwnedChannelsPage,
 } from './types'
 
 // ============================================================================
@@ -67,6 +70,36 @@ export async function getTokenAutoGroups(): Promise<
 > {
   const res = await api.get('/api/token/auto-groups')
   return res.data
+}
+
+// Always use the personal endpoint, including for administrators. Read every
+// page so a channel outside the first page can be selected or displayed.
+export async function getTokenOwnedChannels(
+  ownerId: number,
+  signal?: AbortSignal
+): Promise<TokenOwnedChannel[]> {
+  const channels: TokenOwnedChannel[] = []
+  let loaded = 0
+  for (let page = 1; ; page++) {
+    const response = await api.get<ApiResponse<TokenOwnedChannelsPage>>(
+      '/api/user/channels/',
+      { params: { p: page, size: 100 }, signal, disableDuplicate: true }
+    )
+    const data = requireServerSuccess(response.data).data
+    if (!data) throw new Error('Invalid channel list response')
+    for (const channel of data.items) {
+      // Match the server's legacy classification: absent scope is personal only
+      // with a positive owner. Explicit platform/unknown scopes are never offered.
+      const scope =
+        channel.resource_scope ||
+        (channel.owner_user_id > 0 ? 'personal' : 'platform')
+      if (channel.owner_user_id === ownerId && scope === 'personal') {
+        channels.push({ id: channel.id, name: channel.name })
+      }
+    }
+    loaded += data.items.length
+    if (loaded >= data.total || data.items.length === 0) return channels
+  }
 }
 
 // Create a new API key

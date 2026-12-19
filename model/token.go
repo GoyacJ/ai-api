@@ -31,8 +31,34 @@ type Token struct {
 	AutoGroups         string  `json:"-" gorm:"type:text"`
 	// MarketplaceOrderId 非 0 表示这是市场订单生成的 Token，买家不可修改其
 	// group / quota / expired_time / model_limits / unlimited_quota。
-	MarketplaceOrderId int            `json:"marketplace_order_id" gorm:"index;default:0"`
-	DeletedAt          gorm.DeletedAt `gorm:"index"`
+	MarketplaceOrderId int `json:"marketplace_order_id" gorm:"index;default:0"`
+	// RouteScope 决定这个普通令牌能在哪些渠道中选路。空值等价于 platform，
+	// 因此历史令牌不需要回填就保持原有行为。
+	RouteScope string `json:"route_scope" gorm:"type:varchar(16);default:''"`
+	// OwnedGroup 是 route_scope=owned 时令牌选择的本人渠道配置组名。它只保存
+	// 用户自己填写过的组名；私有路由组 owner_<uid>:<digest> 不入库、不可编辑，
+	// 每次请求由 TokenAuth 依据令牌所有者与这个组名重新推导。
+	OwnedGroup     string         `json:"owned_group" gorm:"type:varchar(64);default:''"`
+	OwnedChannelId int            `json:"owned_channel_id" gorm:"index;not null;default:0"`
+	DeletedAt      gorm.DeletedAt `gorm:"index"`
+}
+
+// RouteScope 是普通令牌的路由来源。
+type RouteScope string
+
+const (
+	// RouteScopePlatform 是默认行为：只在平台渠道中选路。
+	RouteScopePlatform RouteScope = "platform"
+	// RouteScopeOwned 限定令牌只能命中令牌所有者本人的渠道。
+	RouteScopeOwned RouteScope = "owned"
+)
+
+// EffectiveRouteScope 返回令牌实际生效的路由来源，空值按历史语义视为平台。
+func (token *Token) EffectiveRouteScope() RouteScope {
+	if token.RouteScope == string(RouteScopeOwned) {
+		return RouteScopeOwned
+	}
+	return RouteScopePlatform
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {
@@ -316,7 +342,8 @@ func (token *Token) Update() (err error) {
 		common.SysLog(common.LogText("failed to invalidate token cache before update: %s", cacheErr.Error()))
 	}
 	return DB.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota",
-		"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups").Updates(token).Error
+		"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
+		"route_scope", "owned_group", "owned_channel_id").Updates(token).Error
 }
 
 func (token *Token) SelectUpdate() (err error) {

@@ -103,6 +103,9 @@ func fetchInferenceStatus(ctx context.Context, channel *model.Channel) (*inferen
 	}
 	settings := channel.GetSetting()
 	client, err := service.GetHttpClientWithProxySettings(settings.Proxy, settings)
+	if channel.IsPersonal() {
+		client, err = service.GetOwnedChannelHTTPClient(settings)
+	}
 	if err != nil {
 		return nil, errors.New("Invalid channel proxy")
 	}

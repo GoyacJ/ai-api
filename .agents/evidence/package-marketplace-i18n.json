@@ -1,0 +1,310 @@
+{
+  "localeOrder": [
+    "en",
+    "zh",
+    "zh-TW",
+    "fr",
+    "ru",
+    "ja",
+    "vi"
+  ],
+  "keys": {
+    "Archive": [
+      "Archive",
+      "归档",
+      "封存",
+      "Archiver",
+      "Архивировать",
+      "アーカイブ",
+      "Lưu trữ"
+    ],
+    "Billing multiplier": [
+      "Billing multiplier",
+      "计费倍率",
+      "計費倍率",
+      "Coefficient de facturation",
+      "Множитель списания",
+      "課金倍率",
+      "Hệ số tính phí"
+    ],
+    "Check the plan fields and select at least one model and endpoint.": [
+      "Check the plan fields and select at least one model and endpoint.",
+      "请检查套餐字段，并至少选择一个模型和端点。",
+      "請檢查方案欄位，並至少選擇一個模型和端點。",
+      "Vérifiez les champs et sélectionnez au moins un modèle et un point de terminaison.",
+      "Проверьте поля и выберите хотя бы одну модель и конечную точку.",
+      "プランの項目を確認し、モデルとエンドポイントを1つ以上選択してください。",
+      "Kiểm tra các trường và chọn ít nhất một mô hình và điểm cuối."
+    ],
+    "Create a personal channel before creating a plan.": [
+      "Create a personal channel before creating a plan.",
+      "请先创建个人渠道，再创建套餐。",
+      "請先建立個人通道，再建立方案。",
+      "Créez un canal personnel avant de créer une offre.",
+      "Перед созданием пакета создайте личный канал.",
+      "プランを作成する前に個人チャネルを作成してください。",
+      "Tạo kênh cá nhân trước khi tạo gói."
+    ],
+    "Edit Plan": [
+      "Edit Plan",
+      "编辑套餐",
+      "編輯方案",
+      "Modifier l’offre",
+      "Изменить пакет",
+      "プランを編集",
+      "Sửa gói"
+    ],
+    "No purchased entitlements yet": [
+      "No purchased entitlements yet",
+      "暂无已购权益",
+      "尚無已購權益",
+      "Aucun droit acheté",
+      "Купленных прав пока нет",
+      "購入済みの利用権はありません",
+      "Chưa có quyền sử dụng đã mua"
+    ],
+    "One channel per plan. Published changes apply only to new purchases.": [
+      "One channel per plan. Published changes apply only to new purchases.",
+      "每个套餐绑定一个渠道。已发布的修改仅适用于新购买。",
+      "每個方案綁定一個通道。已發布的修改僅適用於新購買。",
+      "Un canal par offre. Les modifications publiées ne concernent que les nouveaux achats.",
+      "Один канал на пакет. Опубликованные изменения применяются только к новым покупкам.",
+      "各プランは1つのチャネルに紐づきます。公開後の変更は新規購入にのみ適用されます。",
+      "Mỗi gói gắn với một kênh. Thay đổi đã công bố chỉ áp dụng cho giao dịch mua mới."
+    ],
+    "Package management": [
+      "Package management",
+      "套餐管理",
+      "方案管理",
+      "Gestion des offres",
+      "Управление пакетами",
+      "プラン管理",
+      "Quản lý gói"
+    ],
+    "Package marketplace": [
+      "Package marketplace",
+      "套餐市场",
+      "方案市集",
+      "Marché des offres",
+      "Маркетплейс пакетов",
+      "プランマーケット",
+      "Chợ gói dịch vụ"
+    ],
+    "Personal channel": [
+      "Personal channel",
+      "个人渠道",
+      "個人通道",
+      "Canal personnel",
+      "Личный канал",
+      "個人チャネル",
+      "Kênh cá nhân"
+    ],
+    "Personal channel plans": [
+      "Personal channel plans",
+      "个人渠道套餐",
+      "個人通道方案",
+      "Offres de canaux personnels",
+      "Пакеты личных каналов",
+      "個人チャネルのプラン",
+      "Gói kênh cá nhân"
+    ],
+    "Platform plans": [
+      "Platform plans",
+      "平台套餐",
+      "平台方案",
+      "Offres de la plateforme",
+      "Пакеты платформы",
+      "プラットフォームのプラン",
+      "Gói nền tảng"
+    ],
+    "Price (USD)": [
+      "Price (USD)",
+      "售价（美元）",
+      "售價（美元）",
+      "Prix (USD)",
+      "Цена (USD)",
+      "価格（USD）",
+      "Giá (USD)"
+    ],
+    "Purchase failed. Retry uses the same request to avoid a duplicate charge.": [
+      "Purchase failed. Retry uses the same request to avoid a duplicate charge.",
+      "购买失败。重试将复用同一请求，避免重复扣款。",
+      "購買失敗。重試將沿用同一請求，避免重複扣款。",
+      "Échec de l’achat. La même requête sera réutilisée pour éviter un double débit.",
+      "Покупка не удалась. Повтор использует тот же запрос, чтобы избежать двойного списания.",
+      "購入に失敗しました。再試行では同じリクエストを使用し、二重請求を防ぎます。",
+      "Mua thất bại. Thử lại dùng cùng yêu cầu để tránh trừ tiền hai lần."
+    ],
+    "Purchased entitlements": [
+      "Purchased entitlements",
+      "已购权益",
+      "已購權益",
+      "Droits achetés",
+      "Купленные права",
+      "購入済み利用権",
+      "Quyền sử dụng đã mua"
+    ],
+    "Quota (platform units)": [
+      "Quota (platform units)",
+      "额度（平台单位）",
+      "額度（平台單位）",
+      "Quota (unités plateforme)",
+      "Квота (единицы платформы)",
+      "クォータ（プラットフォーム単位）",
+      "Hạn mức (đơn vị nền tảng)"
+    ],
+    "Quota package": [
+      "Quota package",
+      "额度套餐",
+      "額度方案",
+      "Forfait quota",
+      "Пакет квоты",
+      "クォータプラン",
+      "Gói hạn mức"
+    ],
+    "Resume service": [
+      "Resume service",
+      "恢复服务",
+      "恢復服務",
+      "Reprendre le service",
+      "Возобновить обслуживание",
+      "サービスを再開",
+      "Tiếp tục dịch vụ"
+    ],
+    "Select channel": [
+      "Select channel",
+      "选择渠道",
+      "選擇通道",
+      "Sélectionner un canal",
+      "Выберите канал",
+      "チャネルを選択",
+      "Chọn kênh"
+    ],
+    "Stop service": [
+      "Stop service",
+      "停止服务",
+      "停止服務",
+      "Arrêter le service",
+      "Остановить обслуживание",
+      "サービスを停止",
+      "Dừng dịch vụ"
+    ],
+    "Stopping service blocks existing entitlements and applies the refund rules. This is different from unpublishing.": [
+      "Stopping service blocks existing entitlements and applies the refund rules. This is different from unpublishing.",
+      "停止服务会阻止现有权益继续使用，并按规则处理退款。这与下架不同。",
+      "停止服務會阻止現有權益繼續使用，並依規則處理退款。這與下架不同。",
+      "L’arrêt bloque les droits existants et applique les règles de remboursement, contrairement au retrait de publication.",
+      "Остановка блокирует действующие права и применяет правила возврата. Это не снятие с продажи.",
+      "サービスの停止は既存の利用権を停止し、返金規則を適用します。公開停止とは異なります。",
+      "Dừng dịch vụ sẽ chặn quyền hiện có và áp dụng quy tắc hoàn tiền, khác với ngừng công bố."
+    ],
+    "The plan was not saved. Your changes are kept; refresh the list if its version changed.": [
+      "The plan was not saved. Your changes are kept; refresh the list if its version changed.",
+      "套餐未保存。已保留修改；如版本有变化，请刷新列表。",
+      "方案未儲存。已保留修改；若版本有變更，請重新整理清單。",
+      "L’offre n’a pas été enregistrée. Vos modifications sont conservées ; actualisez la liste si la version a changé.",
+      "Пакет не сохранён. Изменения оставлены; обновите список, если версия изменилась.",
+      "プランを保存できませんでした。変更は保持されています。バージョンが変わった場合は一覧を更新してください。",
+      "Chưa lưu gói. Thay đổi được giữ lại; tải lại danh sách nếu phiên bản đã đổi."
+    ],
+    "The quote changed or expired. Review the refreshed quote and confirm again.": [
+      "The quote changed or expired. Review the refreshed quote and confirm again.",
+      "报价已变更或过期。请核对更新后的报价并重新确认。",
+      "報價已變更或到期。請核對更新後的報價並重新確認。",
+      "Le devis a changé ou expiré. Vérifiez le nouveau devis et confirmez à nouveau.",
+      "Предложение изменилось или истекло. Проверьте обновлённую цену и подтвердите снова.",
+      "見積もりが変更されたか期限切れです。更新後の見積もりを確認し、再度確定してください。",
+      "Báo giá đã đổi hoặc hết hạn. Kiểm tra báo giá mới và xác nhận lại."
+    ],
+    "Unpublish": [
+      "Unpublish",
+      "下架",
+      "下架",
+      "Dépublier",
+      "Снять с продажи",
+      "公開を停止",
+      "Ngừng công bố"
+    ],
+    "Unpublishing or archiving stops new purchases, not existing entitlements.": [
+      "Unpublishing or archiving stops new purchases, not existing entitlements.",
+      "下架或归档仅停止新购，不影响现有权益。",
+      "下架或封存僅停止新購，不影響現有權益。",
+      "Dépublier ou archiver bloque les nouveaux achats, pas les droits existants.",
+      "Снятие с продажи и архивирование запрещают новые покупки, но не действующие права.",
+      "公開停止やアーカイブは新規購入のみを停止し、既存の利用権には影響しません。",
+      "Ngừng công bố hoặc lưu trữ chỉ chặn giao dịch mua mới, không chặn quyền hiện có."
+    ],
+    "Validity (seconds)": [
+      "Validity (seconds)",
+      "有效期（秒）",
+      "有效期（秒）",
+      "Validité (secondes)",
+      "Срок действия (секунды)",
+      "有効期間（秒）",
+      "Hiệu lực (giây)"
+    ],
+    "Wallet charge": [
+      "Wallet charge",
+      "钱包扣款",
+      "錢包扣款",
+      "Débit du portefeuille",
+      "Списание с кошелька",
+      "ウォレット引き落とし",
+      "Khấu trừ ví"
+    ],
+    "Plan governance": [
+      "Plan governance",
+      "套餐治理",
+      "方案治理",
+      "Gouvernance des offres",
+      "Управление модерацией пакетов",
+      "プランの管理審査",
+      "Quản trị gói"
+    ],
+    "Legacy listings": [
+      "Legacy listings",
+      "历史挂单",
+      "舊版掛單",
+      "Anciennes annonces",
+      "Старые объявления",
+      "旧出品",
+      "Tin đăng cũ"
+    ],
+    "Plans": [
+      "Plans",
+      "套餐",
+      "方案",
+      "Offres",
+      "Пакеты",
+      "プラン",
+      "Gói"
+    ],
+    "Submit for review": [
+      "Submit for review",
+      "提交审核",
+      "提交審核",
+      "Soumettre à validation",
+      "Отправить на проверку",
+      "審査を申請",
+      "Gửi duyệt"
+    ],
+    "Review pending. Approval does not publish this plan.": [
+      "Review pending. Approval does not publish this plan.",
+      "审核中。通过审核不会自动发布套餐。",
+      "審核中。通過審核不會自動發布方案。",
+      "Validation en attente. L’approbation ne publie pas cette offre.",
+      "Ожидается проверка. Одобрение не публикует пакет.",
+      "審査待ちです。承認されてもプランは自動公開されません。",
+      "Đang chờ duyệt. Phê duyệt không tự công bố gói."
+    ],
+    "Approval does not publish a plan. The owner must publish it separately.": [
+      "Approval does not publish a plan. The owner must publish it separately.",
+      "审核通过不会自动发布套餐，所有者须另行发布。",
+      "審核通過不會自動發布方案，擁有者須另行發布。",
+      "L’approbation ne publie pas l’offre. Le propriétaire doit la publier séparément.",
+      "Одобрение не публикует пакет. Владелец должен опубликовать его отдельно.",
+      "承認されてもプランは公開されません。所有者が別途公開する必要があります。",
+      "Phê duyệt không công bố gói. Chủ sở hữu phải công bố riêng."
+    ]
+  }
+}

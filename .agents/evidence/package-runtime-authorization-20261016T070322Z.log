@@ -1,0 +1,122 @@
+Package runtime authorization regression evidence
+UTC: 2026-10-16T07:03:09.474380+00:00
+Scope: existing middleware/marketplace_auth_test.go only; real Gin TokenAuth + Distribute + HTTP loopback mock. No real upstream credentials, paid calls, or production source edits in this subtask.
+Security references:
+https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/en/0x17-V8-Authorization.md
+Applicable controls: ASVS 5.0.0 V8.2.1 function permissions, V8.2.2 object ownership/BOLA, V8.3.1 trusted server authorization, V8.3.2 immediate revocation, V8.4.1 tenant isolation. Tests validate this scoped behavior only, not whole-application ASVS compliance.
+Database fixture: in-process SQLite driver; mode: memory channel cache disabled and enabled. Cross-instance emulation primes order/channel caches then writes primary DB directly with no cache invalidation. This is not a real two-process cluster/browser/TLS/Redis/WebSocket/paid-relay or accounting test; those gates remain separate.
+
+$ go version
+go version go1.26.5 darwin/arm64
+exit: 0
+
+$ go test ./middleware -run ^TestPackageRuntimeAuthorization$ -count=1 -v
+=== RUN   TestPackageRuntimeAuthorization
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/listing_free_frozen_route
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/buyer_and_token_binding
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 3 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/snapshot_model_and_endpoint
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/invalid_snapshot_fails_closed
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | This token has no access to model <no value> 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | This token has no access to model <no value> 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/sales_state_does_not_revoke
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/cross_instance_revocation
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | 市场令牌不可用 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/live_ownership_scope_isolation
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/owned_pin_and_model_limit
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 2 | This token has no access to model gpt-4o-mini 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 2 | Regular users cannot specify a channel 
+[WARN] 2026/10/16 - 15:03:16 | SYSTEM | channel pin overridden: winning_source=token winning_channel_id=1 overridden_source=token overridden_channel_id=2 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/owned_bound_channel_has_no_fallback
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 2 | Channel is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_false/platform_scope
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true
+[SYS] 2026/10/16 - 15:03:16 | channels synced from database 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/listing_free_frozen_route
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/buyer_and_token_binding
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 3 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/snapshot_model_and_endpoint
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/invalid_snapshot_fails_closed
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement does not allow this request 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | This token has no access to model <no value> 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | This token has no access to model <no value> 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/sales_state_does_not_revoke
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/cross_instance_revocation
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | 市场令牌不可用 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/live_ownership_scope_isolation
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 1 | Package entitlement is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/owned_pin_and_model_limit
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 2 | This token has no access to model gpt-4o-mini 
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 2 | Regular users cannot specify a channel 
+[WARN] 2026/10/16 - 15:03:16 | SYSTEM | channel pin overridden: winning_source=token winning_channel_id=1 overridden_source=token overridden_channel_id=2 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/owned_bound_channel_has_no_fallback
+[ERR] 2026/10/16 - 15:03:16 | SYSTEM | user 2 | Channel is unavailable 
+=== RUN   TestPackageRuntimeAuthorization/memory_cache_true/platform_scope
+--- PASS: TestPackageRuntimeAuthorization (0.03s)
+    --- PASS: TestPackageRuntimeAuthorization/memory_cache_false (0.02s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/listing_free_frozen_route (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/buyer_and_token_binding (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/snapshot_model_and_endpoint (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/invalid_snapshot_fails_closed (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/sales_state_does_not_revoke (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/cross_instance_revocation (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/live_ownership_scope_isolation (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/owned_pin_and_model_limit (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/owned_bound_channel_has_no_fallback (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_false/platform_scope (0.00s)
+    --- PASS: TestPackageRuntimeAuthorization/memory_cache_true (0.01s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/listing_free_frozen_route (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/buyer_and_token_binding (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/snapshot_model_and_endpoint (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/invalid_snapshot_fails_closed (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/sales_state_does_not_revoke (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/cross_instance_revocation (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/live_ownership_scope_isolation (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/owned_pin_and_model_limit (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/owned_bound_channel_has_no_fallback (0.00s)
+        --- PASS: TestPackageRuntimeAuthorization/memory_cache_true/platform_scope (0.00s)
+PASS
+ok  	github.com/QuantumNous/new-api/middleware	2.808s
+exit: 0
+
+$ go test ./middleware -count=1
+ok  	github.com/QuantumNous/new-api/middleware	1.129s
+exit: 0
+
+$ git diff --check -- middleware/marketplace_auth_test.go
+exit: 0

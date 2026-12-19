@@ -1,0 +1,355 @@
+UTC 20261016T095632Z
+COMMAND bash scripts/package-marketplace-db-gate.sh
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_bs8ktu81
+COMMAND go version
+go version go1.26.5 darwin/arm64
+SQLite Python runtime 3.53.4
+CONTAINER mkt-mysql image=mysql:8.4 image_id=sha256:0744ee5ef89ce6ccfa13de3e579fe6b9e27f93dd70da9c06d2c908b1b193fb8d
+CONTAINER mkt-pg image=postgres:16 image_id=sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=SELECT VERSION();
+MySQL server 8.4.11
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=SHOW server_version;
+PostgreSQL server 16.15 (Debian 16.15-1.pgdg13+2)
+COMMAND GET https://api.github.com/repos/QuantumNous/new-api/releases/latest
+BASELINE version=v1.0.0-rc.44 SHA256=f5227b4516434e2b38f7677b172f8cfe7e2ca9f8c60c348ad33799813411a889 source=https://github.com/QuantumNous/new-api/releases/download/v1.0.0-rc.44/new-api-macos-v1.0.0-rc.44
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_matrix CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_matrix;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_fresh CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_fresh;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_upgrade CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_upgrade;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_logs CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t095632z_28977_logs;
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./model -run ^(TestPackagePlan|TestSubscriptionPlanModelIndexIsExactAndIdempotent|TestMarketplaceOrderIdempotencyKeyIndex|TestUpdateChannelStatusColdAndStaleCacheUsePersistedState) -count=1 -v
+=== RUN   TestUpdateChannelStatusColdAndStaleCacheUsePersistedState
+=== RUN   TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/cold
+=== RUN   TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/stale-enabled-cache
+--- PASS: TestUpdateChannelStatusColdAndStaleCacheUsePersistedState (0.00s)
+    --- PASS: TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/cold (0.00s)
+    --- PASS: TestUpdateChannelStatusColdAndStaleCacheUsePersistedState/stale-enabled-cache (0.00s)
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/sqlite
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/mysql
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/postgres
+--- PASS: TestMarketplaceOrderIdempotencyKeyIndex (0.60s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/sqlite (0.01s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/mysql (0.34s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/postgres (0.25s)
+=== RUN   TestPackagePlanLegacyChannelGroupDefault
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/sqlite
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/mysql
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/postgres
+--- PASS: TestPackagePlanLegacyChannelGroupDefault (0.36s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/sqlite (0.01s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/mysql (0.18s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/postgres (0.16s)
+=== RUN   TestPackagePlanLegacyMigration
+=== RUN   TestPackagePlanLegacyMigration/sqlite
+    marketplace_test.go:878: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigration/mysql
+=== RUN   TestPackagePlanLegacyMigration/postgres
+--- PASS: TestPackagePlanLegacyMigration (0.50s)
+    --- PASS: TestPackagePlanLegacyMigration/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyMigration/mysql (0.30s)
+    --- PASS: TestPackagePlanLegacyMigration/postgres (0.19s)
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite
+    marketplace_test.go:979: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres
+--- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed (0.46s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql (0.27s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres (0.16s)
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent/sqlite
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent/mysql
+=== RUN   TestSubscriptionPlanModelIndexIsExactAndIdempotent/postgres
+--- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent (0.40s)
+    --- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent/sqlite (0.02s)
+    --- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent/mysql (0.23s)
+    --- PASS: TestSubscriptionPlanModelIndexIsExactAndIdempotent/postgres (0.16s)
+PASS
+ok  	github.com/QuantumNous/new-api/model	3.094s
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./controller -run ^TestPersonalModelPricingDatabaseMatrix$ -count=1 -v
+=== RUN   TestPersonalModelPricingDatabaseMatrix
+=== RUN   TestPersonalModelPricingDatabaseMatrix/sqlite
+[SYS] 2026/10/16 - 17:56:47 | SQL_DSN not set, using SQLite as database 
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1msqlite error 1
+[0m[33m[0.441ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:56:47 | initialize legacy access token deadline: SQL logic error: no such table: options (1) 
+    model_pricing_conversion_endpoints_test.go:49: database version: 3.50.4
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:104 [35;1msqlite error 2067
+[0m[33m[0.034ms] [34;1m[rows:0][0m INSERT INTO `user_model_pricings` (`owner_user_id`,`identity_key`,`model_name`,`provider_key`,`pricing`,`version`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?) RETURNING `id`
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/model/user_model_pricing.go:699 [35;1msqlite error 5
+[0m[33m[0.298ms] [34;1m[rows:0][0m UPDATE `user_model_pricings` SET `pricing`=?,`updated_at`=?,`version`=? WHERE id = ? AND owner_user_id = ? AND version = ?
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:56:47 [34;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:168
+[0m[35m[warn] [0mremoving callback `personal_pricing_snapshot_barrier` from /Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:168
+=== RUN   TestPersonalModelPricingDatabaseMatrix/mysql
+    model_pricing_conversion_endpoints_test.go:49: isolated database: newapi_audit_1792144607478253000 (mysql)
+[SYS] 2026/10/16 - 17:56:47 | using MySQL as database 
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mmysql error 1146
+[0m[33m[1.053ms] [34;1m[rows:0][0m INSERT INTO `options` (`key`,`value`) VALUES (?,?) ON DUPLICATE KEY UPDATE `key`=`key`
+[SYS] 2026/10/16 - 17:56:47 | initialize legacy access token deadline: Error 1146 (42S02): Table 'newapi_audit_1792144607478253000.options' doesn't exist 
+    model_pricing_conversion_endpoints_test.go:49: database version: 8.4.11
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:104 [35;1mmysql error 1062
+[0m[33m[1.356ms] [34;1m[rows:0][0m INSERT INTO `user_model_pricings` (`owner_user_id`,`identity_key`,`model_name`,`provider_key`,`pricing`,`version`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?)
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:200 [35;1mmysql error 1064
+[0m[33m[0.469ms] [34;1m[rows:0][0m UPDATE `options` SET `value`=? WHERE key = ?
+    model_pricing_conversion_endpoints_test.go:200: 
+        	Error Trace:	/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:200
+        	Error:      	Received unexpected error:
+        	            	Error 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'key = ?' at line 1
+        	Test:       	TestPersonalModelPricingDatabaseMatrix/mysql
+=== RUN   TestPersonalModelPricingDatabaseMatrix/postgres
+    model_pricing_conversion_endpoints_test.go:49: isolated database: newapi_audit_1792144607660566000 (postgres)
+[SYS] 2026/10/16 - 17:56:47 | using PostgreSQL as database 
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/model/user_access_token.go:307 [35;1mpostgres error SQLSTATE 42P01
+[0m[33m[0.644ms] [34;1m[rows:0][0m INSERT INTO "options" ("key","value") VALUES ($1$,$2$) ON CONFLICT DO NOTHING
+[SYS] 2026/10/16 - 17:56:47 | initialize legacy access token deadline: ERROR: relation "options" does not exist (SQLSTATE 42P01) 
+    model_pricing_conversion_endpoints_test.go:49: database version: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+
+2026/10/16 17:56:47 [31;1m/Users/goya/Repo/Git/ai-api/controller/model_pricing_conversion_endpoints_test.go:104 [35;1mpostgres error SQLSTATE 23505
+[0m[33m[0.752ms] [34;1m[rows:0][0m INSERT INTO "user_model_pricings" ("owner_user_id","identity_key","model_name","provider_key","pricing","version","created_at","updated_at") VALUES ($1$,$2$,$3$,$4$,$5$,$6$,$7$,$8$) RETURNING "id"
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+--- FAIL: TestPersonalModelPricingDatabaseMatrix (0.39s)
+    --- PASS: TestPersonalModelPricingDatabaseMatrix/sqlite (0.03s)
+    --- FAIL: TestPersonalModelPricingDatabaseMatrix/mysql (0.18s)
+    --- PASS: TestPersonalModelPricingDatabaseMatrix/postgres (0.17s)
+FAIL
+FAIL	github.com/QuantumNous/new-api/controller	1.360s
+FAIL
+
+RESULT FAIL command failed exit=1
+Evidence /Users/goya/Repo/Git/ai-api/.agents/evidence/package-marketplace-db-20261016T095632Z.log

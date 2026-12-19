@@ -308,6 +308,9 @@ export function Wallet(props: WalletProps) {
   const limits: ListingLimits = {
     maxQuota: operatorLimits.maxQuota,
     maxDurationSeconds: operatorLimits.maxDurationSeconds,
+    maxTokens: operatorLimits.maxTokens,
+    maxRequestsPerMinute: operatorLimits.maxRequestsPerMinute,
+    maxConcurrency: operatorLimits.maxConcurrency,
   }
 
   return (

@@ -289,7 +289,9 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 	model.UpdateUserUsedQuota(task.UserId, -quota)
 	model.UpdateChannelUsedQuota(task.ChannelId, -quota)
 
-	// 4. 市场订单任务按实际消耗冲回卖家收入（7.3）。
+	// 4. 市场订单任务按实际消耗冲回卖家收入。退款固定针对 legacy 额度套餐：
+	// token 与时间套餐的任务提交在控制器层已被拒绝（任务端点没有 token 口径，
+	// 而时间套餐的收入按有效期推进），因此这里不存在需要按模式分派的情形。
 	if task.PrivateData.MarketplaceOrderId != 0 {
 		if err := SettleMarketplaceSeller(task.PrivateData.MarketplaceOrderId, -quota); err != nil {
 			logger.LogError(ctx, fmt.Sprintf("市场任务退款时冲回卖家收入失败 task %s: %s", task.TaskID, err.Error()))
@@ -364,9 +366,14 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 	model.UpdateUserUsedQuota(task.UserId, quotaDelta)
 	model.UpdateChannelUsedQuota(task.ChannelId, quotaDelta)
 
-	// 市场订单任务按最终用量释放/冲回卖家收入（7.3）。
+	// 市场订单任务按最终用量释放/冲回卖家收入。
+	//
+	// 量纲随套餐模式变化：legacy 额度套餐按金额差额结算，token 与时间套餐按各自
+	// 的累计目标结算（它们的进度记在订单自身的计数器上，由会话与到期任务推进）。
+	// SettleMarketplaceOrderUsage 按模式分派，因此这里统一走它；直接调用
+	// SettleMarketplaceSeller 会让非额度订单的差额被静默忽略。
 	if task.PrivateData.MarketplaceOrderId != 0 {
-		if err := SettleMarketplaceSeller(task.PrivateData.MarketplaceOrderId, quotaDelta); err != nil {
+		if err := SettleMarketplaceOrderUsage(task.PrivateData.MarketplaceOrderId, quotaDelta); err != nil {
 			logger.LogError(ctx, fmt.Sprintf("市场任务差额结算卖家收入失败 task %s: %s", task.TaskID, err.Error()))
 		}
 	}
@@ -411,6 +418,22 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 	}
 
 	modelName := taskModelName(task)
+
+	// Marketplace tasks must never re-resolve platform Options while polling.
+	// Tiered tasks are settled by their frozen expression in the caller.
+	if task.PrivateData.MarketplaceOrderId != 0 {
+		bc := task.PrivateData.BillingContext
+		if bc == nil || bc.TieredSnapshot != nil || bc.ModelPrice >= 0 || bc.ModelRatio <= 0 {
+			return false
+		}
+		multiplier := 1.0
+		if data := taskBillingContextPriceData(bc); data != nil {
+			multiplier = data.OtherRatioMultiplier()
+		}
+		actual, clamp := common.QuotaFromFloatChecked(float64(totalTokens) * bc.ModelRatio * bc.GroupRatio * multiplier)
+		RecalculateTaskQuota(ctx, task, actual, common.NewMessage("Recalculated from frozen package token pricing"), clamp)
+		return true
+	}
 
 	// 获取模型价格和倍率
 	modelRatio, hasRatioSetting, _ := ratio_setting.GetModelRatio(modelName)

@@ -17,6 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
+	"gorm.io/gorm"
 )
 
 // marketplaceAbuseKey builds the per seller-channel admission key. The owner id
@@ -285,4 +286,73 @@ type marketplaceDailyRequestState struct {
 
 func init() {
 	marketplaceCustomRateLimiter.Init(time.Minute)
+}
+
+// SuspendMarketplaceUpstreamForOverrun 在「上游实际用量突破已验证请求上界、且订单
+// 余量不足以补扣」时暂停该上游的新购买。
+//
+// 单笔 shortfall 只说明这一张订单收不回全部用量；但同样的请求上界被突破意味着预扣
+// 模型对这个上游不再成立——继续放行新购买会让更多买家买到一张注定收不回成本的
+// 订单。因此这里按探针失败的既有处置方式把挂单下架（paused），保留存量订单的
+// 正常结算与退款通道，等待人工核查后再上架。
+//
+// 幂等：挂单已不在 active 时直接返回，重复调用不会覆盖封禁等其他终态。
+func SuspendMarketplaceUpstreamForOverrun(orderId int, shortfall int) {
+	if orderId <= 0 || shortfall <= 0 {
+		return
+	}
+	order, err := model.GetMarketplaceOrderById(orderId)
+	if err != nil || order == nil {
+		common.SysError(common.LogText(
+			"marketplace order %d overran its reserved tokens by %d but could not be loaded for suspension: %v",
+			orderId, shortfall, err))
+		return
+	}
+	if order.SubscriptionPlanId > 0 {
+		common.SysError(fmt.Sprintf("marketplace package upstream overrun: order %d plan %d channel %d shortfall %d", order.Id, order.SubscriptionPlanId, order.ChannelId, shortfall))
+		err := model.DB.Transaction(func(tx *gorm.DB) error {
+			plan, err := model.LockSubscriptionPlan(tx, order.SubscriptionPlanId)
+			if err != nil {
+				return err
+			}
+			if plan.ServiceScope != model.SubscriptionServiceChannel || plan.OwnerUserId != order.SellerId || plan.ChannelId != order.ChannelId {
+				return fmt.Errorf("package overrun service reference mismatch")
+			}
+			if plan.FulfillmentStatus == model.PlanFulfillmentBanned {
+				return nil
+			}
+			return TransitionPackagePlanFulfillmentInTx(tx, plan, model.PlanFulfillmentSuspended, "overrun", common.GetTimestamp())
+		})
+		if err != nil {
+			common.SysError(fmt.Sprintf("failed to suspend package plan %d after overrun: %v", order.SubscriptionPlanId, err))
+			return
+		}
+		invalidatePackagePlanOrders(order.SubscriptionPlanId)
+		return
+	}
+	listing, err := model.GetMarketplaceListingById(order.ListingId)
+	if err != nil || listing == nil {
+		common.SysError(common.LogText(
+			"marketplace order %d overran its reserved tokens by %d but its listing %d could not be loaded: %v",
+			orderId, shortfall, order.ListingId, err))
+		return
+	}
+	// 审计先行：暂停可能因为并发状态变化而失败，但这次超界必须留下痕迹。
+	common.SysError(common.LogText(
+		"marketplace upstream overrun: order %d (listing %d, channel %d) served %d tokens beyond its reserved upper bound and the order balance could not cover it; suspending the listing from new purchases",
+		orderId, listing.Id, listing.ChannelId, shortfall))
+	if listing.Status != constant.MarketplaceListingStatusActive {
+		return
+	}
+	channel, err := model.GetChannelById(listing.ChannelId, false)
+	if err != nil || channel == nil {
+		common.SysError(common.LogText(
+			"marketplace listing %d could not be paused after an overrun: channel %d unavailable: %v",
+			listing.Id, listing.ChannelId, err))
+		return
+	}
+	if err := DeactivateMarketplaceListing(listing, channel, constant.MarketplaceListingStatusPaused); err != nil {
+		common.SysError(common.LogText(
+			"failed to pause marketplace listing %d after a token overrun: %v", listing.Id, err))
+	}
 }

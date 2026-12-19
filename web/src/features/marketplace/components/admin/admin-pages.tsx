@@ -19,12 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { PlanGovernance } from '@/features/package-marketplace/components/plan-governance'
 
+import { AdminDisputesTable } from './admin-disputes-table'
 import { AdminListingsTable } from './admin-listings-table'
 import { AdminMarketplaceDialogs } from './admin-marketplace-dialogs'
 import { AdminMarketplaceProvider } from './admin-marketplace-provider'
 import { AdminOrdersTable } from './admin-orders-table'
-import { AdminDisputesTable } from './admin-disputes-table'
 
 export function AdminListingsPage() {
   const { t } = useTranslation()
@@ -32,10 +34,21 @@ export function AdminListingsPage() {
     <AdminMarketplaceProvider>
       <SectionPageLayout fixedContent>
         <SectionPageLayout.Title>
-          {t('Listing management')}
+          {t('Plan governance')}
         </SectionPageLayout.Title>
         <SectionPageLayout.Content>
-          <AdminListingsTable />
+          <Tabs defaultValue='plans' className='h-full min-h-0'>
+            <TabsList aria-label={t('Plan governance')}>
+              <TabsTrigger value='plans'>{t('Plans')}</TabsTrigger>
+              <TabsTrigger value='legacy'>{t('Legacy listings')}</TabsTrigger>
+            </TabsList>
+            <TabsContent value='plans' className='min-h-0 flex-1'>
+              <PlanGovernance />
+            </TabsContent>
+            <TabsContent value='legacy' className='min-h-0 flex-1'>
+              <AdminListingsTable />
+            </TabsContent>
+          </Tabs>
         </SectionPageLayout.Content>
       </SectionPageLayout>
       <AdminMarketplaceDialogs />
@@ -48,7 +61,9 @@ export function AdminDisputesPage() {
   return (
     <AdminMarketplaceProvider>
       <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>{t('Complaint management')}</SectionPageLayout.Title>
+        <SectionPageLayout.Title>
+          {t('Complaint management')}
+        </SectionPageLayout.Title>
         <SectionPageLayout.Content>
           <AdminDisputesTable />
         </SectionPageLayout.Content>

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -16,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import type { Row } from '@tanstack/react-table'
 import {
   MoreHorizontal,
@@ -33,6 +34,7 @@ import {
   Trash2,
   RefreshCw,
   Loader2,
+  ArrowUpRight,
 } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -52,6 +54,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -60,14 +63,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 
 import { MODEL_FETCHABLE_TYPES } from '../constants'
-import {
-  channelsQueryKeys,
-  handleDeleteChannel,
-  handleTestChannel,
-  handleToggleChannelStatus,
-  isChannelEnabled,
-  isMultiKeyChannel,
-} from '../lib'
+import { isChannelEnabled, isMultiKeyChannel } from '../lib'
 import type { Channel } from '../types'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
 import { useChannels } from './channels-provider'
@@ -77,6 +73,16 @@ interface DataTableRowActionsProps {
 }
 
 export function DataTableRowActions({ row }: DataTableRowActionsProps) {
+  const {
+    actions: {
+      handleTestChannel,
+      handleToggleChannelStatus,
+      handleDeleteChannel,
+    },
+    queryKeys: channelsQueryKeys,
+    owned,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const layout = useContext(ChannelRowActionsLayoutContext)
   const channel = row.original
@@ -89,11 +95,13 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
   const isEnabled = isChannelEnabled(channel)
   const isMultiKey = isMultiKeyChannel(channel)
-  const canEditSensitive = hasPermission(
-    currentUser,
-    ADMIN_PERMISSION_RESOURCES.CHANNEL,
-    ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
-  )
+  const canEditSensitive =
+    owned ||
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+    )
 
   const handleEdit = () => {
     setCurrentRow(channel)
@@ -163,6 +171,31 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
   return (
     <div className='-ml-1.5 flex items-center gap-1'>
+      {/* Only the owner-facing surface offers the marketplace listing entry: the
+          channel list returned for administrators carries no listing id, and an
+          administrator has the marketplace administration pages instead. */}
+      {owned && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                render={<Link to='/wallet' search={{ tab: 'listings' }} />}
+                aria-label={
+                  channel.listing_id ? t('Manage listing') : t('Create listing')
+                }
+              />
+            }
+          >
+            <ArrowUpRight className='size-4' />
+          </TooltipTrigger>
+          <TooltipContent>
+            {channel.listing_id ? t('Manage listing') : t('Create listing')}
+          </TooltipContent>
+        </Tooltip>
+      )}
+
       {layout !== 'card' && (
         <Tooltip>
           <TooltipTrigger

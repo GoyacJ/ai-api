@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getSellerChannels } from '../../api'
-import type { ListingLimits } from '../../lib'
+import { UNBOUNDED_LISTING_LIMITS, type ListingLimits } from '../../lib'
 import { marketplaceQueryKeys } from '../../query-keys'
 import { SellerListingActionDialogs } from './seller-listing-action-dialogs'
 import { SellerListingMutateDrawer } from './seller-listing-mutate-drawer'
@@ -37,10 +37,7 @@ import { SellerListingsTable } from './seller-listings-table'
  * Zero means "no configured limit" to the form schema, and the server remains
  * authoritative either way.
  */
-const UNBOUNDED_LISTING_LIMITS: ListingLimits = {
-  maxQuota: 0,
-  maxDurationSeconds: 0,
-}
+const NO_LISTING_LIMITS: ListingLimits = UNBOUNDED_LISTING_LIMITS
 
 export interface SellerListingsBodyProps {
   /**
@@ -71,7 +68,7 @@ export function SellerListingsBody(props: SellerListingsBodyProps) {
 }
 
 function SellerListingsContent(props: SellerListingsBodyProps) {
-  const { open, setOpen } = useSellerListings()
+  const { open, setOpen, currentRow } = useSellerListings()
   // The drawer needs the seller's channels to pick a target and derive the
   // per-channel model list.
   const channelsQuery = useQuery({
@@ -92,8 +89,12 @@ function SellerListingsContent(props: SellerListingsBodyProps) {
       <SellerListingMutateDrawer
         open={open === 'create' || open === 'update'}
         onOpenChange={(next) => !next && setOpen(null)}
+        currentRow={currentRow ?? undefined}
+        // The row actions select a listing and open the drawer for 'update'. Without
+        // this prop the drawer sees no currentRow, decides it is a create, and
+        // submits a new listing instead of updating the selected one.
         channels={channels}
-        limits={props.limits ?? UNBOUNDED_LISTING_LIMITS}
+        limits={props.limits ?? NO_LISTING_LIMITS}
       />
       <SellerListingActionDialogs />
     </div>

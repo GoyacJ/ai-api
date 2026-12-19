@@ -42,6 +42,10 @@ export const channelSchema = z.object({
   test_model: z.string().nullish(),
   status: z.number(), // 1: enabled, 0: manual disabled, 2: auto disabled
   name: z.string(),
+  // Returned by the owned-channel endpoints and absent for administrators, so it is
+  // optional: the marketplace row action reads it to decide whether the channel
+  // already backs a listing. Not part of the administrator channel contract.
+  listing_id: z.number().optional().catch(undefined),
   weight: z.number().nullish(),
   created_time: z.number(),
   test_time: z.number(),
@@ -390,3 +394,13 @@ export interface AddChannelRequest {
   batch_add_set_key_prefix_2_name?: boolean
   channel: Partial<Channel>
 }
+
+export const channelsSearchSchema = z.object({
+  page: z.number().optional().catch(1),
+  pageSize: z.number().optional().catch(undefined),
+  filter: z.string().optional().catch(''),
+  status: z.array(z.string()).optional().catch([]),
+  type: z.array(z.string()).optional().catch([]),
+  group: z.array(z.string()).optional().catch([]),
+  model: z.string().optional().catch(''),
+})

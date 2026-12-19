@@ -314,6 +314,11 @@ func TestUserAuthAppliesAccessTokenRouteRules(t *testing.T) {
 	require.NoError(t, authz.Init(model.DB))
 	// The channel router declares this rule when it registers the route.
 	DeclareAccessTokenPermissionRoute(http.MethodGet, "/api/channel/", authz.ChannelRead)
+	// Declare the marketplace administrator routes the same way the marketplace
+	// router does, so the denial below is attributed to the missing scope rather
+	// than to an undeclared route.
+	DeclareAccessTokenPermissionRoute(http.MethodGet, "/api/marketplace/admin/listings", authz.MarketplaceRead)
+	DeclareAccessTokenPermissionRoute(http.MethodPost, "/api/marketplace/admin/listings/:id/ban", authz.MarketplaceOperate)
 
 	legacy := "middleware-legacy-token"
 	admin := createMiddlewarePATUser(t, "route-rule-admin", legacy)
@@ -321,6 +326,7 @@ func TestUserAuthAppliesAccessTokenRouteRules(t *testing.T) {
 	profile, _ := createMiddlewareScopedToken(t, admin.Id, 0, "profile:read")
 	marketRead, _ := createMiddlewareScopedToken(t, admin.Id, 0, "marketplace_self:read")
 	marketWrite, _ := createMiddlewareScopedToken(t, admin.Id, 0, "marketplace_self:write")
+	pricingRead, _ := createMiddlewareScopedToken(t, admin.Id, 0, "model_pricing_self:read")
 	channel, _ := createMiddlewareScopedToken(t, admin.Id, time.Now().Unix()+3600, "channel:read")
 	expired, _ := createMiddlewareScopedToken(t, admin.Id, time.Now().Unix()-1, "profile:read")
 
@@ -328,11 +334,17 @@ func TestUserAuthAppliesAccessTokenRouteRules(t *testing.T) {
 	router := gin.New()
 	router.GET("/api/user/self", UserAuth(), ok)
 	router.GET("/api/user/access_tokens", UserAuth(), ok)
+	router.GET("/api/user/model_pricing/platform-template", UserAuth(), ok)
 	router.GET("/api/undeclared", UserAuth(), ok)
 	router.GET("/api/user/marketplace/orders", UserAuth(), ok)
 	router.GET("/api/user/marketplace/channels", UserAuth(), ok)
 	router.POST("/api/user/marketplace/withdraw", UserAuth(), ok)
 	router.GET("/api/channel/", AdminAuth(), RequirePermission(authz.ChannelRead), ok)
+	// A marketplace self-service route and an administrator marketplace route: the
+	// first is reachable by a personal token, the second must never be, even when
+	// that token carries every marketplace_self action.
+	router.GET("/api/marketplace/admin/listings", AdminAuth(), RequirePermission(authz.MarketplaceRead), ok)
+	router.POST("/api/marketplace/admin/listings/:id/ban", AdminAuth(), RequirePermission(authz.MarketplaceOperate), ok)
 	router.GET("/api/pricing", TryUserAuth(), ok)
 
 	for _, test := range []struct {
@@ -340,6 +352,8 @@ func TestUserAuthAppliesAccessTokenRouteRules(t *testing.T) {
 		status                                  int
 	}{
 		{name: "granted scope on a never expiring token", path: "/api/user/self", token: profile, status: http.StatusOK},
+		{name: "platform pricing template requires personal pricing read scope", path: "/api/user/model_pricing/platform-template", token: pricingRead, status: http.StatusOK},
+		{name: "platform pricing template denies unrelated scope", path: "/api/user/model_pricing/platform-template", token: profile, status: http.StatusForbidden, code: "ACCESS_TOKEN_SCOPE_DENIED", reason: "scope_denied"},
 		{name: "marketplace write granted", method: http.MethodPost, path: "/api/user/marketplace/withdraw", token: marketWrite, status: http.StatusOK},
 		{name: "marketplace write denied to read-only token", method: http.MethodPost, path: "/api/user/marketplace/withdraw", token: marketRead, status: http.StatusForbidden, code: "ACCESS_TOKEN_SCOPE_DENIED", reason: "scope_denied"},
 		{name: "marketplace read granted", path: "/api/user/marketplace/orders", token: marketRead, status: http.StatusOK},
@@ -350,6 +364,9 @@ func TestUserAuthAppliesAccessTokenRouteRules(t *testing.T) {
 		{name: "session route", path: "/api/user/access_tokens", token: profile, status: http.StatusForbidden, code: "AUTH_SESSION_REQUIRED", reason: "session_required"},
 		{name: "permission route with its scope", path: "/api/channel/", token: channel, status: http.StatusOK},
 		{name: "permission route without its scope", path: "/api/channel/", token: profile, status: http.StatusForbidden, code: "ACCESS_TOKEN_SCOPE_DENIED", reason: "scope_denied"},
+		{name: "marketplace admin read denied to a marketplace self token", path: "/api/marketplace/admin/listings", token: marketRead, status: http.StatusForbidden, code: "ACCESS_TOKEN_SCOPE_DENIED", reason: "scope_denied"},
+		{name: "marketplace admin operate denied to a marketplace self token", method: http.MethodPost, path: "/api/marketplace/admin/listings/1/ban", token: marketWrite, status: http.StatusForbidden, code: "ACCESS_TOKEN_SCOPE_DENIED", reason: "scope_denied"},
+		{name: "marketplace admin read denied to a profile token", path: "/api/marketplace/admin/listings", token: profile, status: http.StatusForbidden, code: "ACCESS_TOKEN_SCOPE_DENIED", reason: "scope_denied"},
 		{name: "expired token", path: "/api/user/self", token: expired, status: http.StatusUnauthorized, code: "ACCESS_TOKEN_EXPIRED", reason: "expired"},
 		{name: "legacy token before the deadline", path: "/api/user/self", token: legacy, status: http.StatusOK},
 		{name: "legacy token on a session route", path: "/api/user/access_tokens", token: legacy, status: http.StatusForbidden, code: "AUTH_SESSION_REQUIRED", reason: "session_required"},

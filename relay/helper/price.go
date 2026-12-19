@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -14,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -41,11 +43,31 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		GroupSpecialRatio: -1,
 	}
 
+	if relayInfo != nil && relayInfo.MarketplaceOrderId != 0 {
+		if relayInfo.MarketplaceSnapshotVersion > 0 && relayInfo.MarketplaceMode == constant.MarketplacePackageModeQuota {
+			groupRatioInfo.GroupRatio = relayInfo.MarketplacePriceRatio
+		}
+		return groupRatioInfo
+	}
+
 	// check auto group
 	autoGroup, exists := ctx.Get("auto_group")
 	if exists {
 		logger.LogDebug(ctx, "final group: %s", autoGroup)
 		relayInfo.UsingGroup = autoGroup.(string)
+	}
+
+	// A user-owned private group has no platform group-ratio entry by design: it
+	// is derived from the owner's channel configuration, not from the pricing
+	// group table. It must therefore bill at the platform default (ratio 1)
+	// rather than fall through to GetGroupRatio, which logs "group ratio not
+	// found" for every such request and would silently pick up any group entry a
+	// user happens to name-collide with. Balance, model and IP limits are
+	// unaffected and still apply to the request.
+	if constant.IsOwnedGroup(relayInfo.UsingGroup) {
+		groupRatioInfo.GroupRatio = 1.0
+		groupRatioInfo.GroupSpecialRatio = -1
+		return groupRatioInfo
 	}
 
 	// check user group special ratio
@@ -64,17 +86,14 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 }
 
 func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta) (hosttypes.PriceData, error) {
+	// Resolve the purchased identity before consulting platform model aliases.
+	if info != nil && info.MarketplaceOrderId != 0 {
+		return modelPriceHelperMarketplace(c, info, promptTokens, meta)
+	}
 	if info != nil {
 		if matched := resolveBillingModelName(info.GetOriginModelName()); matched != "" && matched != info.OriginModelName {
 			info.BillingModelName = matched
 		}
-	}
-	// Marketplace orders price from their own snapshot and never use platform
-	// model ratios, group ratios, or tiered expressions (D5/D6). This branch must
-	// stay ahead of the tiered check so a model that happens to have a platform
-	// tiered expression cannot change what a marketplace buyer pays.
-	if info != nil && info.MarketplaceOrderId != 0 {
-		return modelPriceHelperMarketplace(c, info, promptTokens, meta)
 	}
 	billingModelName := info.GetBillingModelName()
 	modelPrice, usePrice := ratio_setting.GetModelPrice(billingModelName, false)
@@ -216,6 +235,18 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 
 // ModelPriceHelperPerCall 按次/按量计费的 PriceHelper (MJ、Task)
 func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hosttypes.PriceData, error) {
+	if info != nil && info.MarketplaceOrderId != 0 {
+		data, err := modelPriceHelperMarketplace(c, info, 0, &types.TokenCountMeta{})
+		if err != nil {
+			return data, err
+		}
+		if info.MarketplaceSnapshotVersion > 0 && !data.UsePrice {
+			data.QuotaToPreConsume, err = common.QuotaFromFloatStrict(data.ModelRatio / 2 * service.PackageQuotaPerUnit(info) * data.GroupRatioInfo.GroupRatio)
+			data.ModelPrice = -1
+		}
+		data.Quota = data.QuotaToPreConsume
+		return data, err
+	}
 	groupRatioInfo := HandleGroupRatio(c, info)
 
 	modelPrice, success := ratio_setting.GetModelPrice(info.OriginModelName, true)
@@ -346,16 +377,18 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	if !ok {
 		return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", billingModelName)
 	}
-	exprHash := billingexpr.ExprHashString(exprStr)
-	if info.RelayFormat == types.RelayFormatOpenAIRealtime && billingexpr.UsesFixedPricingByHash(exprStr, exprHash) {
-		return hosttypes.PriceData{}, fmt.Errorf("fixed pricing is not supported for Realtime requests")
-	}
-
 	preConsumeMultiplier, err := operation_setting.InputPreConsumeMultiplier()
 	if err != nil {
 		return hosttypes.PriceData{}, err
 	}
+	return modelPriceHelperTieredExpression(c, info, billingModelName, promptTokens, groupRatioInfo, exprStr, common.QuotaPerUnit, preConsumeMultiplier)
+}
 
+func modelPriceHelperTieredExpression(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo, exprStr string, quotaPerUnit, preConsumeMultiplier float64) (hosttypes.PriceData, error) {
+	exprHash := billingexpr.ExprHashString(exprStr)
+	if info.RelayFormat == types.RelayFormatOpenAIRealtime && billingexpr.UsesFixedPricingByHash(exprStr, exprHash) {
+		return hosttypes.PriceData{}, fmt.Errorf("fixed pricing is not supported for Realtime requests")
+	}
 	requestInput, err := ResolveIncomingBillingExprRequestInput(c, info)
 	if err != nil {
 		return hosttypes.PriceData{}, err
@@ -377,7 +410,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	}
 
 	// Expression coefficients are $/1M tokens prices; convert to quota the same way per-call billing does.
-	quotaBeforeGroup := rawCost / 1_000_000 * common.QuotaPerUnit
+	quotaBeforeGroup := rawCost / 1_000_000 * quotaPerUnit
 	// Scale the reservation, preserving the expression's context-length tier
 	// and leaving actual settlement and fixed request prices unchanged.
 	if trace.BillingUnit != billingexpr.BillingUnitRequest {
@@ -389,7 +422,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	}
 
 	freeModel := false
-	if !operation_setting.GetQuotaSetting().EnableFreeModelPreConsume {
+	if info.MarketplaceOrderId == 0 && !operation_setting.GetQuotaSetting().EnableFreeModelPreConsume {
 		if groupRatioInfo.GroupRatio == 0 {
 			preConsumedQuota = 0
 			freeModel = true
@@ -411,7 +444,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		EstimatedTier:             trace.MatchedTier,
 		EstimatedBillingUnit:      trace.BillingUnit,
 		EstimatedFixedPrice:       trace.FixedPrice,
-		QuotaPerUnit:              common.QuotaPerUnit,
+		QuotaPerUnit:              quotaPerUnit,
 		ExprVersion:               billingexpr.ExprVersion(exprStr),
 	}
 	info.TieredBillingSnapshot = snapshot

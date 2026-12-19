@@ -142,11 +142,15 @@ func AppendMarketplaceLogInfo(relayInfo *relaycommon.RelayInfo, other *model.Log
 		return
 	}
 	other.SetPublic("marketplace", map[string]any{
-		"listing_id":        relayInfo.MarketplaceListingId,
-		"order_id":          relayInfo.MarketplaceOrderId,
-		"seller_id":         relayInfo.MarketplaceSellerId,
-		"unit_input_price":  relayInfo.MarketplaceInputPrice,
-		"unit_output_price": relayInfo.MarketplaceOutputPrice,
+		"listing_id":           relayInfo.MarketplaceListingId,
+		"order_id":             relayInfo.MarketplaceOrderId,
+		"subscription_plan_id": relayInfo.MarketplacePlanId,
+		"snapshot_version":     relayInfo.MarketplaceSnapshotVersion,
+		"provider_key":         relayInfo.MarketplaceProviderKey,
+		"price_ratio":          relayInfo.MarketplacePriceRatio,
+		"seller_id":            relayInfo.MarketplaceSellerId,
+		"unit_input_price":     relayInfo.MarketplaceInputPrice,
+		"unit_output_price":    relayInfo.MarketplaceOutputPrice,
 	})
 }
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/setting/marketplace_setting"
 
 	"github.com/glebarez/sqlite"
 	"github.com/shopspring/decimal"
@@ -59,8 +61,8 @@ func setupMarketplaceSettleTest(t *testing.T, total int64, paid int64, feeRate f
 
 	require.NoError(t, db.AutoMigrate(
 		&model.User{}, &model.Token{}, &model.Channel{}, &model.Ability{},
-		&model.MarketplaceListing{}, &model.MarketplaceOrder{},
-		&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{}, &model.MarketplaceDispute{},
+		&model.MarketplaceListing{}, &model.MarketplaceOrder{}, &model.MarketplaceTokenReservation{},
+		&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{}, &model.MarketplaceDispute{}, &model.SubscriptionPlan{},
 		&model.Option{},
 	))
 
@@ -430,9 +432,26 @@ func TestMarketplaceSettlementDatabaseMatrix(t *testing.T) {
 			require.NoError(t, err)
 			sqlDB, err := db.DB()
 			require.NoError(t, err)
+			if dialect == "sqlite" {
+				var version string
+				require.NoError(t, db.Raw("SELECT sqlite_version()").Scan(&version).Error)
+				t.Logf("SQLite version: %s", version)
+			}
 
 			previousDB := model.DB
 			previousMain := common.MainDatabaseType()
+			common.OptionMapRWMutex.Lock()
+			previousOptionMap := common.OptionMap
+			common.OptionMap = make(map[string]string)
+			common.OptionMapRWMutex.Unlock()
+			t.Cleanup(func() {
+				common.OptionMapRWMutex.Lock()
+				common.OptionMap = previousOptionMap
+				common.OptionMapRWMutex.Unlock()
+			})
+			settings := marketplace_setting.GetMarketplaceSetting()
+			previousPurchasesEnabled := settings.PurchasesEnabled
+			t.Cleanup(func() { settings.PurchasesEnabled = previousPurchasesEnabled })
 			model.DB = db
 			common.SetMainDatabaseType(databaseTypeOf(dialect))
 			model.ConfigureCommonColumns()
@@ -440,16 +459,22 @@ func TestMarketplaceSettlementDatabaseMatrix(t *testing.T) {
 				model.DB = previousDB
 				common.SetMainDatabaseType(previousMain)
 				model.ConfigureCommonColumns()
-				for _, table := range []any{&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{}, &model.MarketplaceOrder{}, &model.MarketplaceListing{}, &model.Token{}, &model.User{}} {
+				for _, table := range []any{&model.SubscriptionPlan{}, &model.Channel{}, &model.Ability{}, &model.MarketplaceDispute{}, &model.Option{}, &model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{}, &model.MarketplaceOrder{}, &model.MarketplaceTokenReservation{}, &model.MarketplaceListing{}, &model.Token{}, &model.User{}} {
 					_ = db.Migrator().DropTable(table)
 				}
 				require.NoError(t, sqlDB.Close())
 			})
 
 			require.NoError(t, db.AutoMigrate(
-				&model.User{}, &model.Token{}, &model.MarketplaceListing{}, &model.MarketplaceOrder{},
+				&model.SubscriptionPlan{}, &model.Channel{}, &model.Ability{}, &model.MarketplaceDispute{}, &model.Option{}, &model.User{}, &model.Token{}, &model.MarketplaceListing{}, &model.MarketplaceOrder{}, &model.MarketplaceTokenReservation{},
 				&model.MarketplaceLedger{}, &model.MarketplaceSellerBalance{},
 			))
+			purchasesEnabled := false
+			require.NoError(t, UpdateMarketplaceSettings(MarketplaceSettingsUpdate{PurchasesEnabled: &purchasesEnabled}))
+			var savedPurchaseOption model.Option
+			require.NoError(t, db.Where(&model.Option{Key: "marketplace_setting.purchases_enabled"}).Take(&savedPurchaseOption).Error)
+			assert.Equal(t, "false", savedPurchaseOption.Value, "the purchase pause must persist on each database dialect")
+
 			seller := &model.User{
 				Username: "seller", Password: "x", Role: common.RoleCommonUser,
 				Status: common.UserStatusEnabled, Group: "default", AffCode: "MKTMX",
@@ -540,6 +565,9 @@ func TestMarketplaceSettlementDatabaseMatrix(t *testing.T) {
 			var refundedToken model.Token
 			require.NoError(t, db.First(&refundedToken, token2.Id).Error)
 			assert.Equal(t, common.TokenStatusDisabled, refundedToken.Status)
+
+			testPackageOrderMaintenance(t, seller.Id, buyer.Id)
+			testLegacyListingPlanTimeBridge(t, seller.Id, buyer.Id)
 		})
 	}
 }
@@ -681,4 +709,270 @@ func TestMarketplaceLogInfoIsPublicAndTopLevel(t *testing.T) {
 	AppendMarketplaceLogInfo(&relaycommon.RelayInfo{}, plain)
 	_, ok = plain.Snapshot()["marketplace"]
 	assert.False(t, ok)
+}
+
+// testPackageOrderMaintenance exercises the listing-free financial lifecycle on
+// each real database selected by TestMarketplaceSettlementDatabaseMatrix.
+func testPackageOrderMaintenance(t *testing.T, sellerID, buyerID int) {
+	t.Helper()
+	db := model.DB
+	channel := &model.Channel{OwnerUserId: sellerID, ResourceScope: model.ChannelResourceScopePersonal,
+		Status: common.ChannelStatusEnabled, Key: "package-channel", Name: "package channel"}
+	require.NoError(t, db.Create(channel).Error)
+	plan := &model.SubscriptionPlan{OwnerUserId: sellerID, ServiceScope: model.SubscriptionServiceChannel,
+		ChannelId: channel.Id, Title: "package", FulfillmentStatus: model.PlanFulfillmentActive,
+		PublicationStatus: model.PlanPublicationUnpublished}
+	require.NoError(t, db.Create(plan).Error)
+	base := int64(1_700_000_000)
+	legacyListing := &model.MarketplaceListing{SellerId: sellerID, ChannelId: channel.Id,
+		Title: "migrated package source", Status: constant.MarketplaceListingStatusPaused,
+		Models: `[]`, Packages: `[]`}
+	require.NoError(t, db.Create(legacyListing).Error)
+	var tokenCount int64
+	require.NoError(t, db.Model(&model.Token{}).Count(&tokenCount).Error)
+	legacyToken := &model.Token{UserId: buyerID, Key: fmt.Sprintf("mapped-legacy-%d", tokenCount), Status: common.TokenStatusEnabled, ExpiredTime: -1}
+	require.NoError(t, db.Create(legacyToken).Error)
+	mappedLegacyTimeOrder := &model.MarketplaceOrder{
+		ListingId: legacyListing.Id, SubscriptionPlanId: plan.Id, ChannelId: channel.Id,
+		SnapshotVersion: 0, SellerId: sellerID, BuyerId: buyerID, TokenId: legacyToken.Id,
+		Mode: constant.MarketplacePackageModeTime, PackageSnapshot: `{"duration_seconds":1000}`,
+		PaidQuota: 1000, SellerPending: 1000, Status: constant.MarketplaceOrderStatusActive,
+		CreatedTime: base, LastAccrualAt: base, ExpiredTime: common.GetTimestamp() + 10000,
+	}
+	require.NoError(t, db.Create(mappedLegacyTimeOrder).Error)
+	require.NoError(t, model.AppendMarketplaceLedger(db, model.MarketplaceLedgerEntry{
+		UserId: sellerID, OrderId: mappedLegacyTimeOrder.Id,
+		Type: constant.MarketplaceLedgerTypePending, Amount: mappedLegacyTimeOrder.PaidQuota,
+	}))
+	mappedState, err := GetMarketplaceOrderState(mappedLegacyTimeOrder.Id)
+	require.NoError(t, err)
+	assert.True(t, PackageOrderCurrentlyServing(mappedState), "a mapped v0 entitlement follows its plan while the legacy listing is paused")
+	assert.Equal(t, 1, accrueMarketplaceTimeOrderBatch(context.Background(), base+100, []model.MarketplaceOrder{*mappedLegacyTimeOrder}))
+	transition := func(status, reason string, at int64) {
+		t.Helper()
+		require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+			locked, err := model.LockSubscriptionPlan(tx, plan.Id)
+			if err != nil {
+				return err
+			}
+			return TransitionPackagePlanFulfillmentInTx(tx, locked, status, reason, at)
+		}))
+	}
+	transition(model.PlanFulfillmentSuspended, "manual", base+200)
+	assert.EqualValues(t, 200, reloadOrder(t, mappedLegacyTimeOrder.Id).ServedSeconds)
+	assert.Zero(t, accrueMarketplaceTimeOrderBatch(context.Background(), base+250, []model.MarketplaceOrder{*mappedLegacyTimeOrder}))
+	transition(model.PlanFulfillmentActive, "", base+300)
+	assert.Equal(t, 1, accrueMarketplaceTimeOrderBatch(context.Background(), base+400, []model.MarketplaceOrder{*mappedLegacyTimeOrder}))
+	assert.EqualValues(t, 300, reloadOrder(t, mappedLegacyTimeOrder.Id).ServedSeconds,
+		"a mapped v0 time order excludes the suspended interval and resumes from the plan")
+
+	seed := func(mode string) *model.MarketplaceOrder {
+		t.Helper()
+		var count int64
+		require.NoError(t, db.Model(&model.Token{}).Count(&count).Error)
+		token := &model.Token{UserId: buyerID, Key: fmt.Sprintf("package-%d", count), Status: common.TokenStatusEnabled, ExpiredTime: -1}
+		require.NoError(t, db.Create(token).Error)
+		order := &model.MarketplaceOrder{SubscriptionPlanId: plan.Id, ChannelId: channel.Id, SnapshotVersion: 1,
+			UpstreamModeSnapshot: constant.MarketplaceUpstreamModeCustom, SellerId: sellerID, BuyerId: buyerID, TokenId: token.Id,
+			Mode: mode, PackageSnapshot: `{"duration_seconds":1000}`, PaidQuota: 1000, SellerPending: 1000,
+			Status: constant.MarketplaceOrderStatusActive, CreatedTime: base, LastAccrualAt: base}
+		if mode == constant.MarketplacePackageModeTime {
+			order.ExpiredTime = base + 1000
+		}
+		if mode == constant.MarketplacePackageModeQuota {
+			order.TotalQuota = 1000
+			order.RemainQuota = 1000
+		}
+		if mode == constant.MarketplacePackageModeTokens {
+			order.TotalTokens = 1000
+			order.RemainingTokens = 1000
+		}
+		require.NoError(t, db.Create(order).Error)
+		require.NoError(t, model.AppendMarketplaceLedger(db, model.MarketplaceLedgerEntry{UserId: sellerID, OrderId: order.Id, Type: constant.MarketplaceLedgerTypePending, Amount: 1000}))
+		return order
+	}
+	settings := marketplace_setting.GetMarketplaceSetting()
+	oldHold := settings.CustomHoldSeconds
+	settings.CustomHoldSeconds = 600
+	t.Cleanup(func() { settings.CustomHoldSeconds = oldHold })
+
+	timed := seed(constant.MarketplacePackageModeTime)
+	_, err = RefundMarketplaceOrderForBuyer(timed.Id, buyerID+99999)
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	_, err = RefundMarketplaceOrderForBuyer(timed.Id, buyerID)
+	require.Error(t, err, "unpublished but fulfilling packages are not refundable for service failure")
+	for i, publication := range []string{model.PlanPublicationPublished, model.PlanPublicationUnpublished, model.PlanPublicationArchived} {
+		require.NoError(t, db.Model(plan).Update("publication_status", publication).Error)
+		assert.Equal(t, 1, accrueMarketplaceTimeOrderBatch(context.Background(), base+int64(i+1)*100, []model.MarketplaceOrder{*timed}))
+	}
+	assert.EqualValues(t, 300, reloadOrder(t, timed.Id).ServedSeconds, "sales publication never stops sold service")
+	transition(model.PlanFulfillmentSuspended, "manual", base+400)
+	assert.Zero(t, accrueMarketplaceTimeOrderBatch(context.Background(), base+600, []model.MarketplaceOrder{*timed}))
+	transition(model.PlanFulfillmentActive, "", base+700)
+	assert.Equal(t, 1, accrueMarketplaceTimeOrderBatch(context.Background(), base+800, []model.MarketplaceOrder{*timed}))
+	assert.EqualValues(t, 500, reloadOrder(t, timed.Id).ServedSeconds, "resume must not bill the 300-second stop")
+	transition(model.PlanFulfillmentSuspended, "manual", base+800)
+	processed, err := ExpireDueMarketplaceOrders(base+1000, 20)
+	require.NoError(t, err)
+	assert.Equal(t, 1, processed)
+	after := reloadOrder(t, timed.Id)
+	assert.Equal(t, constant.MarketplaceOrderStatusExpired, after.Status)
+	assert.EqualValues(t, 500, after.RealizedGross)
+	assertMarketplaceOrderConservation(t, timed.Id)
+	var held model.MarketplaceLedger
+	require.NoError(t, db.Where("order_id = ? AND type = ? AND hold_until > 0", timed.Id, constant.MarketplaceLedgerTypeRelease).First(&held).Error)
+	assert.Positive(t, held.HoldUntil, "custom income uses the frozen order mode without a listing")
+
+	tokens := seed(constant.MarketplacePackageModeTokens)
+	_, err = model.ReserveMarketplaceOrderTokensForUsage(tokens.Id, "package-refund-pending", 400)
+	require.NoError(t, err)
+	outcome, err := RefundMarketplaceOrder(tokens.Id)
+	require.ErrorIs(t, err, ErrMarketplaceOrderSettlementPending)
+	assert.True(t, outcome.PendingSettlement)
+	assert.EqualValues(t, 400, reloadOrder(t, tokens.Id).ReservedTokens)
+	_, err = model.SettleMarketplaceOrderTokensForUsage("package-refund-pending", 250)
+	require.NoError(t, err)
+	require.NoError(t, SettleMarketplaceOrderUsage(tokens.Id, 0))
+	assert.Equal(t, 1, finalizeSettlingMarketplaceOrders(base+2000, 20))
+	assert.Zero(t, finalizeSettlingMarketplaceOrders(base+2000, 20), "closure replay cannot refund twice")
+	assert.True(t, model.MarketplaceTokenOrderBalanced(reloadOrder(t, tokens.Id)))
+	assertMarketplaceOrderConservation(t, tokens.Id)
+
+	transition(model.PlanFulfillmentActive, "", base+2000)
+	first, second := seed(constant.MarketplacePackageModeTokens), seed(constant.MarketplacePackageModeTokens)
+	one, err := OpenMarketplaceDispute(first.Id, buyerID, "first")
+	require.NoError(t, err)
+	assert.Equal(t, plan.Id, one.SubscriptionPlanId)
+	two, err := OpenMarketplaceDispute(second.Id, buyerID, "second")
+	require.NoError(t, err)
+	require.Error(t, db.Transaction(func(tx *gorm.DB) error {
+		locked, err := model.LockSubscriptionPlan(tx, plan.Id)
+		if err != nil {
+			return err
+		}
+		return TransitionPackagePlanFulfillmentInTx(tx, locked, model.PlanFulfillmentActive, "", common.GetTimestamp())
+	}), "seller resume cannot bypass open governance complaints")
+	_, err = ResolveMarketplaceDispute(one.Id, true, 0, "rejected", 1)
+	require.NoError(t, err)
+	var stopped model.SubscriptionPlan
+	require.NoError(t, db.First(&stopped, plan.Id).Error)
+	assert.Equal(t, model.PlanFulfillmentSuspended, stopped.FulfillmentStatus, "another open complaint keeps service suspended")
+	_, err = ResolveMarketplaceDispute(two.Id, true, 0, "rejected", 1)
+	require.NoError(t, err)
+	require.NoError(t, db.First(&stopped, plan.Id).Error)
+	assert.Equal(t, model.PlanFulfillmentActive, stopped.FulfillmentStatus)
+	three, err := OpenMarketplaceDispute(first.Id, buyerID, "again")
+	require.NoError(t, err)
+	transition(model.PlanFulfillmentSuspended, "manual", base+3000)
+	_, err = ResolveMarketplaceDispute(three.Id, true, 0, "rejected", 1)
+	require.NoError(t, err)
+	require.NoError(t, db.First(&stopped, plan.Id).Error)
+	assert.Equal(t, "manual", stopped.FulfillmentSuspensionReason, "adjudication never revives an independent stop")
+	assert.Equal(t, model.PlanFulfillmentSuspended, stopped.FulfillmentStatus)
+
+	transition(model.PlanFulfillmentActive, "", base+4000)
+	require.NoError(t, db.Model(channel).Update("status", common.ChannelStatusManuallyDisabled).Error)
+	changed, err := SuspendPackagePlansForChannel(channel.Id)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	require.NoError(t, db.First(&stopped, plan.Id).Error)
+	assert.Equal(t, model.PlanPublicationArchived, stopped.PublicationStatus, "channel failure does not change sales publication")
+	assert.Equal(t, model.PlanFulfillmentSuspended, stopped.FulfillmentStatus)
+	assert.Positive(t, stopped.FulfillmentStoppedAt)
+	outcome, err = RefundMarketplaceOrderForBuyer(first.Id, buyerID)
+	require.NoError(t, err, "channel failure does not block financial management")
+	assert.EqualValues(t, 1000, outcome.RefundQuota)
+	assertMarketplaceOrderConservation(t, first.Id)
+
+	quota := seed(constant.MarketplacePackageModeQuota)
+	consumed, err := model.TryConsumeMarketplaceOrderQuota(quota.Id, 250)
+	require.NoError(t, err)
+	require.True(t, consumed)
+	require.NoError(t, SettleMarketplaceSeller(quota.Id, 250))
+	outcome, err = RefundMarketplaceOrder(quota.Id)
+	require.NoError(t, err)
+	assert.EqualValues(t, 750, outcome.RefundQuota)
+	assertMarketplaceOrderConservation(t, quota.Id)
+
+	oldThreshold := settings.PauseRefundAfterSeconds
+	settings.PauseRefundAfterSeconds = 10
+	t.Cleanup(func() { settings.PauseRefundAfterSeconds = oldThreshold })
+	assert.Equal(t, 2, refundOverduePackagePlans(common.GetTimestamp()+11), "overdue suspension refunds all mapped versions, including v0")
+	assert.Zero(t, refundOverduePackagePlans(common.GetTimestamp()+11), "automatic refunds are idempotent")
+	assertMarketplaceOrderConservation(t, second.Id)
+	assert.Equal(t, constant.MarketplaceOrderStatusRefunded, reloadOrder(t, mappedLegacyTimeOrder.Id).Status,
+		"a mapped v0 time order participates in automatic suspension refund")
+
+	corrupt := seed(constant.MarketplacePackageModeQuota)
+	require.NoError(t, db.Model(corrupt).Update("snapshot_version", 99).Error)
+	_, err = RefundMarketplaceOrder(corrupt.Id)
+	require.Error(t, err, "unknown snapshot versions require review rather than guessed financial effects")
+	assert.Equal(t, constant.MarketplaceOrderStatusActive, reloadOrder(t, corrupt.Id).Status)
+	assertMarketplaceOrderConservation(t, corrupt.Id)
+}
+
+func testLegacyListingPlanTimeBridge(t *testing.T, sellerID, buyerID int) {
+	t.Helper()
+	db := model.DB
+	channel := seedOwnedChannel(t, sellerID, "bridge", common.ChannelStatusEnabled)
+	base := common.GetTimestamp() + 10
+	listing := &model.MarketplaceListing{
+		SellerId: sellerID, ChannelId: channel.Id, Title: "mapped legacy time package",
+		UpstreamMode: constant.MarketplaceUpstreamModeOfficial, Status: constant.MarketplaceListingStatusActive,
+		Models: `[ {"model":"gpt-4o","input_price":1,"output_price":2} ]`, Packages: `[]`,
+	}
+	require.NoError(t, db.Create(listing).Error)
+	plan := &model.SubscriptionPlan{
+		OwnerUserId: sellerID, ServiceScope: model.SubscriptionServiceChannel, ChannelId: channel.Id,
+		Title: "legacy time package", PublicationStatus: model.PlanPublicationPublished,
+		FulfillmentStatus: model.PlanFulfillmentActive, LegacyListingId: common.GetPointer(listing.Id),
+		LegacyPackageId: common.GetPointer("time"), Mode: constant.MarketplacePackageModeTime,
+		CustomSeconds: 1000, Version: 1, Models: `["gpt-4o"]`, Endpoints: `["chat_completions"]`,
+	}
+	require.NoError(t, db.Create(plan).Error)
+	order := &model.MarketplaceOrder{
+		ListingId: listing.Id, SubscriptionPlanId: plan.Id, ChannelId: channel.Id,
+		SnapshotVersion: 0, BuyerId: buyerID, SellerId: sellerID, TokenId: 990001,
+		Mode: constant.MarketplacePackageModeTime, PackageSnapshot: `{"duration_seconds":1000}`,
+		PaidQuota: 1000, FeeRate: 0, SellerPending: 1000,
+		Status: constant.MarketplaceOrderStatusActive, CreatedTime: base, LastAccrualAt: base,
+		ExpiredTime: base + 10000,
+	}
+	require.NoError(t, db.Create(order).Error)
+	require.NoError(t, model.AppendMarketplaceLedger(db, model.MarketplaceLedgerEntry{
+		UserId: sellerID, OrderId: order.Id, Type: constant.MarketplaceLedgerTypePending, Amount: order.PaidQuota,
+	}))
+	transition := func(at int64, status string) {
+		t.Helper()
+		require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+			lockedListing, err := model.LockMarketplaceListing(tx, listing.Id)
+			if err != nil {
+				return err
+			}
+			var lockedChannel model.Channel
+			if err := tx.Where("id = ?", channel.Id).First(&lockedChannel).Error; err != nil {
+				return err
+			}
+			if status == constant.MarketplaceListingStatusActive {
+				return activateMarketplaceListingAtInTx(tx, lockedListing, &lockedChannel, []string{constant.MarketplaceListingStatusPaused}, at)
+			}
+			return DeactivateMarketplaceListingAtInTx(tx, lockedListing, &lockedChannel, status, at)
+		}))
+		listing.Status = status
+	}
+
+	transition(base+100, constant.MarketplaceListingStatusPaused)
+	assert.Zero(t, accrueMarketplaceTimeOrderBatch(context.Background(), base+200, []model.MarketplaceOrder{*order}),
+		"a mapped v0 order must not accrue after its legacy listing pauses")
+	paused := reloadOrder(t, order.Id)
+	assert.EqualValues(t, 100, paused.ServedSeconds)
+	assert.EqualValues(t, 100, paused.RealizedGross)
+	assert.EqualValues(t, 900, paused.SellerPending)
+	transition(base+300, constant.MarketplaceListingStatusActive)
+	assert.Equal(t, 1, accrueMarketplaceTimeOrderBatch(context.Background(), base+400, []model.MarketplaceOrder{*order}))
+	resumed := reloadOrder(t, order.Id)
+	assert.EqualValues(t, 200, resumed.ServedSeconds, "resume bills service after the boundary without charging the pause")
+	assert.EqualValues(t, 200, resumed.RealizedGross)
+	assert.EqualValues(t, 800, resumed.SellerPending)
+	assertMarketplaceOrderConservation(t, order.Id)
 }

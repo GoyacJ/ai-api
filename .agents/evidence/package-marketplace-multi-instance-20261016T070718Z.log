@@ -1,0 +1,17 @@
+COMMAND bash scripts/package-marketplace-revocation.sh
+UTC 20261016T070718Z
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_j1v8ljbt
+CURRENT BINARY SHA256 f02e0008e2f74d151dc0f6cd68e0dbc75ace6ca334f5903bbb379052ae882980 SQLite 3.53.4
+PASS dedicated Redis container package-revocation-74c64c3c31f0 port=51034
+PASS migration ready port=51037
+PASS gateway-a ready port=51046
+PASS gateway-b ready port=51055
+PASS API POST /api/user/marketplace/channels
+FIXTURE DB enable personal channel 1 and use published plan rows below. NO claim of actual publish/probe success.
+PASS API PATCH /api/user/model_pricing
+PASS API POST /api/user/plans
+PASS API POST /api/marketplace/plans/1/quote
+PASS API POST /api/user/marketplace/purchases
+RESULT FAIL active entitlement did not reach request validator: HTTP=403 {"error": {"code": "", "message": "Package entitlement does not allow this request (request id: 202610160707198738130008268d9d6aD16yzwe)", "type": "new_api_error"}}
+CLEANUP dedicated Redis stopped rc=0
+CLEANUP owned gateway processes terminated; artifacts retained /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_revocation_j1v8ljbt

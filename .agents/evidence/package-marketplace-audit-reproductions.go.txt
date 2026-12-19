@@ -1,0 +1,75 @@
+package service
+
+import (
+ "os"
+ "testing"
+ "github.com/QuantumNous/new-api/common"
+ "github.com/QuantumNous/new-api/constant"
+ "github.com/QuantumNous/new-api/model"
+ "github.com/stretchr/testify/assert"
+ "github.com/stretchr/testify/require"
+ "gorm.io/gorm"
+)
+
+// Independent audit reproductions. Overlay only; repository source is unchanged.
+func TestAuditMigratedLegacyPlanStillQuotesWithoutPersonalPricing(t *testing.T) {
+    setupPackageMarketplaceDB(t, os.Getenv("AUDIT_DATABASE"))
+    require.NoError(t, model.DB.AutoMigrate(&model.MarketplaceListing{}))
+    t.Cleanup(func() { require.NoError(t, model.DB.Migrator().DropTable(&model.MarketplaceListing{})) })
+    f := seedPackageMarketplace(t, "quota", false)
+    listing := &model.MarketplaceListing{
+        SellerId: f.seller.Id, ChannelId: f.channel.Id, Title: "Legacy published package",
+        UpstreamMode: constant.MarketplaceUpstreamModeOfficial,
+        Status: constant.MarketplaceListingStatusActive,
+        Models: `[{"model":"gpt-4o","input_price":2,"output_price":4}]`,
+        Packages: `[{"id":"old-quota","mode":"quota","quota":100000,"price":625000,"duration_seconds":3600}]`,
+        Endpoints: `["chat_completions"]`,
+    }
+    require.NoError(t, model.DB.Create(listing).Error)
+    report, err := model.MigrateLegacyPackagePlansWithReport(model.DB)
+    require.NoError(t, err)
+    require.Empty(t, report.Issues)
+    require.Equal(t, 1, report.CreatedPlans)
+    var migrated model.SubscriptionPlan
+    require.NoError(t, model.DB.Where("legacy_listing_id = ?", listing.Id).First(&migrated).Error)
+    require.Equal(t, listing.Models, migrated.LegacyPricing)
+    require.Equal(t, model.PlanPublicationPublished, migrated.PublicationStatus)
+    _, err = QuoteChannelPlan(f.buyer.Id, migrated.Id)
+    assert.NoError(t, err, "a published migrated plan must keep selling with its preserved legacy prices until explicitly edited")
+}
+
+func TestAuditStoppingMigratedTimePlanStopsAccrual(t *testing.T) {
+    setupPackageMarketplaceDB(t, os.Getenv("AUDIT_DATABASE"))
+    require.NoError(t, model.DB.AutoMigrate(&model.MarketplaceListing{}))
+    t.Cleanup(func() { require.NoError(t, model.DB.Migrator().DropTable(&model.MarketplaceListing{})) })
+    f := seedPackageMarketplace(t, "time", false)
+    base := common.GetTimestamp() - 200
+    listing := &model.MarketplaceListing{SellerId: f.seller.Id, ChannelId: f.channel.Id, Title: "Legacy time",
+        UpstreamMode: constant.MarketplaceUpstreamModeOfficial, Status: constant.MarketplaceListingStatusActive}
+    require.NoError(t, model.DB.Create(listing).Error)
+    order := &model.MarketplaceOrder{ListingId: listing.Id, SubscriptionPlanId: f.plan.Id, ChannelId: f.channel.Id,
+        SnapshotVersion: 0, SellerId: f.seller.Id, BuyerId: f.buyer.Id, TokenId: 123,
+        Mode: constant.MarketplacePackageModeTime, PackageSnapshot: `{"id":"old-time","mode":"time","price":1000,"duration_seconds":1000}`,
+        PaidQuota: 1000, SellerPending: 1000, Status: constant.MarketplaceOrderStatusActive,
+        CreatedTime: base, LastAccrualAt: base, ExpiredTime: base+1000}
+    require.NoError(t, model.DB.Create(order).Error)
+    require.NoError(t, model.AppendMarketplaceLedger(model.DB, model.MarketplaceLedgerEntry{UserId:f.seller.Id,OrderId:order.Id,Type:constant.MarketplaceLedgerTypePending,Amount:1000}))
+    require.NoError(t, model.DB.Transaction(func(tx *gorm.DB) error {
+        locked, err := model.LockSubscriptionPlan(tx, f.plan.Id)
+        if err != nil { return err }
+        return TransitionPackagePlanFulfillmentInTx(tx, locked, model.PlanFulfillmentSuspended, "seller", base+100)
+    }))
+    state, err := GetMarketplaceOrderState(order.Id)
+    require.NoError(t, err)
+    require.False(t, PackageOrderCurrentlyServing(state), "runtime now refuses calls")
+    require.NoError(t, model.DB.Transaction(func(tx *gorm.DB) error {
+        fulfillment, err := LockPackageOrderFulfillment(tx, order)
+        if err != nil { return err }
+        _, err = advanceMarketplaceTimeOrderInTx(tx, fulfillment.Order, base+200, fulfillment.Active)
+        return err
+    }))
+    var after model.MarketplaceOrder
+    require.NoError(t, model.DB.First(&after, order.Id).Error)
+    assert.EqualValues(t, 100, after.ServedSeconds, "the final 100 seconds were unavailable and must not be billed")
+    assert.EqualValues(t, 100, after.RealizedGross, "seller income must stop at the service boundary")
+}

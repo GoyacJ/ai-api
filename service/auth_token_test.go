@@ -125,41 +125,46 @@ func TestDashboardAccessTokenClassification(t *testing.T) {
 }
 
 func TestSecurityProofBindsIdentityAndOperation(t *testing.T) {
-	setupAuthSessionTestDB(t)
-	useTestSessionSecret(t)
-	identity := AuthIdentity{UserID: 42, SessionID: "session-1", UserAuthVersion: 3, SessionVersion: 2}
-	operation := VerificationOperation{Scope: "channel.key.read", Context: []byte(`{"channel_id":123}`)}
-	binding, err := BindVerificationOperation(operation)
-	require.NoError(t, err)
-	proof, _, err := IssueSecurityProof(identity, "2fa", binding)
-	require.NoError(t, err)
+	for _, scope := range []string{VerificationScopeChannelKeyRead, VerificationScopeOwnedChannelKeyRead} {
+		t.Run(scope, func(t *testing.T) {
+			setupAuthSessionTestDB(t)
+			useTestSessionSecret(t)
+			identity := AuthIdentity{UserID: 42, SessionID: "session-1", UserAuthVersion: 3, SessionVersion: 2}
+			operation := VerificationOperation{Scope: scope, Context: []byte(`{"channel_id":123}`)}
+			binding, err := BindVerificationOperation(operation)
+			require.NoError(t, err)
+			proof, _, err := IssueSecurityProof(identity, "2fa", binding)
+			require.NoError(t, err)
 
-	claims, err := verifySecurityProof(proof, identity, binding)
-	require.NoError(t, err)
-	assert.Equal(t, "2fa", claims.Method)
+			claims, err := verifySecurityProof(proof, identity, binding)
+			require.NoError(t, err)
+			assert.Equal(t, "2fa", claims.Method)
 
-	wrongScope, err := BindVerificationOperation(VerificationOperation{Scope: "passkey.delete"})
-	require.NoError(t, err)
-	_, err = verifySecurityProof(proof, identity, wrongScope)
-	assert.ErrorIs(t, err, ErrProofScope)
+			wrongScope, err := BindVerificationOperation(VerificationOperation{Scope: "passkey.delete"})
+			require.NoError(t, err)
+			_, err = verifySecurityProof(proof, identity, wrongScope)
+			assert.ErrorIs(t, err, ErrProofScope)
 
-	otherChannel, err := BindVerificationOperation(VerificationOperation{Scope: "channel.key.read", Context: []byte(`{"channel_id":456}`)})
-	require.NoError(t, err)
-	_, err = verifySecurityProof(proof, identity, otherChannel)
-	assert.ErrorIs(t, err, ErrProofContext)
+			otherChannel, err := BindVerificationOperation(VerificationOperation{Scope: scope, Context: []byte(`{"channel_id":456}`)})
+			require.NoError(t, err)
+			_, err = verifySecurityProof(proof, identity, otherChannel)
+			assert.ErrorIs(t, err, ErrProofContext)
 
-	otherSession := identity
-	otherSession.SessionID = "session-2"
-	_, err = verifySecurityProof(proof, otherSession, binding)
-	assert.True(t, errors.Is(err, ErrAuthTokenInvalid))
+			otherSession := identity
+			otherSession.SessionID = "session-2"
+			_, err = verifySecurityProof(proof, otherSession, binding)
+			assert.True(t, errors.Is(err, ErrAuthTokenInvalid))
 
-	claims, err = parseAuthClaims(proof, securityProofTokenUse, authSigningKey(securityProofTokenUse))
-	require.NoError(t, err)
-	claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-time.Minute))
-	expired, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(authSigningKey(securityProofTokenUse))
-	require.NoError(t, err)
-	_, err = ConsumeOperationProof(expired, identity, operation)
-	assert.ErrorIs(t, err, ErrAuthTokenExpired)
+			claims, err = parseAuthClaims(proof, securityProofTokenUse, authSigningKey(securityProofTokenUse))
+			require.NoError(t, err)
+			claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-time.Minute))
+			expired, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(authSigningKey(securityProofTokenUse))
+			require.NoError(t, err)
+			_, err = ConsumeOperationProof(expired, identity, operation)
+			assert.ErrorIs(t, err, ErrAuthTokenExpired)
+
+		})
+	}
 }
 
 func TestSecurityProofBindsAccessTokenSession(t *testing.T) {

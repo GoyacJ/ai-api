@@ -88,6 +88,14 @@ func TestClickHouseLogCreateTableSQL(t *testing.T) {
 	withTTL := clickHouseLogCreateTableSQL(30)
 	assert.Contains(t, withTTL, "ORDER BY (created_at, request_id)")
 	assert.Contains(t, withTTL, "TTL toDateTime(created_at) + INTERVAL 30 DAY DELETE")
+
+	// A marketplace purchase writes marketplace_order_id into the consume log, so a
+	// ClickHouse logs table created without the column would reject those inserts.
+	// CREATE TABLE IF NOT EXISTS does not extend an existing table, which is why the
+	// migration also issues an idempotent ADD COLUMN; assert the fresh-table path
+	// here so the two cannot drift apart.
+	assert.Contains(t, withoutTTL, "marketplace_order_id Int32 DEFAULT 0")
+	assert.Contains(t, withTTL, "marketplace_order_id Int32 DEFAULT 0")
 }
 
 func TestClickHouseCreateTableHasTTL(t *testing.T) {

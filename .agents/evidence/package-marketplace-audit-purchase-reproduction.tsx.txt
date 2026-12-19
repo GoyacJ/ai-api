@@ -1,0 +1,14 @@
+
+
+it('audit: confirmation shows the current quoted price rather than the stale list price', async () => {
+  useAuthStore.getState().auth.setUser({ id: 104, username: 'buyer4', role: 1 })
+  vi.mocked(api.post).mockImplementation(async (url: string) => {
+    if (url.endsWith('/quote')) return { data: { success: true, data: {
+      ...quote, quote_version: 'seller-updated-v2', price_amount: 9, paid_quota: 4500000,
+    } } }
+    throw new Error('Connection lost')
+  })
+  mount()
+  await screen.findByText(/Wallet charge/)
+  expect(screen.getByText(/^Price:/)).toHaveTextContent('9')
+})

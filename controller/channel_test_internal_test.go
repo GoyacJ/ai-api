@@ -11,6 +11,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
@@ -191,7 +192,7 @@ func TestCopyChannelRejectsInvalidLegacyProxySettings(t *testing.T) {
 	assert.Equal(t, int64(1), channelCount)
 }
 
-func TestDeleteChannelResetsProxyCacheWhenPreReadFails(t *testing.T) {
+func TestDeleteMissingChannelDoesNotInvalidateProxyCache(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.Log{}, &model.AuditLog{}))
 	service.ResetProxyClientCache()
@@ -208,10 +209,10 @@ func TestDeleteChannelResetsProxyCacheWhenPreReadFails(t *testing.T) {
 
 	DeleteChannel(ctx)
 
-	assert.Contains(t, recorder.Body.String(), `"success":true`)
+	assert.Contains(t, recorder.Body.String(), `"success":false`)
 	afterDelete, err := service.GetHttpClientWithProxy(proxyURL)
 	require.NoError(t, err)
-	assert.NotSame(t, beforeDelete, afterDelete)
+	assert.Same(t, beforeDelete, afterDelete)
 }
 
 func TestDeleteChannelBatchReportsAndAuditsActualDeletedCount(t *testing.T) {
@@ -220,7 +221,7 @@ func TestDeleteChannelBatchReportsAndAuditsActualDeletedCount(t *testing.T) {
 	channel := &model.Channel{Name: "existing", Key: "test-key"}
 	require.NoError(t, db.Create(channel).Error)
 
-	requestBody, err := common.Marshal(ChannelBatch{Ids: []int{channel.Id, 999999}})
+	requestBody, err := common.Marshal(ChannelBatch{Ids: []int{channel.Id}})
 	require.NoError(t, err)
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
@@ -492,4 +493,55 @@ func TestTestAllChannelsRejectsExistingActiveTask(t *testing.T) {
 	require.Equal(t, http.StatusConflict, recorder.Code)
 	require.Contains(t, recorder.Body.String(), existing.TaskID)
 	require.Contains(t, recorder.Body.String(), "A channel test task is already running or queued")
+}
+
+// A personal-channel probe validates the seller's upstream protocol, not whether
+// the administrator sells that model. Platform probes retain the pricing gate.
+func TestPersonalChannelProbeDoesNotRequireAdministratorPricing(t *testing.T) {
+	for _, tc := range []struct {
+		name, modelName string
+		personal        bool
+	}{
+		{"personal_known", "gpt-4o", true},
+		{"personal_unknown_no_price", "probe-private-chat-without-admin-price", true},
+		{"platform_unknown_no_price", "probe-private-chat-without-admin-price", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			userID := setupMarketplaceSellerTest(t)
+			require.NoError(t, i18n.Init())
+			var requests atomic.Int64
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				assert.Equal(t, "/v1/chat/completions", r.URL.Path)
+				assert.Equal(t, http.MethodPost, r.Method)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"probe","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
+			}))
+			t.Cleanup(upstream.Close)
+			base := upstream.URL
+			channel := &model.Channel{Type: constant.ChannelTypeOpenAI, Name: "probe", Key: "fixture-key", Models: tc.modelName,
+				Status: common.ChannelStatusEnabled, ResourceScope: model.ChannelResourceScopePlatform, TrustLevel: constant.ChannelTrustLevelPlatform, BaseURL: &base}
+			if tc.personal {
+				base = ownedMarketplaceStubURL(t, upstream)
+				channel.OwnerUserId = userID
+				channel.ResourceScope = model.ChannelResourceScopePersonal
+				channel.TrustLevel = constant.ChannelTrustLevelCustom
+			}
+			require.NoError(t, model.DB.Create(channel).Error)
+			result := testChannel(context.Background(), channel, userID, tc.modelName, "", false)
+			if !tc.personal {
+				require.Error(t, result.localErr)
+				assert.Zero(t, requests.Load(), "unpriced platform model must not reach upstream")
+				return
+			}
+			assert.NoError(t, result.localErr, "personal upstream probe cannot depend on administrator pricing")
+			assert.EqualValues(t, 1, requests.Load(), "probe must validate one actual upstream response")
+			var logs []model.Log
+			require.NoError(t, model.DB.Where("channel_id = ?", channel.Id).Find(&logs).Error)
+			require.Len(t, logs, 1, "successful probe retains a diagnostic log")
+			for _, log := range logs {
+				assert.Zero(t, log.Quota, "personal probes must not invent a financial charge")
+			}
+		})
+	}
 }

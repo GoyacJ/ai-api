@@ -1,13 +1,17 @@
 package middleware
 
 import (
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -29,6 +33,11 @@ var marketplaceAuthOrderSeq atomic.Int64
 func setupMarketplaceTokenAuthTest(t *testing.T) *model.User {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
+	// The rejection paths build localized messages, so the catalog must be loaded
+	// before any request can reach them. Without this the first rejection panics
+	// inside the i18n localizer and takes the whole package's test binary down,
+	// hiding every later test in the output.
+	require.NoError(t, i18n.Init())
 	previousDB := model.DB
 	previousLogDB := model.LOG_DB
 	previousRedis := common.RedisEnabled
@@ -52,8 +61,8 @@ func setupMarketplaceTokenAuthTest(t *testing.T) *model.User {
 	})
 
 	require.NoError(t, db.AutoMigrate(
-		&model.User{}, &model.Token{}, &model.Channel{}, &model.Ability{},
-		&model.MarketplaceListing{}, &model.MarketplaceOrder{},
+		&model.SubscriptionPlan{}, &model.User{}, &model.Token{}, &model.Channel{}, &model.Ability{},
+		&model.MarketplaceListing{}, &model.MarketplaceOrder{}, &model.MarketplaceTokenReservation{},
 	))
 	buyer := &model.User{
 		Username: "buyer", Password: "x", Role: common.RoleCommonUser,
@@ -258,4 +267,195 @@ func TestMarketplaceTokenAuthEnforcesModelLimits(t *testing.T) {
 	assert.True(t, limitsEnabled, "marketplace tokens always enforce model limits")
 	assert.True(t, limits["gpt-4o"])
 	assert.False(t, limits["gpt-4o-mini"], "models outside the listing must stay blocked")
+}
+
+// TestPackageRuntimeAuthorization exercises the real TokenAuth/Distribute chain.
+// The last handler forwards only to the selected loopback mock; it deliberately
+// does not reproduce authorization logic or invoke paid upstreams.
+func TestPackageRuntimeAuthorization(t *testing.T) {
+	for _, memoryCache := range []bool{false, true} {
+		t.Run(fmt.Sprintf("memory_cache_%t", memoryCache), func(t *testing.T) {
+			buyer := setupMarketplaceTokenAuthTest(t)
+			previousMemory := common.MemoryCacheEnabled
+			common.MemoryCacheEnabled = memoryCache
+			t.Cleanup(func() { common.MemoryCacheEnabled = previousMemory })
+			previousModelRatios, previousGroupRatios := ratio_setting.ModelRatio2JSONString(), ratio_setting.GroupRatio2JSONString()
+			t.Cleanup(func() {
+				require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousModelRatios))
+				require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousGroupRatios))
+			})
+			require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o":1,"gpt-4o-mini":1}`))
+			require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1}`))
+			seller := seedRoutingUser(t, "package-seller", "PKGSELLER")
+			other := seedRoutingUser(t, "package-other", "PKGOTHER")
+			var upstreamCalls atomic.Int64
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				upstreamCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"mock_upstream":true}`)
+			}))
+			t.Cleanup(upstream.Close)
+			channel := seedRoutingChannel(t, "package-frozen", "default", seller.Id, 0)
+			otherChannel := seedRoutingChannel(t, "package-other-channel", "default", seller.Id, 0)
+			platform := seedRoutingChannel(t, "package-platform", "default", seller.Id, 0)
+			require.NoError(t, model.DB.Model(platform).Update("resource_scope", model.ChannelResourceScopePlatform).Error)
+			platform.ResourceScope = model.ChannelResourceScopePlatform
+			require.NoError(t, platform.UpdateAbilities(model.DB))
+			for _, candidate := range []*model.Channel{channel, otherChannel, platform} {
+				require.NoError(t, model.DB.Model(candidate).Updates(map[string]any{"base_url": upstream.URL, "models": "gpt-4o,gpt-4o-mini"}).Error)
+			}
+			plan := &model.SubscriptionPlan{OwnerUserId: seller.Id, ServiceScope: model.SubscriptionServiceChannel,
+				ChannelId: channel.Id, Title: "Package authorization", PublicationStatus: model.PlanPublicationPublished,
+				FulfillmentStatus: model.PlanFulfillmentActive, Models: `["gpt-4o"]`, Endpoints: `["chat_completions"]`}
+			require.NoError(t, model.DB.Create(plan).Error)
+			id := int(marketplaceAuthOrderSeq.Add(1)) + 200000
+			pricing, err := common.Marshal(service.PackagePricingSnapshot{SchemaVersion: 1, QuotaPerUnit: common.QuotaPerUnit,
+				Models: []service.PackageModelPricing{{ModelName: "gpt-4o", UpstreamModelName: "gpt-4o"}}})
+			require.NoError(t, err)
+			order := &model.MarketplaceOrder{Id: id, SubscriptionPlanId: plan.Id, ChannelId: channel.Id, SellerId: seller.Id,
+				BuyerId: buyer.Id, SnapshotVersion: 1, Mode: constant.MarketplacePackageModeTime, PricingSnapshot: string(pricing),
+				ExpiredTime: common.GetTimestamp() + 3600, PackageSnapshot: `{"mode":"time","duration_seconds":3600}`,
+				PaidQuota: 1000, Status: constant.MarketplaceOrderStatusActive,
+				ModelsSnapshot: `[{"model":"gpt-4o","input_price":1,"output_price":2}]`, EndpointsSnapshot: `["chat_completions"]`}
+			require.NoError(t, model.DB.Create(order).Error)
+			token := seedRoutingToken(t, buyer.Id, "packagefixturekey", "", "", "", order.Id)
+			require.NoError(t, model.DB.Model(order).Update("token_id", token.Id).Error)
+			owned := seedRoutingToken(t, seller.Id, "ownedfixturekey", "", string(model.RouteScopeOwned), "", 0)
+			require.NoError(t, model.DB.Model(owned).Updates(map[string]any{"owned_channel_id": channel.Id, "model_limits_enabled": true, "model_limits": "gpt-4o"}).Error)
+			legacy := seedRoutingToken(t, seller.Id, "legacyfixturekey", "", string(model.RouteScopeOwned), "default", 0)
+			platformToken := seedRoutingToken(t, buyer.Id, "platformfixturekey", "default", "", "", 0)
+			foreign := seedRoutingToken(t, other.Id, "foreignfixturekey", "", "", "", order.Id)
+			duplicate := seedRoutingToken(t, buyer.Id, "duplicatefixturekey", "", "", "", order.Id)
+			model.InitChannelCache()
+			selected := 0
+			engine := gin.New()
+			engine.POST("/v1/*endpoint", TokenAuth(), Distribute(), func(c *gin.Context) {
+				selected = common.GetContextKeyInt(c, constant.ContextKeyChannelId)
+				base := common.GetContextKeyString(c, constant.ContextKeyChannelBaseUrl)
+				response, err := http.Post(base+c.Request.URL.Path, "application/json", strings.NewReader(`{"mock":true}`))
+				if err != nil {
+					c.Status(http.StatusBadGateway)
+					return
+				}
+				defer response.Body.Close()
+				data, err := io.ReadAll(response.Body)
+				if err != nil {
+					c.Status(http.StatusBadGateway)
+					return
+				}
+				c.Data(response.StatusCode, "application/json", data)
+			})
+			call := func(t *testing.T, key, path, body string, allowed bool, wantChannel int) {
+				t.Helper()
+				selected = 0
+				before := upstreamCalls.Load()
+				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("Authorization", "Bearer "+key)
+				recorder := httptest.NewRecorder()
+				engine.ServeHTTP(recorder, req)
+				if allowed {
+					require.Equal(t, http.StatusOK, recorder.Code, "%s", recorder.Body.String())
+					assert.Contains(t, recorder.Body.String(), `"mock_upstream":true`)
+					if wantChannel > 0 {
+						assert.Equal(t, wantChannel, selected)
+					}
+					assert.Equal(t, before+1, upstreamCalls.Load())
+				} else {
+					assert.Equal(t, http.StatusForbidden, recorder.Code, "%s", recorder.Body.String())
+					assert.Zero(t, selected, "rejected request must not enter relay handler")
+					assert.Equal(t, before, upstreamCalls.Load(), "rejected request must not reach upstream")
+				}
+			}
+			body := `{"model":"gpt-4o","messages":[]}`
+			t.Run("listing_free_frozen_route", func(t *testing.T) {
+				call(t, token.Key, "/v1/chat/completions", `{"model":"gpt-4o","channel_id":999,"marketplace_order_id":999,"seller_id":999}`, true, channel.Id)
+			})
+			t.Run("buyer_and_token_binding", func(t *testing.T) {
+				call(t, foreign.Key, "/v1/chat/completions", body, false, 0)
+				call(t, duplicate.Key, "/v1/chat/completions", body, false, 0)
+				require.NoError(t, model.DB.Model(order).Update("buyer_id", other.Id).Error)
+				call(t, token.Key, "/v1/chat/completions", body, false, 0)
+				require.NoError(t, model.DB.Model(order).Update("buyer_id", buyer.Id).Error)
+			})
+			t.Run("snapshot_model_and_endpoint", func(t *testing.T) {
+				// Seller edits to the live plan never broaden the frozen order.
+				require.NoError(t, model.DB.Model(plan).Updates(map[string]any{"models": `["gpt-4o","gpt-4o-mini"]`, "endpoints": `["chat_completions","responses"]`}).Error)
+				call(t, token.Key, "/v1/chat/completions", `{"model":"gpt-4o-mini"}`, false, 0)
+				call(t, token.Key, "/v1/responses", body, false, 0)
+			})
+			t.Run("invalid_snapshot_fails_closed", func(t *testing.T) {
+				for _, fields := range []map[string]any{
+					{"endpoints_snapshot": ""}, {"endpoints_snapshot": "not-json"}, {"endpoints_snapshot": "[]"},
+					{"models_snapshot": ""}, {"models_snapshot": "not-json"}, {"snapshot_version": 99},
+					{"pricing_snapshot": ""}, {"pricing_snapshot": "not-json"},
+				} {
+					require.NoError(t, model.DB.Model(order).Updates(fields).Error)
+					call(t, token.Key, "/v1/chat/completions", body, false, 0)
+					require.NoError(t, model.DB.Model(order).Updates(map[string]any{"snapshot_version": 1,
+						"models_snapshot": `[{"model":"gpt-4o","input_price":1,"output_price":2}]`, "endpoints_snapshot": `["chat_completions"]`, "pricing_snapshot": string(pricing)}).Error)
+				}
+			})
+			t.Run("sales_state_does_not_revoke", func(t *testing.T) {
+				for _, publication := range []string{model.PlanPublicationUnpublished, model.PlanPublicationArchived} {
+					require.NoError(t, model.DB.Model(plan).Update("publication_status", publication).Error)
+					call(t, token.Key, "/v1/chat/completions", body, true, channel.Id)
+				}
+			})
+			t.Run("cross_instance_revocation", func(t *testing.T) {
+				for _, status := range []string{model.PlanFulfillmentSuspended, model.PlanFulfillmentBanned} {
+					call(t, token.Key, "/v1/chat/completions", body, true, channel.Id)
+					_, err := service.GetMarketplaceOrderState(order.Id)
+					require.NoError(t, err)
+					require.NoError(t, model.DB.Model(plan).Update("fulfillment_status", status).Error)
+					call(t, token.Key, "/v1/chat/completions", body, false, 0)
+					require.NoError(t, model.DB.Model(plan).Update("fulfillment_status", model.PlanFulfillmentActive).Error)
+				}
+				call(t, token.Key, "/v1/chat/completions", body, true, channel.Id)
+				require.NoError(t, model.DB.Model(order).Update("status", constant.MarketplaceOrderStatusRefunded).Error)
+				call(t, token.Key, "/v1/chat/completions", body, false, 0)
+				require.NoError(t, model.DB.Model(order).Update("status", constant.MarketplaceOrderStatusActive).Error)
+				call(t, token.Key, "/v1/chat/completions", body, true, channel.Id)
+				require.NoError(t, model.DB.Model(channel).Update("status", common.ChannelStatusManuallyDisabled).Error)
+				call(t, token.Key, "/v1/chat/completions", body, false, 0)
+				require.NoError(t, model.DB.Model(channel).Update("status", common.ChannelStatusEnabled).Error)
+			})
+			t.Run("live_ownership_scope_isolation", func(t *testing.T) {
+				for _, mutation := range []struct {
+					target          any
+					fields, restore map[string]any
+				}{
+					{plan, map[string]any{"owner_user_id": other.Id}, map[string]any{"owner_user_id": seller.Id}},
+					{plan, map[string]any{"service_scope": model.SubscriptionServicePlatform}, map[string]any{"service_scope": model.SubscriptionServiceChannel}},
+					{channel, map[string]any{"owner_user_id": other.Id}, map[string]any{"owner_user_id": seller.Id}},
+					{channel, map[string]any{"resource_scope": model.ChannelResourceScopePlatform}, map[string]any{"resource_scope": model.ChannelResourceScopePersonal}},
+				} {
+					call(t, token.Key, "/v1/chat/completions", body, true, channel.Id)
+					require.NoError(t, model.DB.Model(mutation.target).Updates(mutation.fields).Error)
+					call(t, token.Key, "/v1/chat/completions", body, false, 0)
+					require.NoError(t, model.DB.Model(mutation.target).Updates(mutation.restore).Error)
+				}
+			})
+			t.Run("owned_pin_and_model_limit", func(t *testing.T) {
+				call(t, owned.Key, "/v1/chat/completions", body, true, channel.Id)
+				call(t, owned.Key, "/v1/chat/completions", `{"model":"gpt-4o-mini"}`, false, 0)
+				call(t, owned.Key+fmt.Sprintf("-%d", otherChannel.Id), "/v1/chat/completions", body, false, 0)
+				require.NoError(t, model.DB.Model(seller).Update("role", common.RoleAdminUser).Error)
+				// Competing administrator pin cannot replace the token-bound channel.
+				call(t, owned.Key+fmt.Sprintf("-%d", otherChannel.Id), "/v1/chat/completions", body, true, channel.Id)
+				require.NoError(t, model.DB.Model(seller).Update("role", common.RoleCommonUser).Error)
+				call(t, legacy.Key, "/v1/chat/completions", body, true, 0)
+				assert.Contains(t, []int{channel.Id, otherChannel.Id}, selected, "legacy group remains owner-scoped")
+			})
+			t.Run("owned_bound_channel_has_no_fallback", func(t *testing.T) {
+				call(t, owned.Key, "/v1/chat/completions", body, true, channel.Id)
+				require.NoError(t, model.DB.Model(channel).Update("status", common.ChannelStatusManuallyDisabled).Error)
+				call(t, owned.Key, "/v1/chat/completions", body, false, 0)
+				require.NoError(t, model.DB.Model(channel).Update("status", common.ChannelStatusEnabled).Error)
+			})
+			t.Run("platform_scope", func(t *testing.T) {
+				call(t, platformToken.Key, "/v1/chat/completions", body, true, platform.Id)
+			})
+		})
+	}
 }

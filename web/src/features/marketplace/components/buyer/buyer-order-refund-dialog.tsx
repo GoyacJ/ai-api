@@ -22,19 +22,27 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { toIntlLocale } from '@/i18n/languages'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { refundBuyerOrder } from '../../api'
 import { ERROR_MESSAGES } from '../../constants'
+import {
+  formatOrderQuantity,
+  orderUsage,
+  quantityUnitLabel,
+} from '../../lib/format'
 import { marketplaceQueryKeys } from '../../query-keys'
 import { useMarketplaceOrders } from './buyer-orders-provider'
 
 export function BuyerOrderRefundDialog() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const { open, setOpen, currentRow, triggerRefresh } = useMarketplaceOrders()
   const [isRefunding, setIsRefunding] = useState(false)
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const usage = currentRow ? orderUsage(currentRow) : null
 
   const handleRefund = async () => {
     if (!currentRow) return
@@ -85,9 +93,17 @@ export function BuyerOrderRefundDialog() {
             <dd className='tabular-nums'>{currentRow.id}</dd>
           </div>
           <div className='flex items-center justify-between gap-3'>
-            <dt className='text-muted-foreground'>{t('Remaining')}</dt>
+            <dt className='text-muted-foreground'>
+              {usage
+                ? t('Remaining {{unit}}', {
+                    unit: t(quantityUnitLabel(usage.unit)),
+                  })
+                : t('Remaining')}
+            </dt>
             <dd className='tabular-nums'>
-              {formatQuota(currentRow.remain_quota)}
+              {usage
+                ? formatOrderQuantity(usage.remain, usage.unit, t, locale)
+                : '-'}
             </dd>
           </div>
         </dl>

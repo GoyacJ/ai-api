@@ -19,20 +19,24 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
+import type { TFunction } from 'i18next'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTablePage, useDataTable } from '@/components/data-table'
 import { TableId } from '@/components/table-id'
-import { formatQuota, formatTimestampToDate } from '@/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatTimestampToDate } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getAdminOrders, isMarketplaceDisabledError } from '../../api'
 import { ORDER_STATUS_OPTIONS } from '../../constants'
+import { formatOrderQuantity, orderUsage } from '../../lib/format'
 import { marketplaceQueryKeys } from '../../query-keys'
 import type { MarketplaceOrder } from '../../types'
 import { OrderStatusBadge } from '../marketplace-status-badges'
 import { MarketplaceUnavailableState } from '../marketplace-unavailable'
+import { PackageModeBadge } from '../package-summary'
 import { useAdminMarketplace } from './admin-marketplace-provider'
 import { AdminOrdersRowActions } from './admin-orders-row-actions'
 
@@ -92,8 +96,7 @@ export function AdminOrdersTable() {
     totalCount: total,
     pagination,
     onPaginationChange: (updater) => {
-      const next =
-        typeof updater === 'function' ? updater(pagination) : updater
+      const next = typeof updater === 'function' ? updater(pagination) : updater
       void navigate({
         search: (previous: Record<string, unknown>) => ({
           ...previous,
@@ -136,8 +139,33 @@ export function AdminOrdersTable() {
   )
 }
 
+/**
+ * The purchased quantity and what is left, in the order's own unit.
+ *
+ * Both go through `orderUsage`, so a token order reports tokens and a time
+ * order reports remaining validity instead of the legacy quota fields.
+ */
+function formatOrderTotal(
+  order: MarketplaceOrder,
+  t: TFunction,
+  locale: Intl.LocalesArgument
+): string {
+  const usage = orderUsage(order)
+  return formatOrderQuantity(usage.total, usage.unit, t, locale)
+}
+
+function formatOrderRemaining(
+  order: MarketplaceOrder,
+  t: TFunction,
+  locale: Intl.LocalesArgument
+): string {
+  const usage = orderUsage(order)
+  return formatOrderQuantity(usage.remain, usage.unit, t, locale)
+}
+
 function useAdminOrderColumns(): ColumnDef<MarketplaceOrder>[] {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   return useMemo(
     (): ColumnDef<MarketplaceOrder>[] => [
       {
@@ -150,7 +178,9 @@ function useAdminOrderColumns(): ColumnDef<MarketplaceOrder>[] {
         accessorKey: 'listing_title',
         header: t('Listing'),
         cell: ({ row }) => (
-          <span className='line-clamp-1'>{row.original.listing_title || '-'}</span>
+          <span className='line-clamp-1'>
+            {row.original.listing_title || '-'}
+          </span>
         ),
         size: 160,
       },
@@ -176,15 +206,24 @@ function useAdminOrderColumns(): ColumnDef<MarketplaceOrder>[] {
         size: 110,
       },
       {
+        id: 'mode',
+        accessorKey: 'mode',
+        header: t('Package type'),
+        enableSorting: false,
+        cell: ({ row }) => <PackageModeBadge mode={row.original.mode} />,
+        size: 130,
+        meta: { mobileHidden: true },
+      },
+      {
         id: 'total_quota',
         accessorKey: 'total_quota',
         header: t('Total'),
         cell: ({ row }) => (
           <span className='tabular-nums'>
-            {formatQuota(row.original.total_quota)}
+            {formatOrderTotal(row.original, t, locale)}
           </span>
         ),
-        size: 110,
+        size: 130,
         meta: { mobileHidden: true },
       },
       {
@@ -193,10 +232,10 @@ function useAdminOrderColumns(): ColumnDef<MarketplaceOrder>[] {
         header: t('Remaining'),
         cell: ({ row }) => (
           <span className='tabular-nums'>
-            {formatQuota(row.original.remain_quota)}
+            {formatOrderRemaining(row.original, t, locale)}
           </span>
         ),
-        size: 110,
+        size: 130,
         meta: { mobileHidden: true },
       },
       {
@@ -217,6 +256,6 @@ function useAdminOrderColumns(): ColumnDef<MarketplaceOrder>[] {
         meta: { pinned: 'right' as const },
       },
     ],
-    [t]
+    [t, locale]
   )
 }

@@ -16,23 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
+import { channelsSearchSchema } from '@/features/channels/types'
 import { MarketplaceSellerChannelsRoute } from '@/features/marketplace'
-import { getMarketplaceGateForGuard } from '@/features/marketplace/lib/marketplace-status'
 
-export const Route = createFileRoute(
-  '/_authenticated/marketplace/my/channels'
-)({
-  // The marketplace vanishes while the operator switch is off. The orders,
-  // listings and earnings pages that shared this guard moved into the wallet's
-  // tabs (see lib/legacy-route.ts), so the guard is inlined here rather than
-  // kept as an exported helper with a single caller.
-  beforeLoad: async ({ context }) => {
-    const gate = await getMarketplaceGateForGuard(context.queryClient)
-    if (gate === 'disabled') {
-      throw redirect({ to: '/dashboard' })
-    }
-  },
-  component: MarketplaceSellerChannelsRoute,
-})
+export const Route = createFileRoute('/_authenticated/marketplace/my/channels')(
+  {
+    validateSearch: channelsSearchSchema,
+    component: MarketplaceSellerChannelsRoute,
+  }
+)

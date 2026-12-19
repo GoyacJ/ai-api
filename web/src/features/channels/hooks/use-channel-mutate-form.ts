@@ -20,6 +20,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -29,7 +30,6 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { createChannel, updateChannel } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
   transformFormDataToCreatePayload,
@@ -58,13 +58,20 @@ const SENSITIVE_UPDATE_FIELDS = [
 ] satisfies (keyof Channel)[]
 
 export function useChannelMutateForm(props: UseChannelMutateFormParams) {
+  const {
+    api: { updateChannel, createChannel },
+    owned,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   const currentUser = useAuthStore((s) => s.auth.user)
-  const canEditSensitive = hasPermission(
-    currentUser,
-    ADMIN_PERMISSION_RESOURCES.CHANNEL,
-    ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
-  )
+  const canEditSensitive =
+    owned ||
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+    )
 
   return useMutation({
     mutationFn: async (data: ChannelFormValues): Promise<string> => {

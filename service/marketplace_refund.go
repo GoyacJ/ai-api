@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/QuantumNous/new-api/common"
@@ -16,39 +17,150 @@ import (
 
 // MarketplaceRefundOutcome 描述一次退款的结果，供接口层与审计记录。
 type MarketplaceRefundOutcome struct {
-	OrderId       int
-	BuyerId       int
-	SellerId      int
-	RefundQuota   int64
-	SellerDebt    int64 // 卖家余额不足以覆盖退款时的差额（负余额）
-	AlreadyClosed bool
+	OrderId     int
+	BuyerId     int
+	SellerId    int
+	RefundQuota int64
+	SellerDebt  int64 // 卖家余额不足以覆盖退款时的差额（负余额）
+	// RollbackRecovered 表示这张订单是旧版进程写下的损坏订单，本次按整额退还。
+	RollbackRecovered bool
+	AlreadyClosed     bool
+	PendingSettlement bool
 }
 
-// RefundMarketplaceOrder 按 7.4 退款：
+var ErrMarketplaceOrderSettlementPending = errors.New("marketplace order closure is waiting for in-flight token requests to settle")
+
+func marketplaceOrderHasOpenTokenReservations(tx *gorm.DB, orderId int) (bool, error) {
+	var count int64
+	err := tx.Model(&model.MarketplaceTokenReservation{}).
+		Where("order_id = ? AND status IN ?", orderId,
+			[]string{model.MarketplaceTokenReservationReserved, model.MarketplaceTokenReservationUnknown}).
+		Count(&count).Error
+	return count > 0, err
+}
+
+// RefundMarketplaceOrder 退还订单中尚未确认归属卖家的额度。
 //
-//	refund = floor(paid_quota × remain_quota / total_quota)
+// 可退上限按套餐模式计算（见 model.MarketplaceRefundableCeiling）：
+//
+//	quota  floor(paid × remain / total)              legacy 7.4
+//	tokens P − floor(P × U / T)                      按已结算 token
+//	time   P − floor(P × min(S, D) / D)              按累计可服务秒数
+//
+// 统一使用 P − G 而不是「把 quota 公式套到所有模式」是必需的：tokens 与 time
+// 订单没有 legacy quota，旧公式会算出 0，随后仍然把订单关闭为 refunded，等于
+// 「零退款地没收买家余额」。这就是本次修复的原始缺口。
 //
 // 订单已经处于终态时返回 AlreadyClosed，调用方据此做幂等处理。
 func RefundMarketplaceOrder(orderId int) (MarketplaceRefundOutcome, error) {
+	return refundMarketplaceOrder(orderId, 0, nil)
+}
+
+// RefundMarketplaceOrderForBuyer checks both ownership and the service failure
+// condition under the same resource/order locks used for the refund itself.
+func RefundMarketplaceOrderForBuyer(orderId, buyerId int) (MarketplaceRefundOutcome, error) {
+	if buyerId <= 0 {
+		return MarketplaceRefundOutcome{OrderId: orderId}, gorm.ErrRecordNotFound
+	}
+	return refundMarketplaceOrder(orderId, buyerId, nil)
+}
+
+func refundMarketplaceOrder(orderId int, buyerId int, suspendedBefore *int64) (MarketplaceRefundOutcome, error) {
 	outcome := MarketplaceRefundOutcome{OrderId: orderId}
+	var hint model.MarketplaceOrder
+	if err := model.DB.Where("id = ?", orderId).First(&hint).Error; err != nil {
+		return outcome, err
+	}
+	pendingSettlement := false
 	err := model.DB.Transaction(func(tx *gorm.DB) error {
-		order, err := model.LockMarketplaceOrder(tx, orderId)
+		fulfillment, err := LockPackageOrderFulfillment(tx, &hint)
 		if err != nil {
 			return err
 		}
+		order := fulfillment.Order
+		if buyerId > 0 && order.BuyerId != buyerId {
+			return gorm.ErrRecordNotFound
+		}
+		if suspendedBefore != nil && (fulfillment.Plan == nil || fulfillment.Plan.FulfillmentStatus != model.PlanFulfillmentSuspended || fulfillment.Plan.FulfillmentStoppedAt <= 0 || fulfillment.Plan.FulfillmentStoppedAt > *suspendedBefore) {
+			outcome.AlreadyClosed = true
+			return nil
+		}
 		outcome.BuyerId = order.BuyerId
 		outcome.SellerId = order.SellerId
+		if order.Status == constant.MarketplaceOrderStatusSettlingRefund ||
+			order.Status == constant.MarketplaceOrderStatusSettlingExpired {
+			outcome.PendingSettlement = true
+			pendingSettlement = true
+			return nil
+		}
 		// 只有 active 订单可以退款：已耗尽/已过期/已退款的订单余额为 0，
 		// 无可退额度；重复退款也走这条分支，保证幂等。
 		if order.Status != constant.MarketplaceOrderStatusActive {
 			outcome.AlreadyClosed = true
 			return nil
 		}
-		// 已耗尽/已过期的订单只剩 0 余额，退款额为 0；仍要走过记账以保证
-		// remain/total 与账本一致。
-		refund, err := model.MarketplaceRefundAmount(order.PaidQuota, order.RemainQuota, order.TotalQuota)
+		if buyerId > 0 {
+			if fulfillment.Plan != nil {
+				if fulfillment.Active {
+					return errors.New("package service is active; refund is unavailable")
+				}
+			} else if fulfillment.Listing == nil || (fulfillment.Listing.Status != constant.MarketplaceListingStatusPaused && fulfillment.Listing.Status != constant.MarketplaceListingStatusDisputed && fulfillment.Listing.Status != constant.MarketplaceListingStatusBanned) {
+				return errors.New("marketplace listing is not eligible for buyer refund")
+			}
+		}
+		if model.MarketplaceOrderMode(order) == constant.MarketplacePackageModeTokens {
+			open, err := marketplaceOrderHasOpenTokenReservations(tx, order.Id)
+			if err != nil {
+				return err
+			}
+			if open {
+				// Commit a non-serving state before returning the pending result. New
+				// reservations require active status; existing receipts may settle and
+				// the maintenance finalizer will apply the refund afterwards.
+				if err := tx.Model(&model.MarketplaceOrder{}).
+					Where("id = ? AND status = ?", order.Id, constant.MarketplaceOrderStatusActive).
+					Update("status", constant.MarketplaceOrderStatusSettlingRefund).Error; err != nil {
+					return err
+				}
+				if order.TokenId > 0 {
+					if err := tx.Model(&model.Token{}).Where("id = ?", order.TokenId).
+						Update("status", common.TokenStatusDisabled).Error; err != nil {
+						return err
+					}
+				}
+				outcome.PendingSettlement = true
+				pendingSettlement = true
+				return nil
+			}
+		}
+		if model.MarketplaceOrderMode(order) == constant.MarketplacePackageModeTime {
+			if _, err := advanceMarketplaceTimeOrderInTx(tx, order, common.GetTimestamp(),
+				fulfillment.Active); err != nil {
+				return err
+			}
+			order, err = model.LockMarketplaceOrder(tx, orderId)
+			if err != nil {
+				return err
+			}
+		}
+		refund, err := model.MarketplaceRefundableCeiling(order)
 		if err != nil {
 			return err
+		}
+		// 回滚损坏的订单必须整额退还。这类订单（旧版进程写下的、任何口径都没有
+		// 授予数量）的判定与启动时的检测器共用同一个谓词，因此合法的 time 订单
+		// （同样没有 quota 与 token 数量，但有有效期）不会被误伤。
+		//
+		// 判定先于金额计算：可退上限对这些订单通常已经等于全额（G 恒为 0），但
+		// 把「这是回滚损坏」这一结论显式记录下来，运营者才能把这条退款与检测器
+		// 的告警对应起来，而不是看到一笔来源不明的大额退款。金额取两者较大值，
+		// 保证无论如何都不会少于全额退还。
+		if model.IsMarketplaceRollbackDamagedOrder(order) {
+			outcome.RollbackRecovered = true
+			refund = max(refund, order.PaidQuota)
+			common.SysError(common.LogText(
+				"marketplace order %d is rollback-damaged (paid %d but grants nothing); refunding in full to buyer %d",
+				order.Id, order.PaidQuota, order.BuyerId))
 		}
 		outcome.RefundQuota = refund
 		debt, err := applyMarketplaceOrderRefund(tx, order, refund, true)
@@ -62,6 +174,9 @@ func RefundMarketplaceOrder(orderId int) (MarketplaceRefundOutcome, error) {
 		return outcome, err
 	}
 	InvalidateMarketplaceOrder(orderId)
+	if pendingSettlement {
+		return outcome, ErrMarketplaceOrderSettlementPending
+	}
 	return outcome, nil
 }
 
@@ -179,35 +294,49 @@ func WithdrawMarketplaceBalance(sellerId int, amount int64) error {
 func MarketplaceDisableListing(channelId int, reason string) bool {
 	listing, err := model.GetMarketplaceListingByChannelId(channelId)
 	if err != nil || listing == nil {
-		return false
-	}
-	if listing.Status == constant.MarketplaceListingStatusPaused ||
-		listing.Status == constant.MarketplaceListingStatusBanned {
-		return false
-	}
-	// 只暂停已经上线的挂单；draft 挂单本来就不对外服务。
-	if listing.Status != constant.MarketplaceListingStatusActive {
-		return false
-	}
-	err = model.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&model.MarketplaceListing{}).Where("id = ?", listing.Id).
-			Updates(map[string]any{
-				"status":       constant.MarketplaceListingStatusPaused,
-				"paused_time":  common.GetTimestamp(),
-				"updated_time": common.GetTimestamp(),
-			}).Error; err != nil {
-			return err
+		plansSuspended, suspendErr := SuspendPackagePlansForChannel(channelId)
+		if suspendErr != nil {
+			common.SysError(fmt.Sprintf("failed to suspend package plans for disabled channel %d: %v", channelId, suspendErr))
 		}
-		// 渠道已被禁用，abilities 需要同步为不可路由。
-		return tx.Model(&model.Ability{}).Where("channel_id = ?", channelId).
-			Update("enabled", false).Error
-	})
-	if err != nil {
-		common.SysError(fmt.Sprintf("failed to pause marketplace listing for disabled channel %d: %v", channelId, err))
-		return false
+		return plansSuspended
 	}
-	notifyMarketplaceSellerListingPaused(listing, reason)
-	return true
+	paused := false
+	if listing.Status == constant.MarketplaceListingStatusActive {
+		pausedInTx := false
+		err = model.DB.Transaction(func(tx *gorm.DB) error {
+			locked, err := model.LockMarketplaceListing(tx, listing.Id)
+			if err != nil {
+				return err
+			}
+			if locked.Status != constant.MarketplaceListingStatusActive {
+				return nil
+			}
+			var channel model.Channel
+			if err := tx.Where("id = ?", channelId).First(&channel).Error; err != nil {
+				return err
+			}
+			if err := DeactivateMarketplaceListingInTx(tx, locked, &channel, constant.MarketplaceListingStatusPaused); err != nil {
+				return err
+			}
+			pausedInTx = true
+			return nil
+		})
+		if err != nil {
+			common.SysError(fmt.Sprintf("failed to pause marketplace listing for disabled channel %d: %v", channelId, err))
+		} else {
+			paused = pausedInTx
+		}
+	}
+	plansSuspended, suspendErr := SuspendPackagePlansForChannel(channelId)
+	if suspendErr != nil {
+		common.SysError(fmt.Sprintf("failed to suspend package plans for disabled channel %d: %v", channelId, suspendErr))
+	}
+	if paused {
+		RefreshChannelRouting(channelId, false)
+		InvalidateMarketplaceListingFulfillmentCaches(listing.Id)
+		notifyMarketplaceSellerListingPaused(listing, reason)
+	}
+	return paused || plansSuspended
 }
 
 func notifyMarketplaceSellerListingPaused(listing *model.MarketplaceListing, reason string) {

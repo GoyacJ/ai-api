@@ -25,21 +25,157 @@ import (
 // 缓存、图片、音频、推理 token 全部按普通输入 token 计价，不给任何折扣（D6）；
 // 也不使用分组倍率（D5）。所有 quota 换算经 common.QuotaFromDecimalChecked。
 func marketplaceTextQuota(relayInfo *relaycommon.RelayInfo, summary *textQuotaSummary) int {
+	quotaPerUnit := common.QuotaPerUnit
+	priceRatio := 1.0
+	if relayInfo.MarketplaceSnapshotVersion >= 2 {
+		quotaPerUnit = relayInfo.MarketplaceQuotaPerUnit
+		priceRatio = relayInfo.MarketplacePriceRatio
+	}
 	inputRate := decimal.NewFromFloat(
-		relayInfo.MarketplaceInputPrice / 1_000_000 * common.QuotaPerUnit,
+		relayInfo.MarketplaceInputPrice / 1_000_000 * quotaPerUnit,
 	)
 	outputRate := decimal.NewFromFloat(
-		relayInfo.MarketplaceOutputPrice / 1_000_000 * common.QuotaPerUnit,
+		relayInfo.MarketplaceOutputPrice / 1_000_000 * quotaPerUnit,
 	)
 	prompt := decimal.NewFromInt(int64(max(summary.PromptTokens, 0))).Mul(inputRate)
 	completion := decimal.NewFromInt(int64(max(summary.CompletionTokens, 0))).Mul(outputRate)
-	quota, clamp := common.QuotaFromDecimalChecked(prompt.Add(completion))
+	quota, clamp := common.QuotaFromDecimalChecked(prompt.Add(completion).Mul(decimal.NewFromFloat(priceRatio)))
 	noteQuotaClamp(relayInfo, clamp)
 	if quota < 0 {
 		// 防御性兜底：负额度会变成贷记，绝不能进入结算。
 		return 0
 	}
 	return quota
+}
+
+// SettleMarketplaceOrderUsage 是按套餐模式分派的结算入口。
+//
+// 三种模式结算的量纲不同，绝不能混用：
+//
+//	quota  按本次的金额用量增量释放（7.3，legacy）
+//	tokens 按订单累计已用 token 的累计目标释放（G = floor(P × U / T)）
+//	time   按订单累计可服务秒数的累计目标释放（G = floor(P × min(S, D) / D)）
+//
+// token 与时间模式都从订单自身的累计计数器（UsedTokens / ServedSeconds）读取
+// 进度，而不是接受调用方传入的数量：调用方手上往往只有金额额度或本次增量，
+// 把它们当成 token 或秒数会直接把卖家的收入算错，而且错得没有痕迹。计数器由
+// 各自的结算路径（ReleaseMarketplaceOrderTokens / AccrueMarketplaceServedSeconds）
+// 统一维护，这里只负责把进度换成钱。
+//
+// 每次只入账「本次累计目标 − 订单已入账的累计毛收入」的差额，因此重复调用、
+// 乱序调用与进程重启都不会重复记账；差额为 0 时是纯粹的 no-op。
+//
+// 结算量越界（负数、超过套餐总量、损坏快照）一律返回错误且不写任何账，
+// 由调用方记录告警，而不是按一个猜出来的数字入账。
+func SettleMarketplaceOrderUsage(orderId int, usedQuotaDelta int) error {
+	if orderId <= 0 {
+		return nil
+	}
+	return model.DB.Transaction(func(tx *gorm.DB) error {
+		return settleMarketplaceOrderUsageInTx(tx, orderId, usedQuotaDelta)
+	})
+}
+
+// SettleMarketplaceOrderUsageInTx 是 SettleMarketplaceOrderUsage 的事务内版本。
+//
+// 到期、退款与自动关闭等路径必须在自己的事务里同时完成「推进进度 + 确认收入 +
+// 退款」，因此不能调用会另开事务的公开入口：嵌套事务在外层持有订单行锁时会自锁，
+// 或让两部分记账无法一起回滚。调用方负责持有订单行锁。
+func SettleMarketplaceOrderUsageInTx(tx *gorm.DB, orderId int, usedQuotaDelta int) error {
+	if orderId <= 0 {
+		return nil
+	}
+	return settleMarketplaceOrderUsageInTx(tx, orderId, usedQuotaDelta)
+}
+
+func settleMarketplaceOrderUsageInTx(tx *gorm.DB, orderId int, usedQuotaDelta int) error {
+	order, err := model.LockMarketplaceOrder(tx, orderId)
+	if err != nil {
+		return err
+	}
+	// 已关闭订单的收入已经结清，不再按用量调整（退款另有专门路径）。
+	if order.Status != constant.MarketplaceOrderStatusActive &&
+		order.Status != constant.MarketplaceOrderStatusSettlingRefund &&
+		order.Status != constant.MarketplaceOrderStatusSettlingExpired {
+		return nil
+	}
+	mode := model.MarketplaceOrderMode(order)
+	var (
+		consumed     int64
+		packageTotal int64
+	)
+	switch mode {
+	case constant.MarketplacePackageModeTokens:
+		consumed = order.UsedTokens
+		packageTotal = order.TotalTokens
+	case constant.MarketplacePackageModeTime:
+		consumed = order.ServedSeconds
+		packageTotal = model.MarketplaceOrderDurationSeconds(order)
+	default:
+		// quota 模式仍走原有的按增量比例结算路径，并在余额耗尽时结清订单。
+		if err := settleQuotaModeUsage(tx, order, usedQuotaDelta); err != nil {
+			return err
+		}
+		if order.RemainQuota <= 0 {
+			// 余额耗尽即终态：结清剩余 pending 并禁用市场 Token，否则订单会
+			// 停留在 active，买家还能继续用一张已经没有余额的密钥。
+			return closeMarketplaceOrder(tx, order, constant.MarketplaceOrderStatusExhausted)
+		}
+		return nil
+	}
+	plan, err := model.PlanMarketplaceSettlement(
+		mode, order.PaidQuota, packageTotal, consumed, order.RealizedGross, order.FeeRate)
+	if err != nil {
+		return err
+	}
+	if plan.Release <= 0 && plan.Fee <= 0 {
+		return nil
+	}
+	// 先按「结算前的累计目标」做条件累加，再释放收入：若并发或重放的结算
+	// 已经推进过 realized_gross，这里的比较失败，本次不记账也不释放，
+	// 避免把同一笔增量入账两次。
+	booked, err := model.AddMarketplaceOrderRealizedGrossFrom(
+		tx, order.Id, order.RealizedGross, plan.Release+plan.Fee)
+	if err != nil {
+		return err
+	}
+	if !booked {
+		return nil
+	}
+	if err := releaseMarketplaceIncome(tx, order, plan.Release, plan.Fee); err != nil {
+		return err
+	}
+	// Fully consumed: settle the remaining pending and close the order so the
+	// buyer's dedicated key stops working. Tokens are exhausted when they run
+	// out; a time order closes at its own expiry instead, which the expiry task
+	// handles by calling this same settlement path.
+	if order.Status == constant.MarketplaceOrderStatusActive &&
+		mode == constant.MarketplacePackageModeTokens && packageTotal > 0 && consumed >= packageTotal {
+		return closeMarketplaceOrder(tx, order, constant.MarketplaceOrderStatusExhausted)
+	}
+	return nil
+}
+
+// settleQuotaModeUsage 保留 legacy 额度模式的按用量比例结算语义。
+func settleQuotaModeUsage(tx *gorm.DB, order *model.MarketplaceOrder, usedQuota int) error {
+	if usedQuota < 0 {
+		return reverseMarketplaceSellerIncome(tx, order, -usedQuota)
+	}
+	if usedQuota == 0 {
+		return nil
+	}
+	gross, err := model.MarketplaceGrossForUsage(order.PaidQuota, order.TotalQuota, int64(usedQuota))
+	if err != nil {
+		return err
+	}
+	if gross > order.SellerPending {
+		gross = order.SellerPending
+	}
+	release, fee, err := model.MarketplaceSplitGross(gross, order.FeeRate)
+	if err != nil {
+		return err
+	}
+	return releaseMarketplaceIncome(tx, order, release, fee)
 }
 
 // SettleMarketplaceSeller 在买家用量结算后释放卖家收入。
@@ -108,15 +244,21 @@ func SettleMarketplaceSeller(orderId int, usedQuota int) error {
 // custom_hold_seconds <= 0 视为不冻结：配置成非正数时若仍写入 hold_until，
 // 卖家资金会被永久锁死，这里选择让错误的配置退化为「不冻结」。
 func marketplaceIncomeHoldUntil(tx *gorm.DB, order *model.MarketplaceOrder) (int64, error) {
-	var listing model.MarketplaceListing
-	err := tx.Select("id", "upstream_mode").Where("id = ?", order.ListingId).First(&listing).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, nil
+	upstreamMode := order.UpstreamModeSnapshot
+	if order.SnapshotVersion == 0 {
+		var listing model.MarketplaceListing
+		err := tx.Select("id", "upstream_mode").Where("id = ?", order.ListingId).First(&listing).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, nil
+		}
+		if err != nil {
+			return 0, err
+		}
+		upstreamMode = listing.UpstreamMode
+	} else if (order.SnapshotVersion < 1 || order.SnapshotVersion > 3) || (upstreamMode != constant.MarketplaceUpstreamModeOfficial && upstreamMode != constant.MarketplaceUpstreamModeCustom) {
+		return 0, errors.New("invalid marketplace upstream mode snapshot")
 	}
-	if err != nil {
-		return 0, err
-	}
-	if listing.UpstreamMode != constant.MarketplaceUpstreamModeCustom {
+	if upstreamMode != constant.MarketplaceUpstreamModeCustom {
 		return 0, nil
 	}
 	holdSeconds := marketplace_setting.GetMarketplaceSetting().CustomHoldSeconds
@@ -284,18 +426,24 @@ func CheckAndSendMarketplaceOrderQuotaNotify(relayInfo *relaycommon.RelayInfo) {
 
 // MarketplaceSettingsUpdate 是市场配置的可选更新字段；nil 表示保持不变。
 type MarketplaceSettingsUpdate struct {
-	Enabled                    *bool
-	FeeRate                    *float64
-	AllowedChannelTypes        []int
-	PauseRefundAfterSeconds    *int64
-	MaxListingsPerSeller       *int
-	MaxPackageDurationSeconds  *int64
-	MaxPackageQuota            *int64
-	CustomEnabled              *bool
-	CustomHoldSeconds          *int64
-	CustomRequireReview        *bool
-	CustomSellerMinAccountAge  *int64
-	CustomProbeIntervalSeconds *int64
+	Enabled                   *bool
+	PurchasesEnabled          *bool
+	FeeRate                   *float64
+	PauseRefundAfterSeconds   *int64
+	MaxListingsPerSeller      *int
+	MaxPackageDurationSeconds *int64
+	MaxPackageQuota           *int64
+	MaxPackageTokens          *int64
+	// MaxPackageRequestsPerMinute / MaxPackageMaxConcurrency 是 time 套餐的
+	// 每订单限速与并发上限，必须为正。
+	MaxPackageRequestsPerMinute *int
+	MaxPackageMaxConcurrency    *int
+	CustomEnabled               *bool
+	CustomHoldSeconds           *int64
+	CustomRequireReview         *bool
+	CustomSellerRequireEmail    *bool
+	CustomSellerMinAccountAge   *int64
+	CustomProbeIntervalSeconds  *int64
 	// CustomChannelUsageDeviationThreshold 是 custom 渠道本地计数与上游 usage 的
 	// 偏差告警阈值，取值 [0,1]（C2）。
 	CustomChannelUsageDeviationThreshold *float64
@@ -305,7 +453,7 @@ type MarketplaceSettingsUpdate struct {
 }
 
 // UpdateMarketplaceSettings 校验并写入市场运营配置。
-// 非法值直接拒绝：费率必须在 [0,1]，各类上限必须为正，渠道类型必须在已知白名单内。
+// 非法值直接拒绝：费率必须在 [0,1]，各类上限必须为正。
 func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	settings := marketplace_setting.GetMarketplaceSetting()
 	if update.FeeRate != nil {
@@ -321,6 +469,15 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	}
 	if update.MaxPackageDurationSeconds != nil && *update.MaxPackageDurationSeconds <= 0 {
 		return fmt.Errorf("套餐有效期上限必须大于 0")
+	}
+	if update.MaxPackageTokens != nil && *update.MaxPackageTokens <= 0 {
+		return fmt.Errorf("套餐 token 总量上限必须大于 0")
+	}
+	if update.MaxPackageRequestsPerMinute != nil && *update.MaxPackageRequestsPerMinute <= 0 {
+		return fmt.Errorf("套餐每分钟请求上限必须大于 0")
+	}
+	if update.MaxPackageMaxConcurrency != nil && *update.MaxPackageMaxConcurrency <= 0 {
+		return fmt.Errorf("套餐并发上限必须大于 0")
 	}
 	if update.PauseRefundAfterSeconds != nil && *update.PauseRefundAfterSeconds < 0 {
 		return fmt.Errorf("自动退款阈值不能为负")
@@ -338,20 +495,15 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	if update.CustomChannelDailyRequestAlert != nil && *update.CustomChannelDailyRequestAlert < 0 {
 		return fmt.Errorf("自定义渠道日请求量告警阈值不能为负")
 	}
-	for _, channelType := range update.AllowedChannelTypes {
-		if !marketplace_setting.IsChannelTypeAllowed(channelType) {
-			return fmt.Errorf("渠道类型 %d 不在允许的范围内", channelType)
-		}
-	}
 
 	if update.Enabled != nil {
 		settings.Enabled = *update.Enabled
 	}
+	if update.PurchasesEnabled != nil {
+		settings.PurchasesEnabled = *update.PurchasesEnabled
+	}
 	if update.FeeRate != nil {
 		settings.FeeRate = *update.FeeRate
-	}
-	if update.AllowedChannelTypes != nil {
-		settings.AllowedChannelTypes = update.AllowedChannelTypes
 	}
 	if update.PauseRefundAfterSeconds != nil {
 		settings.PauseRefundAfterSeconds = *update.PauseRefundAfterSeconds
@@ -365,6 +517,15 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	if update.MaxPackageQuota != nil {
 		settings.MaxPackageQuota = *update.MaxPackageQuota
 	}
+	if update.MaxPackageTokens != nil {
+		settings.MaxPackageTokens = *update.MaxPackageTokens
+	}
+	if update.MaxPackageRequestsPerMinute != nil {
+		settings.MaxPackageRequestsPerMinute = *update.MaxPackageRequestsPerMinute
+	}
+	if update.MaxPackageMaxConcurrency != nil {
+		settings.MaxPackageMaxConcurrency = *update.MaxPackageMaxConcurrency
+	}
 	if update.CustomEnabled != nil {
 		settings.CustomEnabled = *update.CustomEnabled
 	}
@@ -373,6 +534,9 @@ func UpdateMarketplaceSettings(update MarketplaceSettingsUpdate) error {
 	}
 	if update.CustomRequireReview != nil {
 		settings.CustomRequireReview = *update.CustomRequireReview
+	}
+	if update.CustomSellerRequireEmail != nil {
+		settings.CustomSellerRequireEmail = *update.CustomSellerRequireEmail
 	}
 	if update.CustomSellerMinAccountAge != nil {
 		settings.CustomSellerMinAccountAge = *update.CustomSellerMinAccountAge

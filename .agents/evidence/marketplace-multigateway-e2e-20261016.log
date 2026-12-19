@@ -1,0 +1,54 @@
+Marketplace multi-gateway time-order relay acceptance
+Date: 2026-10-16 local time
+Command: python3 scripts/marketplace-multigateway-e2e.py
+Exit code: 0 (latest run passed; earlier G3-only runs also passed)
+
+Environment and isolation
+PASS: used the configured PostgreSQL 18.1 and Redis 8.4.0 endpoints.
+PASS: created a unique PostgreSQL schema and set search_path to that schema for all gateway processes; removed it after the run.
+PASS: used a random high order ID so Redis keys could not collide with ordinary low order IDs; deleted both order keys after the run.
+PASS: started two independent gateway processes against the same isolated PostgreSQL schema and configured Redis.
+
+Scenario
+PASS: seeded synthetic seller, buyer, platform channel, active time listing and routing ability only inside the isolated schema.
+PASS: purchased the time package through gateway A's HTTP API.
+PASS: sent a relay through gateway A to a controlled delayed HTTP upstream and waited until the upstream had received it.
+PASS: sent a concurrent relay through gateway B; it returned HTTP 429 and the upstream request count stayed at one.
+PASS: after gateway A completed, verified the shared Redis lease set was empty, then relayed through gateway B successfully; upstream request count became two.
+
+Purchase transaction interruption
+PASS: installed a temporary PostgreSQL trigger inside the isolated schema to pause after the in-transaction wallet debit and before order insertion; SIGKILL of gateway A left wallet, order, token, seller ledger, and seller balance unchanged.
+PASS: retried the same idempotency key through gateway B, then replayed it; exactly one order and one wallet debit resulted.
+PASS: installed a second temporary trigger after order, token, and ledger insertion but before seller-balance update; SIGKILL of gateway B rolled back the wallet debit and every purchase row/balance change.
+PASS: both triggers/functions were removed by the run; the isolated schema was dropped in cleanup.
+
+Gateway crash and lease recovery
+PASS: started a long relay on gateway A and confirmed the controlled upstream received it.
+PASS: SIGKILL of gateway A did not release its Redis lease early; gateway B returned HTTP 429 and did not reach the upstream while that lease remained valid.
+PASS: after the configured 120-second lease expired, gateway B relayed the same order successfully and reached the upstream once.
+
+Harness corrections
+The first isolated fixture used a URL path instead of the marketplace endpoint key, so purchase validation rejected it. After correcting the fixture, an immediate retry raced lease release at the HTTP response boundary. The final harness polls the actual Redis lease set with a bounded deadline and asserts it is empty before the next relay; both final runs passed.
+
+Scope
+This verifies the two-process shared concurrency admission, refusal-before-upstream, normal release, process-crash lease recovery for G3, plus two real process-interruption points in the purchase transaction for G2. The upstream is a controlled loopback HTTP server; this is not G4 public HTTPS/provider acceptance. The synthetic account, listing and order were not created through the browser. No configured public-schema database rows were read or changed.
+
+Latest run output (exit 0)
+PASS: PostgreSQL 18.1 isolated-schema migration; Redis 8.4.0
+PASS: both gateway processes connected to the configured shared Redis
+PASS: two gateway processes purchased and relayed one time order
+PASS: gateway B received HTTP 429 while gateway A held the order's only slot
+PASS: the refused request did not reach the upstream; the Redis slot was released and gateway B relayed
+PASS: SIGKILL left gateway A's lease enforced; gateway B relayed only after the lease TTL expired
+PASS: SIGKILL after wallet debit but before order creation rolled back the purchase transaction
+PASS: retrying the interrupted idempotency key created one order and a second retry replayed it without a second debit
+PASS: SIGKILL after order, token, and ledger writes but before seller-balance update rolled all purchase rows and wallet debit back
+CLEANUP: removed 0 Redis key(s) for the unique synthetic order; no test Redis keys remained to delete
+CLEANUP: temporary PostgreSQL schema and gateway processes removed
+
+Additional run after enabling in-memory channel routing
+- `MEMORY_CACHE_ENABLED=true` for both gateways.
+- Gateway B restarted while the listing was paused; the order token was denied before reaching upstream.
+- The listing was resumed in the isolated schema while B retained its paused cache snapshot; the request failed closed and upstream hit count did not change.
+- Restarting B rebuilt the active route; the same order token then relayed successfully with exactly one new upstream hit.
+- The original G2/G3 concurrency, lease crash recovery, and purchase-transaction interruption checks also passed. Exit code 0. The schema, processes, and Redis state were cleaned up.

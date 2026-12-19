@@ -1,0 +1,64 @@
+UTC 20261016T065840Z
+COMMAND bash scripts/package-marketplace-db-gate.sh
+Artifacts /private/var/folders/r6/yxptvvk91mn385_y6sw55nx40000gn/T/package_migration_gate_h5tr12wo
+COMMAND go version
+go version go1.26.5 darwin/arm64
+SQLite Python runtime 3.53.4
+CONTAINER mkt-mysql image=mysql:8.4 image_id=sha256:0744ee5ef89ce6ccfa13de3e579fe6b9e27f93dd70da9c06d2c908b1b193fb8d
+CONTAINER mkt-pg image=postgres:16 image_id=sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=SELECT VERSION();
+MySQL server 8.4.11
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=SHOW server_version;
+PostgreSQL server 16.15 (Debian 16.15-1.pgdg13+2)
+COMMAND GET https://api.github.com/repos/QuantumNous/new-api/releases/latest
+BASELINE version=v1.0.0-rc.44 SHA256=f5227b4516434e2b38f7677b172f8cfe7e2ca9f8c60c348ad33799813411a889 source=https://github.com/QuantumNous/new-api/releases/download/v1.0.0-rc.44/new-api-macos-v1.0.0-rc.44
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_matrix CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_matrix;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_fresh CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_fresh;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_upgrade CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_upgrade;
+COMMAND docker exec mkt-mysql mysql [credential via environment]  SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_logs CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+COMMAND docker exec mkt-pg psql [credential via environment] postgres SQL=CREATE DATABASE package_migration_gate_20261016t065840z_75146_logs;
+COMMAND GOWORK=off TEST_MYSQL_DSN=[isolated] TEST_POSTGRES_DSN=[isolated] go test -p 1 ./model -run ^(TestPackagePlan|TestUserModelPricing|TestMarketplaceOrderIdempotencyKeyIndex) -count=1 -v
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/sqlite
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/mysql
+=== RUN   TestMarketplaceOrderIdempotencyKeyIndex/postgres
+--- PASS: TestMarketplaceOrderIdempotencyKeyIndex (0.95s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/sqlite (0.13s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/mysql (0.49s)
+    --- PASS: TestMarketplaceOrderIdempotencyKeyIndex/postgres (0.33s)
+=== RUN   TestPackagePlanLegacyChannelGroupDefault
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/sqlite
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/mysql
+=== RUN   TestPackagePlanLegacyChannelGroupDefault/postgres
+--- PASS: TestPackagePlanLegacyChannelGroupDefault (0.75s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/sqlite (0.01s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/mysql (0.41s)
+    --- PASS: TestPackagePlanLegacyChannelGroupDefault/postgres (0.32s)
+=== RUN   TestPackagePlanLegacyMigration
+=== RUN   TestPackagePlanLegacyMigration/sqlite
+    marketplace_test.go:878: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigration/mysql
+=== RUN   TestPackagePlanLegacyMigration/postgres
+--- PASS: TestPackagePlanLegacyMigration (0.64s)
+    --- PASS: TestPackagePlanLegacyMigration/sqlite (0.02s)
+    --- PASS: TestPackagePlanLegacyMigration/mysql (0.37s)
+    --- PASS: TestPackagePlanLegacyMigration/postgres (0.25s)
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite
+    marketplace_test.go:963: SQLite actual GORM engine version: 3.50.4
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql
+=== RUN   TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres
+--- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed (0.81s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/sqlite (0.04s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/mysql (0.51s)
+    --- PASS: TestPackagePlanLegacyMigrationStatesAndFailClosed/postgres (0.26s)
+PASS
+ok  	github.com/QuantumNous/new-api/model	4.679s
+COMMAND GOWORK=off go build -o [isolated-work]/new-api .
+main.go:47:12: pattern web/dist/index.html: no matching files found
+
+RESULT FAIL command failed exit=1
+Evidence /Users/goya/Repo/Git/ai-api/.agents/evidence/package-marketplace-db-20261016T065840Z.log

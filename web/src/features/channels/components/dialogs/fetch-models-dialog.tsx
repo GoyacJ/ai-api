@@ -24,14 +24,10 @@ import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+import { useChannelManagement } from '@/features/channels/channel-management-context'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { fetchUpstreamModels, updateChannel } from '../../api'
-import {
-  channelsQueryKeys,
-  normalizeModelName,
-  parseModelsString,
-} from '../../lib'
+import { normalizeModelName, parseModelsString } from '../../lib'
 import { useChannelsOptional } from '../channels-provider'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 
@@ -70,6 +66,11 @@ export function FetchModelsDialog({
   existingModelsOverride,
   channelName,
 }: FetchModelsDialogProps) {
+  const {
+    api: { fetchUpstreamModels, updateChannel },
+    queryKeys: channelsQueryKeys,
+  } = useChannelManagement()
+
   const { t } = useTranslation()
   // The dialog is shared with the marketplace seller drawer, which keeps no
   // `ChannelsProvider` and supplies `customFetcher` instead.
