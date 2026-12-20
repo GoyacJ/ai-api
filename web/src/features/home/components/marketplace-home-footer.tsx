@@ -11,11 +11,15 @@ import { useTranslation } from 'react-i18next'
 
 import { SystemBrand } from '@/components/layout'
 
+import { HOME_CONTAINER_X, HOME_MAX_WIDTH } from '../constants'
+
 export function MarketplaceHomeFooter() {
   const { t } = useTranslation()
 
   return (
-    <footer className='border-border text-muted-foreground mx-auto flex min-h-[142px] max-w-[1440px] flex-col justify-center gap-6 border-t px-5 py-8 text-xs sm:flex-row sm:items-center sm:justify-between md:pr-[4.9%] md:pl-[5.2%] xl:px-16'>
+    <footer
+      className={`border-border text-muted-foreground mx-auto flex ${HOME_MAX_WIDTH} min-h-[142px] flex-col justify-center gap-6 border-t ${HOME_CONTAINER_X} py-8 text-xs sm:flex-row sm:items-center sm:justify-between`}
+    >
       <div className='flex shrink-0 items-center gap-[52px]'>
         <div className='flex -translate-y-1 flex-col gap-3'>
           <SystemBrand variant='inline' />

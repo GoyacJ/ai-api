@@ -20,10 +20,16 @@ For commercial licensing, please contact support@quantumnous.com
  * Home page constants
  * All hardcoded data for home page sections
  */
-import { type TFunction } from 'i18next'
+import type { TFunction } from 'i18next'
 
 // Layout - Main base classes
 export const MAIN_BASE_CLASSES = 'bg-background text-foreground w-full'
+
+// Shared horizontal rhythm for every full-width home section. Keeping this in
+// one place prevents the header, offers grid and footer from drifting to
+// different side gutters when the viewport crosses a breakpoint.
+export const HOME_CONTAINER_X = 'px-5 sm:px-8 lg:px-12'
+export const HOME_MAX_WIDTH = 'max-w-[1440px]'
 
 // Hero section - AI Applications (Left side)
 export const AI_APPLICATIONS = [

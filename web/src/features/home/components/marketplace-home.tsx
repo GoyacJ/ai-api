@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { DEFAULT_LISTING_SORT } from '@/features/marketplace/constants'
 import { usePackageDiscovery } from '@/features/package-marketplace/hooks/use-package-discovery'
 
+import { HOME_CONTAINER_X, HOME_MAX_WIDTH } from '../constants'
 import { MarketplaceHomeFooter } from './marketplace-home-footer'
 import { MarketplaceHomeOffers } from './marketplace-home-offers'
 
@@ -43,7 +44,9 @@ export function MarketplaceHome() {
     <PublicLayout showMainContainer={false}>
       <div className='bg-background text-foreground min-h-svh overflow-hidden'>
         <main className='pt-16'>
-          <section className='mx-auto grid min-h-[500px] max-w-[1440px] items-center gap-2 px-5 py-8 md:min-h-[507px] md:grid-cols-[1.02fr_0.98fr] md:px-[5.2%] md:py-8 xl:px-16'>
+          <section
+            className={`mx-auto grid ${HOME_MAX_WIDTH} min-h-[520px] items-center gap-2 ${HOME_CONTAINER_X} py-10 md:min-h-[560px] md:grid-cols-[1.02fr_0.98fr] md:py-12`}
+          >
             <div className='relative z-10 max-w-[690px] py-6 md:py-0'>
               <p
                 aria-hidden='true'
@@ -52,7 +55,7 @@ export function MarketplaceHome() {
                 <span className='bg-primary h-px w-8' aria-hidden='true' />
                 THE OPEN TOKEN MARKET
               </p>
-              <h1 className='text-foreground max-w-[700px] font-sans text-[clamp(3.6rem,9.35vw,6.1rem)] leading-[0.96] font-extrabold tracking-[-0.065em]'>
+              <h1 className='text-foreground max-w-[700px] font-sans text-[clamp(3rem,8.5vw,5.5rem)] leading-[0.98] font-extrabold tracking-[-0.06em]'>
                 <span className='block'>{t('Let tokens')}</span>
                 <span className='text-primary block'>{t('flow freely.')}</span>
               </h1>
@@ -127,7 +130,9 @@ export function MarketplaceHome() {
             id='how-it-works'
             className='border-border bg-muted/30 border-y'
           >
-            <div className='mx-auto flex min-h-[66px] max-w-[1440px] flex-col gap-4 px-5 py-4 md:min-h-[65px] md:flex-row md:items-center md:gap-0 md:px-[5.2%] md:py-0 xl:px-16'>
+            <div
+              className={`mx-auto flex ${HOME_MAX_WIDTH} min-h-[66px] flex-col gap-4 ${HOME_CONTAINER_X} py-4 md:min-h-[65px] md:flex-row md:items-center md:gap-0 md:py-0`}
+            >
               <p className='text-foreground shrink-0 pr-8 text-base font-semibold'>
                 {t('Connect your apps')}
               </p>
@@ -156,10 +161,13 @@ export function MarketplaceHome() {
           />
 
           <section
+            data-testid='sell-section'
             id='sell'
-            className='bg-muted text-foreground border-border dark:bg-inverse-surface dark:text-inverse-surface-foreground relative isolate mx-[18px] my-8 min-h-[236px] scroll-mt-20 overflow-hidden rounded-lg border'
+            className='bg-background text-foreground border-border relative isolate mx-5 my-10 min-h-[236px] scroll-mt-20 overflow-hidden rounded-lg border sm:mx-8 lg:mx-12'
           >
-            <div className='mx-auto flex min-h-[234px] max-w-[1440px] flex-col gap-7 px-5 py-8 md:flex-row md:items-center md:justify-start md:gap-[14%] md:px-[5.2%] md:py-8 xl:gap-52 xl:px-16'>
+            <div
+              className={`mx-auto flex ${HOME_MAX_WIDTH} min-h-[234px] flex-col gap-7 ${HOME_CONTAINER_X} py-8 md:flex-row md:items-center md:justify-between md:gap-10`}
+            >
               <div className='relative z-10 max-w-[650px]'>
                 <h2 className='font-sans text-[2rem] leading-[1.1] font-bold tracking-tight md:text-[2.625rem]'>
                   <span className='block'>{t('Your API,')}</span>
@@ -167,7 +175,7 @@ export function MarketplaceHome() {
                     {t('can become a business, too.')}
                   </span>
                 </h2>
-                <p className='text-muted-foreground dark:text-inverse-surface-foreground/70 mt-5 max-w-2xl text-sm leading-7 md:text-base'>
+                <p className='text-muted-foreground mt-5 max-w-2xl text-sm leading-7 md:text-base'>
                   {t(
                     'Connect a channel, set a package, and offer model access to those who need it.'
                   )}
@@ -186,7 +194,7 @@ export function MarketplaceHome() {
                     aria-hidden='true'
                   />
                 </Button>
-                <span className='text-muted-foreground dark:text-inverse-surface-foreground/75 relative z-10 px-1 pr-4 text-xs'>
+                <span className='text-muted-foreground relative z-10 px-1 pr-4 text-xs'>
                   {t('Open to individuals and teams')}
                 </span>
               </div>

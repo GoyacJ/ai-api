@@ -35,6 +35,7 @@ import {
 } from '@/features/marketplace/constants'
 import type { PackagePlan } from '@/features/package-marketplace/types'
 
+import { HOME_CONTAINER_X, HOME_MAX_WIDTH } from '../constants'
 import { MarketplaceOfferRow } from './marketplace-home-offer-row'
 
 interface MarketplaceHomeOffersProps {
@@ -70,7 +71,7 @@ export function MarketplaceHomeOffers(props: MarketplaceHomeOffersProps) {
       id='offers'
       className='bg-background scroll-mt-20 py-10 md:pt-[34px] md:pb-12'
     >
-      <div className='mx-auto max-w-[1440px] px-5 md:pr-[4.9%] md:pl-[5.2%] xl:px-16'>
+      <div className={`mx-auto ${HOME_MAX_WIDTH} ${HOME_CONTAINER_X}`}>
         <div className='flex items-end justify-between gap-5'>
           <div>
             <h2 className='text-foreground font-sans text-4xl leading-[1.1] font-bold tracking-tight md:text-4xl'>
@@ -187,13 +188,13 @@ export function MarketplaceHomeOffers(props: MarketplaceHomeOffersProps) {
           </div>
         </div>
 
-        <div className='border-border text-muted-foreground mt-[10px] hidden grid-cols-[minmax(0,1.55fr)_minmax(125px,0.75fr)_minmax(150px,0.9fr)_minmax(110px,0.65fr)_minmax(100px,0.65fr)_40px] gap-6 border-b py-3 text-xs font-medium md:grid'>
+        <div
+          data-testid='offers-table-head'
+          className='border-border text-muted-foreground mt-[10px] hidden grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-4 border-b py-3 text-xs font-medium md:grid'
+        >
           <span>{t('Model / service')}</span>
-          <span>{t('Service source')}</span>
           <span>{t('Package')}</span>
-          <span>{t('From')}</span>
-          <span>{t('Completed orders')}</span>
-          <span />
+          <span>{t('Details')}</span>
         </div>
 
         <MarketplaceHomeOffersBody

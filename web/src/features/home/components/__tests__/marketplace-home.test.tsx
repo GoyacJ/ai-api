@@ -146,3 +146,20 @@ test('homepage uses the shared navigation and configured TokenUp brand', async (
   fireEvent.click(mobileMenu)
   expect(mobileMenu).toHaveAttribute('aria-expanded', 'true')
 })
+
+test('seller callout uses the page background instead of a darker inverse surface', async () => {
+  const rootRoute = createRootRoute({
+    component: () => <MarketplaceHome />,
+  })
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+
+  render(<RouterProvider router={router} />)
+
+  const sell = await screen.findByTestId('sell-section')
+  const classes = [...sell.classList]
+  expect(classes).toContain('bg-background')
+  expect(classes.some((c) => c.includes('inverse-surface'))).toBe(false)
+})
